@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "allow-chat-set-bounds",
-    "allow-chat-set-visible"
+    "allow-chat-set-visible",
+    "allow-chat-apply-layout"
   ]
 }

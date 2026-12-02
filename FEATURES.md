@@ -85,9 +85,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-010 Full-width chat + single sidebar
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Conversation expands to the full WebView width by default. Settings toggle "Full-width chat" (on by default), with an optional max-width. Also a Settings option (on by default) to hide grok.com's own sidebar inside the pane so only our native sidebar shows; its nav stays reachable.
 - **Human**: Wide tables shouldn't need horizontal scroll when there's spare screen space.
 - **Architect**: Task: `tasks/F-010.md` (branch `f010-full-width`). After F-001 loads grok.com. Inject a CSS-only user stylesheet at document start (Tauri init script, no IPC). Use resilient selectors, re-apply on SPA navigation (MutationObserver), and fail safe to the stock layout if the DOM changes. Acceptance: wide markdown tables and code blocks use the available width with no horizontal scroll when the window is wide enough; toggling takes effect without a restart; the stock grok.com layout returns when it's off; with the sidebar option on, grok.com's nav is still reachable (via our sidebar or a toggle).
+  Worker: Full-width chat and hide-grok.com-sidebar, both on by default, CSS-only and fail-safe.
 - **Updated**: 2026-12-02

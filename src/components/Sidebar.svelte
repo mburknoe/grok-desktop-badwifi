@@ -1,8 +1,22 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { commitChatLayout, loadChatLayout, onChatLayout, type ChatLayoutPrefs } from "../lib/chatLayout";
+
   let {
     collapsed = $bindable(false),
     view = $bindable("chat"),
   }: { collapsed: boolean; view: "chat" | "settings" } = $props();
+
+  let layout = $state<ChatLayoutPrefs>(loadChatLayout());
+  onMount(() => onChatLayout((prefs) => (layout = prefs)));
+
+  let grokSidebarLabel = $derived(
+    layout.hideSidebar ? "Show grok.com sidebar" : "Hide grok.com sidebar",
+  );
+
+  function toggleGrokSidebar() {
+    layout = commitChatLayout({ ...layout, hideSidebar: !layout.hideSidebar });
+  }
 </script>
 
 <aside class="sidebar" class:collapsed>
@@ -25,6 +39,20 @@
   {/if}
   <div class="foot">
     <button
+      type="button"
+      class="icon footbtn"
+      onclick={toggleGrokSidebar}
+      aria-label={grokSidebarLabel}
+      title={grokSidebarLabel}
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="2" y="3" width="14" height="12" rx="2" />
+        <path d="M7 3v12" />
+      </svg>
+      {#if !collapsed}<span>{grokSidebarLabel}</span>{/if}
+    </button>
+    <button
+      type="button"
       class="icon settings"
       class:on={view === "settings"}
       onclick={() => (view = view === "settings" ? "chat" : "settings")}
@@ -69,8 +97,8 @@
   }
   .nav:hover, .nav.on { color: var(--ink); }
   .empty { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .foot { padding: 10px; border-top: 1px solid var(--border); }
-  .settings { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
-  .settings span { font-size: 13px; line-height: 16px; font-weight: 525; }
-  .sidebar.collapsed .settings { justify-content: center; padding: 6px; }
+  .foot { padding: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+  .settings, .footbtn { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+  .settings span, .footbtn span { font-size: 13px; line-height: 16px; font-weight: 525; text-align: left; }
+  .sidebar.collapsed .settings, .sidebar.collapsed .footbtn { justify-content: center; padding: 6px; }
 </style>

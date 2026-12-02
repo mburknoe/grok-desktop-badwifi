@@ -11,3 +11,17 @@ pub fn chat_set_bounds(app: tauri::AppHandle, x: f64, y: f64, width: f64, height
 pub fn chat_set_visible(app: tauri::AppHandle, visible: bool) -> Result<(), String> {
     layout::set_chat_visible(&app, visible).map_err(|e| e.to_string())
 }
+
+/// Flip full-width / hide-sidebar on the chat page. The chat webview cannot call this.
+#[tauri::command]
+pub fn chat_apply_layout(
+    app: tauri::AppHandle,
+    full_width: bool,
+    hide_sidebar: bool,
+    max_width: Option<f64>,
+) -> Result<(), String> {
+    crate::chat_layout::apply(&app, full_width, hide_sidebar, max_width)?;
+    // Eval lives next to the chat webview. A miss is retried on the next load.
+    layout::eval_chat_layout(&app);
+    Ok(())
+}
