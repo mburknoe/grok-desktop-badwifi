@@ -97,3 +97,14 @@ pub fn set_chat_bounds(app: &AppHandle, x: f64, y: f64, w: f64, h: f64) -> tauri
     }
     Ok(())
 }
+
+pub fn set_chat_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
+    if let Some(chat) = app.get_webview(CHAT) {
+        if visible {
+            chat.show()?;
+        } else {
+            chat.hide()?;
+        }
+    }
+    Ok(())
+}

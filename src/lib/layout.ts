@@ -10,7 +10,11 @@ export interface Bounds {
   height: number;
 }
 
-/** Keep the native Chat webview aligned with a DOM element. Returns a disposer. */
+function setVisible(visible: boolean): void {
+  invoke("chat_set_visible", { visible }).catch(() => {});
+}
+
+/** Keep the native Chat webview aligned with a DOM element. Returns a disposer that hides it. */
 export function trackChatSlot(el: HTMLElement): () => void {
   let raf = 0;
   const push = () => {
@@ -27,6 +31,7 @@ export function trackChatSlot(el: HTMLElement): () => void {
   const schedule = () => {
     if (!raf) raf = requestAnimationFrame(push);
   };
+  setVisible(true);
   const ro = new ResizeObserver(schedule);
   ro.observe(el);
   window.addEventListener("resize", schedule);
@@ -35,5 +40,6 @@ export function trackChatSlot(el: HTMLElement): () => void {
     ro.disconnect();
     window.removeEventListener("resize", schedule);
     if (raf) cancelAnimationFrame(raf);
+    setVisible(false);
   };
 }
