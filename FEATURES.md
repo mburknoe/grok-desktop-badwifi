@@ -12,12 +12,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-001 Core shell + Chat WebView
-- **Status**: review
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Tauri 2.13+ window, collapsible sidebar, system WebView loading grok.com with isolated store. Apply DESIGN.md tokens. Ship Grok Dark (default) + Ayu-dark + Grok Light.
 - **Human**: Match Grok aesthetic. No AI-slop UI. Prove a signed-in grok.com session on Windows and Linux early; a fallback login path is fine for v1. Same-window sidebar preferred. System theme later.
-- **Architect**: Task: `tasks/F-001.md`; blocked until gpu1 is online. Order: scaffold, then sign-in proof (Linux; Windows build for Mike to test), then layout. Layout: try a same-window child WebView; if Linux is flaky, use a separate Chat window and log the same-window layout as a follow-up. Acceptance: app builds and launches on Linux; sidebar + Chat WebView show grok.com and stay signed in after restart; sign-in result recorded for Linux and Windows; Grok Dark, Ayu-dark, and Grok Light switch without hard-coded colors. Cursor takes sidebar, tokens, and themes once mockups land.
-  Worker: Same-window shell is running on Linux. Sign-in is waiting on Mike. The Windows installer needs a human check.
+- **Architect**: Task: `tasks/F-001.md`. Verified grok.com sign-in plus persistence across restart on Linux (gpu1) and Windows (gopc, CI NSIS build), Dec 2. Same-window layout kept. Open polish: grok.com's own sidebar shows beside ours (tracked in F-010).
+  Worker: Same-window shell, themes, and Windows CI build delivered.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
