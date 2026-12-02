@@ -6,7 +6,7 @@ mod nav;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![commands::chat_set_bounds])
+        .invoke_handler(tauri::generate_handler![commands::chat_set_bounds, commands::chat_set_visible])
         .setup(|app| {
             layout::build(app.handle())?;
             Ok(())

@@ -5,6 +5,7 @@
   "webviews": ["ui"],
   "permissions": [
     "core:default",
-    "allow-chat-set-bounds"
+    "allow-chat-set-bounds",
+    "allow-chat-set-visible"
   ]
 }
