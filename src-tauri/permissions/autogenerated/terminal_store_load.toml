@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-terminal-store-load"
+description = "Enables the terminal_store_load command without any pre-configured scope."
+commands.allow = ["terminal_store_load"]
+
+[[permission]]
+identifier = "deny-terminal-store-load"
+description = "Denies the terminal_store_load command without any pre-configured scope."
+commands.deny = ["terminal_store_load"]

@@ -2,7 +2,20 @@
   let {
     collapsed = $bindable(false),
     view = $bindable("chat"),
-  }: { collapsed: boolean; view: "chat" | "settings" } = $props();
+    sessions = [],
+    activeId = null,
+    onopen = () => {},
+    onnew = () => {},
+    ontogglesettings = () => {},
+  }: {
+    collapsed: boolean;
+    view: "chat" | "settings" | "terminal";
+    sessions?: { id: string; title: string }[];
+    activeId?: string | null;
+    onopen?: (id: string) => void;
+    onnew?: () => void;
+    ontogglesettings?: () => void;
+  } = $props();
 </script>
 
 <aside class="sidebar" class:collapsed>
@@ -17,8 +30,19 @@
     <nav class="body">
       <button class="nav" class:on={view === "chat"} onclick={() => (view = "chat")}>Chats</button>
       <p class="empty">Recent chats will appear here.</p>
-      <div class="section">Terminal</div>
-      <p class="empty">No sessions yet.</p>
+      <button class="nav" class:on={view === "terminal"} onclick={() => (view = "terminal")}>Terminal</button>
+      <button class="add" onclick={onnew}>New session</button>
+      {#if sessions.length === 0}
+        <p class="empty">No sessions yet.</p>
+      {:else}
+        {#each sessions as s (s.id)}
+          <button
+            class="session"
+            class:on={view === "terminal" && activeId === s.id}
+            onclick={() => { view = "terminal"; onopen(s.id); }}
+          >{s.title}</button>
+        {/each}
+      {/if}
     </nav>
   {:else}
     <div class="body"></div>
@@ -27,7 +51,7 @@
     <button
       class="icon settings"
       class:on={view === "settings"}
-      onclick={() => (view = view === "settings" ? "chat" : "settings")}
+      onclick={ontogglesettings}
       aria-label="Settings"
       aria-pressed={view === "settings"}
       title="Settings"
@@ -59,7 +83,7 @@
   }
   .icon:hover, .icon.on { background: var(--pane); color: var(--ink); }
   .body { flex: 1; padding: 4px 14px; overflow: auto; }
-  .section, .nav {
+  .nav {
     font-size: 13px; line-height: 16px; font-weight: 650; color: var(--ink-secondary);
     margin: 14px 0 6px;
   }
@@ -68,6 +92,14 @@
     text-align: left; cursor: pointer; font: inherit; font-size: 13px; font-weight: 650;
   }
   .nav:hover, .nav.on { color: var(--ink); }
+  .add, .session {
+    display: block; width: 100%; margin: 0 0 4px; padding: 0;
+    background: none; border: 0; text-align: left; cursor: pointer;
+    font-size: 13px; line-height: 16px; font-weight: 425; color: var(--ink-secondary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .add { color: var(--ink-tertiary); margin-bottom: 8px; }
+  .session.on, .session:hover, .add:hover { color: var(--ink); }
   .empty { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .foot { padding: 10px; border-top: 1px solid var(--border); }
   .settings { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }

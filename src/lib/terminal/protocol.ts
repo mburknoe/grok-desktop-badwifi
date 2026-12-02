@@ -1,0 +1,357 @@
+/**
+ * ACP message shapes observed from `grok agent --no-leader stdio` (grok 1.0.98)
+ * plus the Agent Client Protocol fields that stream carries.
+ *
+ * Live shapes this code is built against:
+ * - initialize result: protocolVersion 1, agentCapabilities.loadSession,
+ *   sessionCapabilities.list/resume/close, authMethods[].id
+ * - session/new result: sessionId, configOptions, models
+ * - session/update params.update.sessionUpdate:
+ *   user_message_chunk | agent_message_chunk | agent_thought_chunk |
+ *   tool_call | tool_call_update | session_info_update | plan | usage_update
+ *   content is { type: "text", text }
+ *   tool content is [{ type: "content", content: { type: "text", text } }]
+ * - session/prompt result: { stopReason, _meta.usage.{inputTokens,outputTokens,
+ *   totalTokens,cachedReadTokens,reasoningTokens,costUsdTicks,...} }
+ * - _x.ai/session_notification update.usage uses snake_case token counts
+ * - session/request_permission params: { sessionId, toolCall, options[{optionId,name,kind}] }
+ *   result: { outcome: { outcome: "selected", optionId } | { outcome: "cancelled" } }
+ *
+ * Nothing here reads credentials. Text that mentions an auth file or a token is replaced.
+ */
+
+export const LOGIN_HINT = "run `grok login` in a terminal";
+
+export interface UsageSnapshot {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  cachedReadTokens: number | null;
+  reasoningTokens: number | null;
+  /** 1e10 ticks per USD, as the CLI reports costUsdTicks. Null when absent. */
+  costUsdTicks: number | null;
+  /** Context tokens currently in the window, when a usage_update says so. */
+  used: number | null;
+  /** Context window size, when a usage_update says so. */
+  size: number | null;
+  updatedAt: string;
+}
+
+export interface ToolCard {
+  id: string;
+  title: string;
+  status: string;
+  kind: string;
+  detail: string;
+  output: string;
+}
+
+export type Block =
+  | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string }
+  | { key: string; kind: "tool"; tool: ToolCard };
+
+export interface PermissionOption {
+  optionId: string;
+  name: string;
+  kind: string;
+}
+
+export interface PermissionAsk {
+  rpcId: number | string;
+  title: string;
+  detail: string;
+  options: PermissionOption[];
+}
+
+export interface ReduceResult {
+  blocks: Block[];
+  title: string | null;
+  usage: UsageSnapshot | null;
+}
+
+const TEXT_CAP = 20_000;
+
+export function scrub(text: string): string {
+  if (/auth\.json|access_token|refresh_token|api[_-]?key|authorization:\s*\S|bearer\s+\S/i.test(text)) {
+    return "[redacted]";
+  }
+  return text;
+}
+
+function cap(text: string): string {
+  return text.length > TEXT_CAP ? text.slice(0, TEXT_CAP) + "…" : text;
+}
+
+function obj(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function firstNum(source: Record<string, unknown>, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = num(source[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+export function contentText(content: unknown): string {
+  if (typeof content === "string") return scrub(content);
+  const record = obj(content);
+  if (!record) return "";
+  if (typeof record.text === "string") return scrub(record.text);
+  return "";
+}
+
+function toolOutput(content: unknown): string {
+  if (!Array.isArray(content)) return contentText(content);
+  const parts: string[] = [];
+  for (const part of content) {
+    const record = obj(part);
+    if (!record) continue;
+    if (record.type === "content" || record.content) {
+      const text = contentText(record.content);
+      if (text) parts.push(text);
+      continue;
+    }
+    const text = contentText(record);
+    if (text) parts.push(text);
+  }
+  return parts.join("\n");
+}
+
+export function summarizeInput(raw: unknown): string {
+  const record = obj(raw);
+  if (!record) return "";
+  if (typeof record.command === "string") return scrub(record.command);
+  const path = record.path ?? record.file_path ?? record.filePath;
+  if (typeof path === "string") return scrub(path);
+  try {
+    const text = JSON.stringify(raw);
+    return scrub(text.length > 2_000 ? text.slice(0, 2_000) + "…" : text);
+  } catch {
+    return "";
+  }
+}
+
+export function usageFromFields(source: Record<string, unknown>): UsageSnapshot | null {
+  const inputTokens = firstNum(source, ["inputTokens", "input_tokens"]);
+  const outputTokens = firstNum(source, ["outputTokens", "output_tokens"]);
+  const totalTokens = firstNum(source, ["totalTokens", "total_tokens"]);
+  const cachedReadTokens = firstNum(source, ["cachedReadTokens", "cache_read_input_tokens", "cached_read_tokens"]);
+  const reasoningTokens = firstNum(source, ["reasoningTokens", "reasoning_tokens"]);
+  const costUsdTicks = firstNum(source, ["costUsdTicks", "cost_usd_ticks"]);
+  const used = firstNum(source, ["used"]);
+  const size = firstNum(source, ["size"]);
+  if ([inputTokens, outputTokens, totalTokens, cachedReadTokens, reasoningTokens, costUsdTicks, used, size].every((v) => v === null)) {
+    return null;
+  }
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    cachedReadTokens,
+    reasoningTokens,
+    costUsdTicks,
+    used,
+    size,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** Pull a usage snapshot out of a prompt result or a session notification. */
+export function usageFromValue(value: unknown): UsageSnapshot | null {
+  const root = obj(value);
+  if (!root) return null;
+  const meta = obj(root._meta);
+  const update = obj(root.update);
+  const candidates: Record<string, unknown>[] = [];
+  const usage = obj(root.usage);
+  const metaUsage = meta && obj(meta.usage);
+  const updateUsage = update && obj(update.usage);
+  if (usage) candidates.push(usage);
+  if (metaUsage) candidates.push(metaUsage);
+  if (updateUsage) candidates.push(updateUsage);
+  if (root.sessionUpdate === "usage_update") candidates.push(root);
+  if (update?.sessionUpdate === "usage_update") candidates.push(update);
+  for (const candidate of candidates) {
+    const snap = usageFromFields(candidate);
+    if (snap) return snap;
+  }
+  return null;
+}
+
+export function canLoadSession(initializeResult: unknown): boolean {
+  const root = obj(initializeResult);
+  const caps = root && obj(root.agentCapabilities);
+  return caps?.loadSession === true;
+}
+
+export function isAuthError(error: unknown): boolean {
+  const record = obj(error);
+  if (!record) return false;
+  if (record.code === -32000) return true;
+  const message = String(record.message ?? "").toLowerCase();
+  return message.includes("auth") || message.includes("sign in") || message.includes("not logged") || message.includes("login");
+}
+
+export function errorMessage(error: unknown): string {
+  const record = obj(error);
+  if (record && typeof record.message === "string" && record.message.trim()) return record.message.trim();
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === "string") return error;
+  return "something went wrong";
+}
+
+export function encodeLine(value: unknown): string {
+  return JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+export function permissionFromRequest(message: unknown): PermissionAsk | null {
+  const root = obj(message);
+  const params = root && obj(root.params);
+  if (!root || !params || root.method !== "session/request_permission") return null;
+  if (typeof root.id !== "number" && typeof root.id !== "string") return null;
+  const tool = obj(params.toolCall);
+  const options = Array.isArray(params.options) ? params.options : [];
+  const parsed: PermissionOption[] = [];
+  for (const option of options) {
+    const record = obj(option);
+    if (!record || typeof record.optionId !== "string" || typeof record.name !== "string") continue;
+    parsed.push({
+      optionId: record.optionId,
+      name: record.name,
+      kind: typeof record.kind === "string" ? record.kind : "",
+    });
+  }
+  if (parsed.length === 0) return null;
+  return {
+    rpcId: root.id,
+    title: scrub(String(tool?.title ?? tool?.name ?? "Permission")),
+    detail: summarizeInput(tool?.rawInput),
+    options: parsed,
+  };
+}
+
+export function permissionResult(optionId: string): { outcome: { outcome: "selected"; optionId: string } } {
+  return { outcome: { outcome: "selected", optionId } };
+}
+
+export function permissionCancelled(): { outcome: { outcome: "cancelled" } } {
+  return { outcome: { outcome: "cancelled" } };
+}
+
+function nextKey(keys: { n: number }): string {
+  keys.n += 1;
+  return `b${keys.n}`;
+}
+
+function textKind(update: string): "user" | "agent" | "thought" | null {
+  if (update === "user_message_chunk") return "user";
+  if (update === "agent_message_chunk") return "agent";
+  if (update === "agent_thought_chunk") return "thought";
+  return null;
+}
+
+function appendText(blocks: Block[], kind: "user" | "agent" | "thought", text: string, keys: { n: number }): Block[] {
+  const last = blocks[blocks.length - 1];
+  if (last && last.kind === kind) {
+    // A live turn already inserted the full user prompt. Skip a replay of it,
+    // including a chunk that is a prefix of that prompt. Real deltas still append.
+    if (kind === "user" && (last.text === text || last.text.startsWith(text))) return blocks;
+    return [...blocks.slice(0, -1), { ...last, text: cap(last.text + text) }];
+  }
+  return [...blocks, { key: nextKey(keys), kind, text: cap(text) }];
+}
+
+function upsertTool(blocks: Block[], tool: ToolCard, keys: { n: number }, merge: boolean): Block[] {
+  const index = blocks.findIndex((block) => block.kind === "tool" && block.tool.id === tool.id);
+  if (index === -1) {
+    return [...blocks, { key: nextKey(keys), kind: "tool", tool }];
+  }
+  const current = blocks[index];
+  if (current.kind !== "tool") return blocks;
+  const next: ToolCard = merge
+    ? {
+        id: current.tool.id,
+        title: tool.title || current.tool.title,
+        status: tool.status || current.tool.status,
+        kind: tool.kind || current.tool.kind,
+        detail: tool.detail || current.tool.detail,
+        output: tool.output || current.tool.output,
+      }
+    : tool;
+  const copy = blocks.slice();
+  copy[index] = { ...current, tool: next };
+  return copy;
+}
+
+function planText(update: Record<string, unknown>): string {
+  if (!Array.isArray(update.entries)) return "";
+  const lines: string[] = [];
+  for (const entry of update.entries) {
+    const record = obj(entry);
+    if (!record) continue;
+    const status = typeof record.status === "string" ? record.status : "";
+    const content = typeof record.content === "string" ? record.content : "";
+    const line = scrub(`${status} ${content}`.trim());
+    if (line) lines.push(line);
+  }
+  return lines.join("\n");
+}
+
+/** Apply one session/update payload. `keys.n` allocates stable block ids. */
+export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number }): ReduceResult {
+  const record = obj(update);
+  if (!record || typeof record.sessionUpdate !== "string") {
+    return { blocks, title: null, usage: null };
+  }
+  const kind = textKind(record.sessionUpdate);
+  if (kind) {
+    const text = contentText(record.content);
+    if (!text) return { blocks, title: null, usage: null };
+    return { blocks: appendText(blocks, kind, text, keys), title: null, usage: null };
+  }
+  if (record.sessionUpdate === "tool_call" || record.sessionUpdate === "tool_call_update") {
+    const id = String(record.toolCallId ?? "");
+    if (!id) return { blocks, title: null, usage: null };
+    const tool: ToolCard = {
+      id,
+      title: scrub(String(record.title ?? record.name ?? "Tool")),
+      status: typeof record.status === "string" ? record.status : record.sessionUpdate === "tool_call" ? "running" : "",
+      kind: typeof record.kind === "string" ? record.kind : "",
+      detail: summarizeInput(record.rawInput),
+      output: cap(toolOutput(record.content)),
+    };
+    return {
+      blocks: upsertTool(blocks, tool, keys, record.sessionUpdate === "tool_call_update"),
+      title: null,
+      usage: null,
+    };
+  }
+  if (record.sessionUpdate === "plan") {
+    const text = planText(record);
+    if (!text) return { blocks, title: null, usage: null };
+    const index = blocks.findIndex((block) => block.kind === "plan");
+    if (index === -1) {
+      return { blocks: [...blocks, { key: nextKey(keys), kind: "plan", text }], title: null, usage: null };
+    }
+    const copy = blocks.slice();
+    const current = copy[index];
+    if (current.kind === "plan") copy[index] = { ...current, text };
+    return { blocks: copy, title: null, usage: null };
+  }
+  if (record.sessionUpdate === "session_info_update") {
+    const title = typeof record.title === "string" && record.title.trim() ? record.title.trim() : null;
+    return { blocks, title, usage: null };
+  }
+  if (record.sessionUpdate === "usage_update") {
+    return { blocks, title: null, usage: usageFromFields(record) };
+  }
+  return { blocks, title: null, usage: null };
+}

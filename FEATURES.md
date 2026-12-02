@@ -21,11 +21,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: First-class Terminal view. Spawn/manage local grok CLI sessions via ACP (stdio JSON-RPC). Session list, output streaming, input. Persists across restarts.
 - **Human**: Not optional. Agent should implement basic path immediately and refine.
 - **Architect**: Task: `tasks/F-002.md` (branch `f002-terminal`). grok-cli builds the ACP backend and a working Terminal UI to DESIGN.md; Cursor may restyle it against the F-000 mockups afterwards. Acceptance: user can start a local grok CLI session, send a prompt, and see streamed output; session list survives a restart.
+  Worker: Terminal view streams a local grok CLI session over ACP; the session list is kept across restarts.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
