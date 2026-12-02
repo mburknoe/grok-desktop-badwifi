@@ -3,28 +3,36 @@
 Source of truth for status. Keep entries short.  
 Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
+## F-000 Visual mockups
+- **Status**: assigned
+- **Owner**: Cursor
+- **Desc**: Static HTML in `mockups/` for empty state + sidebar, active chat, and Terminal view, each in Grok Dark and Ayu-dark, using only DESIGN.md tokens. PNG renders if easy.
+- **Human**: Early visual target. Follow DESIGN.md exactly. No AI-slop.
+- **Architect**: First task; start in parallel with F-001 scaffold. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome around a grok.com pane, not a custom chat renderer. Map official Ayu Dark onto the token names and record that mapping in the mockup CSS.
+- **Updated**: 2026-12-02
+
 ## F-001 Core shell + Chat WebView
-- **Status**: todo
-- **Owner**: unassigned
-- **Desc**: Tauri window, collapsible sidebar, system WebView loading grok.com with isolated store. Apply DESIGN.md tokens. Ship Grok Dark (default) + Ayu-dark + Grok Light.
+- **Status**: assigned
+- **Owner**: grok-cli
+- **Desc**: Tauri 2.13+ window, collapsible sidebar, system WebView loading grok.com with isolated store. Apply DESIGN.md tokens. Ship Grok Dark (default) + Ayu-dark + Grok Light.
 - **Human**: Match Grok aesthetic. No AI-slop UI.
-- **Architect**: 
+- **Architect**: Scaffold (Tauri 2 + Svelte) starts in parallel with F-000. Then child WebView (top-level grok.com, not an iframe) and a signed-in session check on Windows and Linux. After mockups land, Cursor takes sidebar, tokens, and themes. Acceptance: app builds and launches on Linux; sidebar + Chat WebView show grok.com; Grok Dark, Ayu-dark, and Grok Light switch without hard-coded colors.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
-- **Status**: todo
-- **Owner**: unassigned
-- **Desc**: First-class Terminal view. Spawn/manage local grok CLI sessions via ACP. Session list, output streaming, input. Persists across restarts.
+- **Status**: assigned
+- **Owner**: grok-cli
+- **Desc**: First-class Terminal view. Spawn/manage local grok CLI sessions via ACP (stdio JSON-RPC). Session list, output streaming, input. Persists across restarts.
 - **Human**: Not optional. Agent should implement basic path immediately and refine.
-- **Architect**: 
+- **Architect**: Starts after F-001 scaffold exists (can overlap Chat polish). Cursor owns the Terminal UI once F-000 is done, against grok-cli ACP commands. Acceptance: user can start a local grok CLI session, send a prompt, and see streamed output; session list survives a restart.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: assigned
+- **Owner**: Cursor
 - **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal.
 - **Human**: Prefer stock over plugin.
-- **Architect**: 
+- **Architect**: After F-000; needs a visible shell from F-001. Data source is still open: ACP `_meta` for Terminal; consumer Chat usage has no documented API. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
 - **Updated**: 2026-12-02
 
 ## F-004 Customizable keyboard shortcuts
