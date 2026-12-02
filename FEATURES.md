@@ -21,11 +21,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
-- **Status**: assigned
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: First-class Terminal view. Spawn/manage local grok CLI sessions via ACP (stdio JSON-RPC). Session list, output streaming, input. Persists across restarts.
 - **Human**: Not optional. Agent should implement basic path immediately and refine.
-- **Architect**: Starts after F-001 scaffold exists (can overlap Chat polish). Cursor owns the Terminal UI once F-000 is done, against grok-cli ACP commands. Acceptance: user can start a local grok CLI session, send a prompt, and see streamed output; session list survives a restart.
+- **Architect**: Task: `tasks/F-002.md` (branch `f002-terminal`). grok-cli builds the ACP backend and a working Terminal UI to DESIGN.md; Cursor may restyle it against the F-000 mockups afterwards. Acceptance: user can start a local grok CLI session, send a prompt, and see streamed output; session list survives a restart.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
@@ -33,7 +33,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Cursor
 - **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal.
 - **Human**: Prefer stock over plugin. v1 shows CLI/ACP usage or a clear "unavailable" state; try surfacing grok.com weekly usage, but a perfect number is not required.
-- **Architect**: After F-000; needs a visible shell from F-001. Data: ACP token counts first; then try the CLI account usage (see ARCHITECTURE.md reference), which looks like it carries the weekly pool. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
+- **Architect**: Task: `tasks/F-003.md`. After F-000; F-001's shell is merged. Data: ACP token counts first; then try the CLI account usage (see ARCHITECTURE.md reference), which looks like it carries the weekly pool. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
 - **Updated**: 2026-12-02
 
 ## F-004 Customizable keyboard shortcuts
@@ -84,10 +84,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: 
 - **Updated**: 2026-12-02
 
-## F-010 Full-width chat
-- **Status**: assigned
+## F-010 Full-width chat + single sidebar
+- **Status**: in progress
 - **Owner**: grok-cli
-- **Desc**: Conversation expands to the full WebView width by default. Settings toggle "Full-width chat" (on by default), with an optional max-width.
+- **Desc**: Conversation expands to the full WebView width by default. Settings toggle "Full-width chat" (on by default), with an optional max-width. Also a Settings option (on by default) to hide grok.com's own sidebar inside the pane so only our native sidebar shows; its nav stays reachable.
 - **Human**: Wide tables shouldn't need horizontal scroll when there's spare screen space.
-- **Architect**: After F-001 loads grok.com. Inject a CSS-only user stylesheet at document start (Tauri init script, no IPC). Use resilient selectors, re-apply on SPA navigation (MutationObserver), and fail safe to the stock layout if the DOM changes. Cursor can add the Settings toggle if the shell exposes the preference. Acceptance: wide markdown tables and code blocks use the available width with no horizontal scroll when the window is wide enough; toggling takes effect without a restart; the stock grok.com layout returns when it's off.
+- **Architect**: Task: `tasks/F-010.md` (branch `f010-full-width`). After F-001 loads grok.com. Inject a CSS-only user stylesheet at document start (Tauri init script, no IPC). Use resilient selectors, re-apply on SPA navigation (MutationObserver), and fail safe to the stock layout if the DOM changes. Acceptance: wide markdown tables and code blocks use the available width with no horizontal scroll when the window is wide enough; toggling takes effect without a restart; the stock grok.com layout returns when it's off; with the sidebar option on, grok.com's nav is still reachable (via our sidebar or a toggle).
 - **Updated**: 2026-12-02
