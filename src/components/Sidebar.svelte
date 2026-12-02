@@ -1,6 +1,8 @@
 <script lang="ts">
-  import ThemePicker from "./ThemePicker.svelte";
-  let { collapsed = $bindable(false) }: { collapsed: boolean } = $props();
+  let {
+    collapsed = $bindable(false),
+    view = $bindable("chat"),
+  }: { collapsed: boolean; view: "chat" | "settings" } = $props();
 </script>
 
 <aside class="sidebar" class:collapsed>
@@ -13,13 +15,30 @@
   </div>
   {#if !collapsed}
     <nav class="body">
-      <div class="section">Chats</div>
+      <button class="nav" class:on={view === "chat"} onclick={() => (view = "chat")}>Chats</button>
       <p class="empty">Recent chats will appear here.</p>
       <div class="section">Terminal</div>
       <p class="empty">No sessions yet.</p>
     </nav>
-    <div class="foot"><ThemePicker /></div>
+  {:else}
+    <div class="body"></div>
   {/if}
+  <div class="foot">
+    <button
+      class="icon settings"
+      class:on={view === "settings"}
+      onclick={() => (view = view === "settings" ? "chat" : "settings")}
+      aria-label="Settings"
+      aria-pressed={view === "settings"}
+      title="Settings"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="9" cy="9" r="2.25" />
+        <path d="M9 2.5v1.5M9 14v1.5M2.5 9h1.5M14 9h1.5M4.4 4.4l1.06 1.06M12.54 12.54l1.06 1.06M4.4 13.6l1.06-1.06M12.54 5.46l1.06-1.06" />
+      </svg>
+      {#if !collapsed}<span>Settings</span>{/if}
+    </button>
+  </div>
 </aside>
 
 <style>
@@ -38,9 +57,20 @@
     background: none; border: 0; border-radius: var(--radius-control);
     padding: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ink-secondary);
   }
-  .icon:hover { background: var(--pane); color: var(--ink); }
+  .icon:hover, .icon.on { background: var(--pane); color: var(--ink); }
   .body { flex: 1; padding: 4px 14px; overflow: auto; }
-  .section { font-size: 13px; line-height: 16px; font-weight: 650; color: var(--ink-secondary); margin: 14px 0 6px; }
+  .section, .nav {
+    font-size: 13px; line-height: 16px; font-weight: 650; color: var(--ink-secondary);
+    margin: 14px 0 6px;
+  }
+  .nav {
+    display: block; width: 100%; background: none; border: 0; padding: 0;
+    text-align: left; cursor: pointer; font: inherit; font-size: 13px; font-weight: 650;
+  }
+  .nav:hover, .nav.on { color: var(--ink); }
   .empty { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .foot { padding: 12px 14px; border-top: 1px solid var(--border); }
+  .foot { padding: 10px; border-top: 1px solid var(--border); }
+  .settings { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+  .settings span { font-size: 13px; line-height: 16px; font-weight: 525; }
+  .sidebar.collapsed .settings { justify-content: center; padding: 6px; }
 </style>
