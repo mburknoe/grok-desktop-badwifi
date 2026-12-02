@@ -22,6 +22,12 @@ const NAV_DOMAINS: &[&str] = &[
     "idmsa.apple.com",           // Apple ID service
     "gsa.apple.com",
     "challenges.cloudflare.com", // bot check during sign-in
+    // Cookie chain after a successful login: accounts.x.ai/cookie-chain redirects
+    // (top-level) through these auth hosts to set the session cookie on each, then
+    // back to accounts.x.ai and grok.com. Blocking any hop leaves the Log in button
+    // spinning forever. Exact hosts, not their parent domains.
+    "auth.grokusercontent.com",
+    "auth.cursor.com",
     // Third-party frames grok.com embeds. Not allowed as popups (see POPUP_DOMAINS).
     "stripe.com",
     "stripe.network",
@@ -111,6 +117,17 @@ mod tests {
         assert_eq!(d("https://x.com/i/oauth2/authorize"), Decision::Allow);
         assert_eq!(d("https://accounts.google.com/o/oauth2"), Decision::Allow);
         assert_eq!(d("https://appleid.apple.com/auth"), Decision::Allow);
+    }
+
+    #[test]
+    fn allows_login_cookie_chain_hops() {
+        assert_eq!(d("https://accounts.x.ai/cookie-chain?q=x"), Decision::Allow);
+        assert_eq!(d("https://auth.grokusercontent.com/set-cookie?q=x"), Decision::Allow);
+        assert_eq!(d("https://auth.grok.com/set-cookie?q=x"), Decision::Allow);
+        assert_eq!(d("https://auth.cursor.com/set-cookie?q=x"), Decision::Allow);
+        // Only the auth hosts, not the whole parent domains.
+        assert_eq!(d("https://www.cursor.com/"), Decision::External);
+        assert_eq!(d("https://grokusercontent.com/"), Decision::External);
     }
 
     #[test]

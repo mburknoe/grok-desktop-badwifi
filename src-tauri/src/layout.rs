@@ -181,7 +181,15 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         // info, so we must NOT auto-open the browser from this hook (it spawned a browser
         // per iframe). Off-list navigations are simply blocked; user-initiated external
         // links (target=_blank / window.open) go through on_new_window below.
-        .on_navigation(move |url| matches!(nav::decide(url), Decision::Allow))
+        .on_navigation(move |url| {
+            let d = nav::decide(url);
+            // Set GD_DEBUG_NAV=1 to see why a login hop never completes. Logs the
+            // host only: login redirect URLs carry tokens in the query string.
+            if d != Decision::Allow && std::env::var_os("GD_DEBUG_NAV").is_some() {
+                eprintln!("[nav] denied ({d:?}) scheme={} host={:?}", url.scheme(), url.host_str());
+            }
+            d == Decision::Allow
+        })
         .on_new_window(move |url, _features| {
             // about:blank is the first event for many popups. Navigating the chat
             // pane there would wipe grok.com before the real URL arrives.
