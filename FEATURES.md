@@ -8,7 +8,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Cursor
 - **Desc**: Static HTML in `mockups/` for empty state + sidebar, active chat, and Terminal view, each in Grok Dark and Ayu-dark, using only DESIGN.md tokens. PNG renders if easy.
 - **Human**: Early visual target. Follow DESIGN.md exactly. No AI-slop. DESIGN.md covers our chrome only; the grok.com chat UI is not redrawn.
-- **Architect**: Task: `tasks/F-000.md`. Start now, parallel with F-001. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome and usage bar around a labelled grok.com pane. Map the official Ayu Dark palette onto the token names and record it in `mockups/README.md`.
+- **Architect**: Task: `tasks/F-000.md`. Start now; F-001 is merged. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome and usage bar around a labelled grok.com pane. Map the official Ayu Dark palette onto the token names and record it in `mockups/README.md`.
 - **Updated**: 2026-12-02
 
 ## F-001 Core shell + Chat WebView
