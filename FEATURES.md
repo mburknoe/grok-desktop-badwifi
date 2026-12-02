@@ -7,16 +7,16 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Status**: assigned
 - **Owner**: Cursor
 - **Desc**: Static HTML in `mockups/` for empty state + sidebar, active chat, and Terminal view, each in Grok Dark and Ayu-dark, using only DESIGN.md tokens. PNG renders if easy.
-- **Human**: Early visual target. Follow DESIGN.md exactly. No AI-slop.
-- **Architect**: First task; start in parallel with F-001 scaffold. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome around a grok.com pane, not a custom chat renderer. Map official Ayu Dark onto the token names and record that mapping in the mockup CSS.
+- **Human**: Early visual target. Follow DESIGN.md exactly. No AI-slop. DESIGN.md covers our chrome only; the grok.com chat UI is not redrawn.
+- **Architect**: Task: `tasks/F-000.md`. Start now, parallel with F-001. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome and usage bar around a labelled grok.com pane. Map the official Ayu Dark palette onto the token names and record it in `mockups/README.md`.
 - **Updated**: 2026-12-02
 
 ## F-001 Core shell + Chat WebView
 - **Status**: assigned
 - **Owner**: grok-cli
 - **Desc**: Tauri 2.13+ window, collapsible sidebar, system WebView loading grok.com with isolated store. Apply DESIGN.md tokens. Ship Grok Dark (default) + Ayu-dark + Grok Light.
-- **Human**: Match Grok aesthetic. No AI-slop UI.
-- **Architect**: Scaffold (Tauri 2 + Svelte) starts in parallel with F-000. Then child WebView (top-level grok.com, not an iframe) and a signed-in session check on Windows and Linux. After mockups land, Cursor takes sidebar, tokens, and themes. Acceptance: app builds and launches on Linux; sidebar + Chat WebView show grok.com; Grok Dark, Ayu-dark, and Grok Light switch without hard-coded colors.
+- **Human**: Match Grok aesthetic. No AI-slop UI. Prove a signed-in grok.com session on Windows and Linux early; a fallback login path is fine for v1. Same-window sidebar preferred. System theme later.
+- **Architect**: Task: `tasks/F-001.md`; blocked until gpu1 is online. Order: scaffold, then sign-in proof (Linux; Windows build for Mike to test), then layout. Layout: try a same-window child WebView; if Linux is flaky, use a separate Chat window and log the same-window layout as a follow-up. Acceptance: app builds and launches on Linux; sidebar + Chat WebView show grok.com and stay signed in after restart; sign-in result recorded for Linux and Windows; Grok Dark, Ayu-dark, and Grok Light switch without hard-coded colors. Cursor takes sidebar, tokens, and themes once mockups land.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
@@ -31,8 +31,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Status**: assigned
 - **Owner**: Cursor
 - **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal.
-- **Human**: Prefer stock over plugin.
-- **Architect**: After F-000; needs a visible shell from F-001. Data source is still open: ACP `_meta` for Terminal; consumer Chat usage has no documented API. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
+- **Human**: Prefer stock over plugin. v1 shows CLI/ACP usage or a clear "unavailable" state; try surfacing grok.com weekly usage, but a perfect number is not required.
+- **Architect**: After F-000; needs a visible shell from F-001. Data: ACP token counts first; then try the CLI account usage (see ARCHITECTURE.md reference), which looks like it carries the weekly pool. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
 - **Updated**: 2026-12-02
 
 ## F-004 Customizable keyboard shortcuts
@@ -48,7 +48,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: unassigned
 - **Desc**: Pin, colorize, rename, and folder/container chats and terminal sessions. Local store only at first.
 - **Human**: Colored chat won’t show on official web or other PCs until sync exists.
-- **Architect**: 
+- **Architect**: No known grok.com chat-list source. Plan: track visited conversations (URL + title) locally. Decide after F-001.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates
