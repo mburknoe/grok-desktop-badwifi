@@ -15,7 +15,7 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 - Main pane: child WebView in the same window loading grok.com as a top-level URL, not an iframe (grok.com sends `X-Frame-Options: SAMEORIGIN`). Needs Tauri's `unstable` multi-webview feature. Fallback if Linux layout proves flaky: Chat in its own stable `WebviewWindow`, sidebar in the main window (decided in F-001; do not block the scaffold on it).
 - Login: embedded sign-in must be proven on Windows (WebView2) and Linux (WebKitGTK) early in F-001. Cookies do not transfer from the system browser to the WebView, so the fallback is a non-Google in-app login (email / X), then "open in browser" as a degraded mode. Terminal auth is separate (`grok login`).
 - Chat data store: persistent, isolated from the system browser. Per-webview isolation uses `profileIdentifier` on Windows/macOS; on Linux our WebViews share one store (fine for v1).
-- Remote grok.com content gets no Tauri IPC permissions. Capabilities use exact window labels, never globs.
+- Remote grok.com content gets no Tauri IPC permissions. Capabilities use exact window labels, never globs. CSS-only initialization scripts may be injected into the grok.com WebView (no IPC bridge) and must fail safe to the stock layout.
 - Terminal mode (first-class, not optional): manages local `grok` CLI sessions via ACP (`grok agent stdio`, newline-delimited JSON-RPC). UI for session list, output, input.
 - Always-visible usage bar (stock, enabled by default). v1: CLI/ACP usage, or a clear "unavailable" state. Experiment with surfacing the account's weekly usage (see Reference below); never block on a perfect number.
 - Fully customizable keyboard shortcuts (settings + config).

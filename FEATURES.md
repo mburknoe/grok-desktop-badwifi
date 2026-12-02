@@ -82,3 +82,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Later is fine, but keep on roadmap.
 - **Architect**: 
 - **Updated**: 2026-12-02
+
+## F-010 Full-width chat
+- **Status**: assigned
+- **Owner**: grok-cli
+- **Desc**: Conversation expands to the full WebView width by default. Settings toggle "Full-width chat" (on by default), with an optional max-width.
+- **Human**: Wide tables shouldn't need horizontal scroll when there's spare screen space.
+- **Architect**: After F-001 loads grok.com. Inject a CSS-only user stylesheet at document start (Tauri init script, no IPC). Use resilient selectors, re-apply on SPA navigation (MutationObserver), and fail safe to the stock layout if the DOM changes. Cursor can add the Settings toggle if the shell exposes the preference. Acceptance: wide markdown tables and code blocks use the available width with no horizontal scroll when the window is wide enough; toggling takes effect without a restart; the stock grok.com layout returns when it's off.
+- **Updated**: 2026-12-02
