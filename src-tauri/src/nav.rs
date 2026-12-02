@@ -73,7 +73,11 @@ fn decide_with(url: &Url, https_ok: impl Fn(&str) -> bool) -> Decision {
     match url.scheme() {
         // about:blank is used by popups/sign-in flows before they navigate.
         // on_new_window must not navigate the chat pane to it (see layout.rs).
-        "about" if url.as_str() == "about:blank" => Decision::Allow,
+        // about:srcdoc is the frame Cloudflare Turnstile builds inside its challenge
+        // iframe. WebKitGTK reports it to on_navigation; blocking it leaves the
+        // widget on "Verifying..." forever. It carries inline content from its
+        // parent frame only, so it cannot load a remote page.
+        "about" if matches!(url.as_str(), "about:blank" | "about:srcdoc") => Decision::Allow,
         "https" => match url.host_str() {
             Some(h) if https_ok(h) => Decision::Allow,
             Some(_) => Decision::External,
@@ -115,6 +119,13 @@ mod tests {
         assert_eq!(d("http://grok.com/"), Decision::External);
         assert_eq!(d("https://evilgrok.com/"), Decision::External);
         assert_eq!(d("https://grok.com.evil.io/"), Decision::External);
+    }
+
+    #[test]
+    fn allows_about_frames_turnstile_needs() {
+        assert_eq!(d("about:blank"), Decision::Allow);
+        assert_eq!(d("about:srcdoc"), Decision::Allow);
+        assert_eq!(d("about:config"), Decision::Block);
     }
 
     #[test]
