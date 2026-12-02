@@ -1,0 +1,65 @@
+/*
+ * DESIGN.md token layer. The ONLY file allowed to contain color literals.
+ * Every theme overrides the full token set. Components use var(--token) only.
+ * Ayu Dark values are placeholders until F-000 records the mapping in mockups/README.md.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #1e1d1d;
+  --pane: #282726;
+  --elevated: #191919;
+  --ink: #e6e5e3;
+  --ink-secondary: rgba(230, 229, 227, 0.65);
+  --ink-tertiary: rgba(230, 229, 227, 0.47);
+  --border: #383836;
+  --border-strong: #5f5e59;
+  --accent: #1084fe;
+  --danger: #ff263c;
+  --success: #00c972;
+  --warn: #ff9800;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f9f8f7;
+  --pane: #fefefc;
+  --elevated: #fefefc;
+  --ink: #2c2c2b;
+  --ink-secondary: rgba(44, 44, 43, 0.65);
+  --ink-tertiary: rgba(44, 44, 43, 0.47);
+  --border: #e6e5e3;
+  --border-strong: #b9b8b3;
+  --accent: #1084fe;
+  --danger: #e0132b;
+  --success: #00985a;
+  --warn: #d97f00;
+}
+
+[data-theme="ayu-dark"] {
+  color-scheme: dark;
+  --canvas: #0b0e14;
+  --pane: #131721;
+  --elevated: #0d1017;
+  --ink: #bfbdb6;
+  --ink-secondary: rgba(191, 189, 182, 0.65);
+  --ink-tertiary: rgba(191, 189, 182, 0.47);
+  --border: #1c212b;
+  --border-strong: #3e4b59;
+  --accent: #59c2ff;
+  --danger: #d95757;
+  --success: #7fd962;
+  --warn: #ffb454;
+}
+
+/* Non-color design constants (DESIGN.md typography/layout). */
+:root {
+  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Geist Mono", ui-monospace, monospace;
+  --radius-island: 22px;
+  --radius-control: 8px;
+  --sidebar-width: 260px;
+  --sidebar-width-collapsed: 52px;
+  --usage-bar-height: 28px;
+}

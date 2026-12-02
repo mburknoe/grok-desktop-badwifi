@@ -12,11 +12,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-001 Core shell + Chat WebView
-- **Status**: in progress
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Tauri 2.13+ window, collapsible sidebar, system WebView loading grok.com with isolated store. Apply DESIGN.md tokens. Ship Grok Dark (default) + Ayu-dark + Grok Light.
 - **Human**: Match Grok aesthetic. No AI-slop UI. Prove a signed-in grok.com session on Windows and Linux early; a fallback login path is fine for v1. Same-window sidebar preferred. System theme later.
-- **Architect**: Task: `tasks/F-001.md`. Scaffold is in [PR #1](https://github.com/mburknoe/grok-desktop-badwifi/pull/1) (`f001-scaffold`), built on the box by Archi while gpu1 was offline. Same-window child WebView works on Linux (virtual display): grok.com landing page loads, no Cloudflare challenge, themes switch, and the chat WebView has no IPC. Sign-in proof (Linux and the Windows CI artifact) and a real-desktop layout check remain for grok-cli when gpu1 is back. Cursor takes sidebar, tokens, and the official Ayu mapping once F-000 lands.
+- **Architect**: Task: `tasks/F-001.md`. Verified grok.com sign-in plus persistence across restart on Linux (gpu1) and Windows (gopc, CI NSIS build), Dec 2. Same-window layout kept. Open polish: grok.com's own sidebar shows beside ours (tracked in F-010).
+  Worker: Same-window shell, themes, and Windows CI build delivered.
 - **Updated**: 2026-12-02
 
 ## F-002 Terminal mode
