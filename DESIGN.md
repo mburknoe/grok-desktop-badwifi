@@ -1,0 +1,114 @@
+# DESIGN.md — Grok Desktop
+
+Stark, technical, quiet, a little irreverent.  
+The interface should feel like infrastructure, not a marketing site. High contrast, generous negative space, minimal chrome. Dark is the natural default.
+
+**Mood words**: void, precise, confident, unadorned, direct.
+
+---
+
+## 1. Color Tokens
+
+### Default — Grok Dark (recommended out-of-box)
+
+| Token | Hex | Use |
+|-------|-----|-----|
+| `canvas` | `#1E1D1D` | Main background, sidebar, chrome |
+| `pane` | `#282726` | Raised surfaces, composer fill, cards |
+| `elevated` | `#191919` | Menus, popovers |
+| `ink` | `#E6E5E3` | Primary text |
+| `ink-secondary` | `rgba(230,229,227,0.65)` | Meta, captions |
+| `ink-tertiary` | `rgba(230,229,227,0.47)` | Placeholders |
+| `border` | `#383836` | Dividers, card edges |
+| `border-strong` | `#5F5E59` | Focus, strong outlines |
+| `accent` | `#1084FE` | Links, selection, rare accent actions |
+| `danger` | `#FF263C` | Destructive |
+| `success` | `#00C972` | Positive diffs, success |
+| `warn` | `#FF9800` | Warnings |
+
+Primary buttons use `ink` fill with `canvas` text. Reserve blue for true interactive accents only.
+
+### Grok Light
+
+| Token | Hex |
+|-------|-----|
+| `canvas` | `#F9F8F7` |
+| `pane` | `#FEFEFC` |
+| `ink` | `#2C2C2B` |
+| `border` | `#E6E5E3` |
+| `accent` | `#1084FE` (same) |
+
+### Ayu Dark (built-in alternative)
+Map Ayu Dark palette onto the tokens above (or extend as needed). Must be selectable out of the box.
+
+### Theme system
+- Support at minimum: `system`, `dark` (Grok Dark), `light`, `ayu-dark`.
+- Additional themes must override the tokens above (full CSS variable set).
+- Never hard-code colors outside the token layer.
+- Accent color can be user-swappable later; default remains the restrained blue.
+- Fallback fonts: `"Inter", ui-sans-serif, system-ui, sans-serif`. Code: `IBM Plex Mono` or `Geist Mono`. `universalSans` is optional if installed.
+
+---
+
+## 2. Typography
+
+Primary UI: geometric grotesque (Inter / Geist / system).  
+Code / data: `IBM Plex Mono` or `Geist Mono`.
+
+| Role | Size | Weight | Line-height |
+|------|------|--------|-------------|
+| Display / greeting | 28px | 525 | normal |
+| Title | 20px | 525 | 26px |
+| Body (answers) | 15px | 425 | 24px |
+| UI chrome / buttons | 14px | 425–525 | 20px |
+| Labels / section | 13px | 650 | 16px |
+| Hint | 12px | 425 | 16px |
+
+- Sentence case for almost all UI.
+- Avoid weight 700. Hierarchy comes from size + 525/650.
+- Answers live in a single ~800px column, unboxed.
+
+---
+
+## 3. Layout Principles
+
+- Dark-first. Light is a first-class theme, not an afterthought.
+- Left sidebar is collapsible and quiet (recent chats, projects, library).
+- Empty state: large centered greeting + large rounded composer island (≈22px radius).
+- Once a conversation starts, the composer docks to the bottom.
+- No chat bubbles. Messages are plain text in the column.
+- Minimal top chrome. Window controls or a thin title bar only.
+- Max content width ~800–900px for reading comfort.
+
+---
+
+## 4. Components
+
+- **Composer**: Large, rounded, auto-growing. Contains model/mode chips, attach, voice, send. Send button is circular and uses ink/accent.
+- **Mark**: The 2025 Grok symbol (circle + diagonal slash that breaks the ring). Always flat, single color. Use in sidebar, empty state, about.
+- **Buttons**: Primary = solid ink. Secondary = ghost or border. No gradients, no soft glows.
+- **Cards / tool results**: Flat or very subtle elevation. Prefer 1px borders over heavy shadows.
+- **Icons**: Simple outline, 1.5–2px stroke, monochrome.
+
+---
+
+## 5. Anti-patterns (do not do)
+
+- Inter as the only font with no pairing or hierarchy.
+- Purple, indigo, or blue-to-purple gradients anywhere.
+- Soft drop shadows on every element.
+- Three identical feature cards.
+- Chat bubbles or heavily boxed messages.
+- Decorative gradient orbs, glassmorphism, or sparkle icons.
+- Bold 700+ display type.
+- Pure black (`#000000`) for the app canvas (reserve for brand site / icon backgrounds). Use the warm near-black.
+
+---
+
+## 6. Logo / Mark usage
+
+Use the official 2025 Grok mark (circle cut by diagonal slash). Flat color only. Do not recolor it into a spinner without care, do not add gradients or glow.
+
+---
+
+*Derived from observed Grok / xAI product surfaces. Not an official xAI brand guide. Corrected for implementation (fonts, Ayu-dark, token rules).*
