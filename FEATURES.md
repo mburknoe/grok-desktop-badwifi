@@ -31,27 +31,27 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
-- **Status**: assigned
-- **Owner**: Cursor
-- **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal.
+- **Status**: in progress
+- **Owner**: grok-cli
+- **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal. Also: Terminal tool calls render as readable cards instead of raw JSON.
 - **Human**: Prefer stock over plugin. v1 shows CLI/ACP usage or a clear "unavailable" state; try surfacing grok.com weekly usage, but a perfect number is not required.
-- **Architect**: Task: `tasks/F-003.md`. After F-000; F-001's shell is merged. Data: ACP token counts first; then try the CLI account usage (see ARCHITECTURE.md reference), which looks like it carries the weekly pool. Acceptance: bar is always visible in Chat and Terminal, uses DESIGN.md tokens, and shows a real figure or a clear unavailable state — no fake numbers.
+- **Architect**: Task: `tasks/F-003.md` (branch `f003-usage-bar`). Reassigned from Cursor to grok-cli so it keeps moving; Cursor can restyle against the F-000 mockups later. Data: ACP token counts first, then the CLI account usage endpoint using the CLI's own login, read only in Rust and never logged. Acceptance: bar always visible in Chat and Terminal, DESIGN.md tokens, a real figure or a clear unavailable state, no fake numbers; tool-call cards readable (found in F-002 review).
 - **Updated**: 2026-12-02
 
 ## F-004 Customizable keyboard shortcuts
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: grok-cli
 - **Desc**: All major actions have shortcuts. Fully editable in Settings. Persist to config.
 - **Human**: 
-- **Architect**: 
+- **Architect**: Task: `tasks/F-004.md` (branch `f004-shortcuts`). One data-driven action registry replaces the placeholder keys. Acceptance: every major action has a default shortcut, rebinding in Settings applies live with conflict checks, overrides persist across restart. Known limit to test: keys pressed while the grok.com pane has focus.
 - **Updated**: 2026-12-02
 
 ## F-005 Local organization
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: grok-cli
 - **Desc**: Pin, colorize, rename, and folder/container chats and terminal sessions. Local store only at first.
 - **Human**: Colored chat won’t show on official web or other PCs until sync exists.
-- **Architect**: No known grok.com chat-list source. Plan: track visited conversations (URL + title) locally. Decide after F-001.
+- **Architect**: Task: `tasks/F-005.md` (branch `f005-local-org`). No known grok.com chat-list source, so visited conversations (URL + title) are tracked locally and shown beside Terminal sessions. Acceptance: pin, rename, color, and folders work for both kinds and survive restart; removing a folder never deletes items.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates
