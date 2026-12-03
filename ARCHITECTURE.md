@@ -24,6 +24,10 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 - Quiet auto-updates from GitHub Releases (no popups; status in bar or on next launch).
 - Scheduled tasks and remote terminal control are on the roadmap (after core Terminal is solid).
 
+## Keyboard and focus
+- A central action registry holds default bindings and user overrides. The native UI owns global shortcuts.
+- When the grok.com child webview has focus, Esc and the other app shortcuts must still reach the app, via a minimal init-script key forwarder or native accelerators. The forwarder sends only key events, never page content. Conflicts with grok.com's own Esc behavior are handled so the app still receives Esc for sidebar focus.
+
 ## Reference: wolfqing/GrokDesktop (Apache-2.0, macOS Swift)
 Study for ideas only; it is not portable code. It hosts one persistent WKWebView for grok.com with a domain allowlist (grok.com, x.ai, x.com, Google, Apple) and its Build mode drives `grok` over ACP. Its Chat sidebar lists nothing from grok.com. Its usage readout calls the CLI's account endpoint (`cli-chat-proxy.grok.com/v1/billing`) with the CLI's own token from `~/.grok/auth.json`: undocumented, read-only, may change. If we copy any code, keep the Apache-2.0 notice.
 
