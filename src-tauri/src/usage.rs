@@ -570,14 +570,18 @@ mod tests {
 
     #[test]
     fn auth_path_prefers_absolute_grok_home() {
-        let home = Path::new("/home/person");
-        let grok = Path::new("/var/grok-home");
-        assert_eq!(auth_path(Some(home), Some(grok)), PathBuf::from("/var/grok-home/auth.json"));
+        // A leading slash is absolute on Unix and not on Windows. Use a path
+        // this platform treats as absolute, and compare with joins so separators match.
+        let home = PathBuf::from(if cfg!(windows) { r"C:\Users\person" } else { "/home/person" });
+        let grok = PathBuf::from(if cfg!(windows) { r"D:\grok-home" } else { "/var/grok-home" });
+        assert!(home.is_absolute());
+        assert!(grok.is_absolute());
+        assert_eq!(auth_path(Some(&home), Some(&grok)), grok.join("auth.json"));
         assert_eq!(
-            auth_path(Some(home), Some(Path::new("relative"))),
-            PathBuf::from("/home/person/.grok/auth.json")
+            auth_path(Some(&home), Some(Path::new("relative"))),
+            home.join(".grok").join("auth.json")
         );
-        assert_eq!(auth_path(None, None), PathBuf::from(".grok/auth.json"));
+        assert_eq!(auth_path(None, None), Path::new(".grok").join("auth.json"));
     }
 
     #[test]
