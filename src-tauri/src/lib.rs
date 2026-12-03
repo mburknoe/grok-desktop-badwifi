@@ -1,3 +1,4 @@
+mod chat_layout;
 mod commands;
 mod layout;
 mod nav;
@@ -19,6 +20,7 @@ pub fn run() {
             terminal::terminal_store_load,
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
+            commands::chat_apply_layout,
         ])
         .setup(|app| {
             layout::build(app.handle())?;

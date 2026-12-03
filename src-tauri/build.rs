@@ -11,6 +11,7 @@ fn main() {
                 "terminal_store_load",
                 "terminal_store_save",
                 "terminal_default_cwd",
+                "chat_apply_layout",
             ]),
         ),
     )

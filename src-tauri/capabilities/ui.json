@@ -12,6 +12,7 @@
     "allow-terminal-close",
     "allow-terminal-store-load",
     "allow-terminal-store-save",
-    "allow-terminal-default-cwd"
+    "allow-terminal-default-cwd",
+    "allow-chat-apply-layout"
   ]
 }
