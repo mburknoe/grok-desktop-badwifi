@@ -53,7 +53,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: grok-cli
 - **Desc**: Pin, colorize, rename, and folder/container chats and terminal sessions. Local store only at first.
 - **Human**: Colored chat won’t show on official web or other PCs until sync exists.
-- **Architect**: Task: `tasks/F-005.md` (branch `f005-local-org`). No known grok.com chat-list source, so visited conversations (URL + title) are tracked locally and shown beside Terminal sessions. Acceptance: pin, rename, color, and folders work for both kinds and survive restart; removing a folder never deletes items.
+- **Architect**: Task: `tasks/F-005.md` (branch `f005-local-org`). No known grok.com chat-list source, so visited conversations (URL + title) are tracked locally and shown beside Terminal sessions. Acceptance: pin, rename, color, and folders work for both kinds and survive restart; removing a folder never deletes items. F-011 extends this with the full grok.com history.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates
@@ -96,4 +96,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-010.md` (branch `f010-full-width`). After F-001 loads grok.com. Inject a CSS-only user stylesheet at document start (Tauri init script, no IPC). Use resilient selectors, re-apply on SPA navigation (MutationObserver), and fail safe to the stock layout if the DOM changes. Acceptance: wide markdown tables and code blocks use the available width with no horizontal scroll when the window is wide enough; toggling takes effect without a restart; the stock grok.com layout returns when it's off; with the sidebar option on, grok.com's nav is still reachable (via our sidebar or a toggle).
   Worker: Full-width chat and hide-grok.com-sidebar, both on by default, CSS-only and fail-safe.
   Architect review (Dec 2): Verified signed-in on gpu1: full-width table fills the pane, grok.com sidebar hidden with a working "Show grok.com sidebar" path, live toggles, persists across restart.
+- **Updated**: 2026-12-02
+
+## F-011 Native sidebar parity
+- **Status**: todo
+- **Owner**: grok-cli
+- **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
+- **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
+- **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Starts after F-005 merges; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path.
 - **Updated**: 2026-12-02
