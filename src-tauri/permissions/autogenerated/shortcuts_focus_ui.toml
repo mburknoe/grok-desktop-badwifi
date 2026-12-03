@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shortcuts-focus-ui"
+description = "Enables the shortcuts_focus_ui command without any pre-configured scope."
+commands.allow = ["shortcuts_focus_ui"]
+
+[[permission]]
+identifier = "deny-shortcuts-focus-ui"
+description = "Denies the shortcuts_focus_ui command without any pre-configured scope."
+commands.deny = ["shortcuts_focus_ui"]

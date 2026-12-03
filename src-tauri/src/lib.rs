@@ -1,7 +1,9 @@
 mod chat_layout;
 mod commands;
+mod keyhook;
 mod layout;
 mod nav;
+mod shortcuts;
 mod terminal;
 
 use tauri::RunEvent;
@@ -21,6 +23,11 @@ pub fn run() {
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
             commands::chat_apply_layout,
+            commands::chat_focus_composer,
+            shortcuts::shortcuts_load,
+            shortcuts::shortcuts_save,
+            keyhook::shortcuts_set_capture,
+            keyhook::shortcuts_focus_ui,
         ])
         .setup(|app| {
             layout::build(app.handle())?;

@@ -132,6 +132,7 @@
     </div>
     <form class="dock" class:island={empty} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
+        id="gd-terminal-composer"
         rows="1"
         placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : "Send a prompt"}
         bind:value={draft}

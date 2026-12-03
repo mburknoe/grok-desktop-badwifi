@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shortcuts-set-capture"
+description = "Enables the shortcuts_set_capture command without any pre-configured scope."
+commands.allow = ["shortcuts_set_capture"]
+
+[[permission]]
+identifier = "deny-shortcuts-set-capture"
+description = "Denies the shortcuts_set_capture command without any pre-configured scope."
+commands.deny = ["shortcuts_set_capture"]

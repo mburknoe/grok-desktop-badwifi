@@ -1,0 +1,272 @@
+// Action registry and chord rules. No Tauri imports: node can test this file directly.
+// Canonical chord: modifiers in order Ctrl, Alt, Shift, Meta, then the key.
+// Letters are uppercase (Ctrl+Shift+B). The comma key is ",".
+
+export type Scope = "global" | "sidebar";
+
+export interface Action {
+  id: string;
+  label: string;
+  group: string;
+  scope: Scope;
+  def: string;
+}
+
+export const GROUPS = ["Navigation", "Sidebar", "Terminal", "Appearance"] as const;
+
+export const ACTIONS: readonly Action[] = [
+  { id: "view.chat", label: "Open Chat", group: "Navigation", scope: "global", def: "Ctrl+1" },
+  { id: "view.terminal", label: "Open Terminal", group: "Navigation", scope: "global", def: "Ctrl+2" },
+  { id: "view.settings", label: "Open Settings", group: "Navigation", scope: "global", def: "Ctrl+," },
+  { id: "sidebar.toggle", label: "Toggle sidebar", group: "Navigation", scope: "global", def: "Ctrl+B" },
+  { id: "sidebar.grok", label: "Toggle grok.com sidebar", group: "Navigation", scope: "global", def: "Ctrl+Shift+B" },
+  { id: "sidebar.focus", label: "Focus sidebar", group: "Sidebar", scope: "sidebar", def: "Escape" },
+  { id: "sidebar.up", label: "Move up", group: "Sidebar", scope: "sidebar", def: "ArrowUp" },
+  { id: "sidebar.down", label: "Move down", group: "Sidebar", scope: "sidebar", def: "ArrowDown" },
+  { id: "sidebar.left", label: "Collapse section", group: "Sidebar", scope: "sidebar", def: "ArrowLeft" },
+  { id: "sidebar.right", label: "Expand section", group: "Sidebar", scope: "sidebar", def: "ArrowRight" },
+  { id: "sidebar.open", label: "Open item", group: "Sidebar", scope: "sidebar", def: "Enter" },
+  { id: "sidebar.focusInput", label: "Open and focus input", group: "Sidebar", scope: "sidebar", def: "Tab" },
+  { id: "terminal.new", label: "New Terminal session", group: "Terminal", scope: "global", def: "Ctrl+Shift+N" },
+  { id: "terminal.next", label: "Next Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageDown" },
+  { id: "terminal.prev", label: "Previous Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageUp" },
+  { id: "terminal.focus", label: "Focus Terminal composer", group: "Terminal", scope: "global", def: "Ctrl+Shift+L" },
+  { id: "theme.cycle", label: "Cycle theme", group: "Appearance", scope: "global", def: "Ctrl+Shift+Y" },
+  { id: "usage.toggle", label: "Hide or show usage bar", group: "Appearance", scope: "global", def: "Ctrl+Shift+U" },
+];
+
+const NAV_KEYS = new Set(["Escape", "Tab", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const TYPING_EXTRA = new Set([",", "Space", "Backspace", "Delete"]);
+const CLIP: Record<string, string> = {
+  Escape: "Esc",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  PageUp: "PgUp",
+  PageDown: "PgDn",
+  Meta: "Super",
+};
+
+const KEY_ALIAS: Record<string, string> = {
+  esc: "Escape",
+  escape: "Escape",
+  up: "ArrowUp",
+  arrowup: "ArrowUp",
+  down: "ArrowDown",
+  arrowdown: "ArrowDown",
+  left: "ArrowLeft",
+  arrowleft: "ArrowLeft",
+  right: "ArrowRight",
+  arrowright: "ArrowRight",
+  pgup: "PageUp",
+  pageup: "PageUp",
+  pgdn: "PageDown",
+  pagedown: "PageDown",
+  space: "Space",
+  spacebar: "Space",
+  return: "Enter",
+  enter: "Enter",
+  tab: "Tab",
+  comma: ",",
+  ",": ",",
+  home: "Home",
+  end: "End",
+  backspace: "Backspace",
+  delete: "Delete",
+  del: "Delete",
+};
+
+const MODS = ["Ctrl", "Alt", "Shift", "Meta"] as const;
+
+export interface Parts {
+  mods: string[];
+  key: string;
+}
+
+export function actionById(id: string): Action | undefined {
+  return ACTIONS.find((action) => action.id === id);
+}
+
+function knownKey(token: string): string | null {
+  if (/^[a-z]$/.test(token)) return token.toUpperCase();
+  if (/^[A-Z]$/.test(token)) return token;
+  if (/^[0-9]$/.test(token)) return token;
+  if (/^f([1-9]|1[0-2])$/i.test(token)) return token[0].toUpperCase() + token.slice(1).toLowerCase();
+  const alias = KEY_ALIAS[token.toLowerCase()];
+  if (alias) return alias;
+  return null;
+}
+
+/** Canonical chord, or null when the text is not a binding we can store. */
+export function parseChord(raw: string): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (!text || text.length > 64) return null;
+  const bits = text.split("+").map((part) => part.trim()).filter(Boolean);
+  if (bits.length === 0 || bits.length > 5) return null;
+  const key = knownKey(bits[bits.length - 1]);
+  if (!key) return null;
+  const mods: string[] = [];
+  for (const bit of bits.slice(0, -1)) {
+    const found = MODS.find((mod) => mod.toLowerCase() === bit.toLowerCase());
+    if (!found || mods.includes(found)) return null;
+    mods.push(found);
+  }
+  mods.sort((a, b) => MODS.indexOf(a as (typeof MODS)[number]) - MODS.indexOf(b as (typeof MODS)[number]));
+  return mods.length === 0 ? key : `${mods.join("+")}+${key}`;
+}
+
+export function splitChord(chord: string): Parts {
+  const parsed = parseChord(chord) ?? chord;
+  const bits = parsed.split("+");
+  const key = bits[bits.length - 1] ?? "";
+  const mods = bits.slice(0, -1).filter((bit) => (MODS as readonly string[]).includes(bit));
+  return { mods, key };
+}
+
+function isTypingKey(key: string): boolean {
+  return /^[A-Z0-9]$/.test(key) || TYPING_EXTRA.has(key);
+}
+
+/** Combinations the composer and grok.com need while typing. */
+export function isReservedTyping(chord: string): boolean {
+  const parsed = parseChord(chord);
+  if (!parsed) return false;
+  const { mods, key } = splitChord(parsed);
+  const has = (name: string) => mods.includes(name);
+  if (!has("Ctrl") && !has("Alt") && !has("Meta")) {
+    if (mods.length === 0 && isTypingKey(key)) return true;
+    if (has("Shift") && mods.length === 1 && (isTypingKey(key) || key === "Enter")) return true;
+    return false;
+  }
+  if (has("Ctrl") && !has("Alt") && !has("Meta") && ["C", "V", "X", "A", "Z"].includes(key)) return true;
+  return false;
+}
+
+export function hasCommandMod(chord: string): boolean {
+  const { mods } = splitChord(chord);
+  return mods.includes("Ctrl") || mods.includes("Alt") || mods.includes("Meta");
+}
+
+export function isAllowedFor(action: Action, chord: string): boolean {
+  const parsed = parseChord(chord);
+  if (!parsed || isReservedTyping(parsed)) return false;
+  if (hasCommandMod(parsed)) return true;
+  if (action.scope !== "sidebar") return false;
+  return NAV_KEYS.has(splitChord(parsed).key);
+}
+
+export function rejectReason(action: Action, chord: string): string | null {
+  const parsed = parseChord(chord);
+  if (!parsed) return "That key combination is not supported.";
+  if (isReservedTyping(parsed)) return "That combination is reserved for typing.";
+  if (!isAllowedFor(action, parsed)) {
+    return action.scope === "global"
+      ? "Use Ctrl, Alt, or the Super key."
+      : "Use a modifier, or Esc, an arrow, Enter, or Tab.";
+  }
+  return null;
+}
+
+export interface Resolved {
+  effective: Record<string, string>;
+  saved: Record<string, string>;
+}
+
+/**
+ * Defaults, then accepted overrides. An override is dropped when it is invalid,
+ * reserved, unknown, or already owned by another action (including that action's default).
+ */
+export function resolve(overrides: Record<string, string> | null | undefined): Resolved {
+  const claimed = new Map<string, string>();
+  for (const action of ACTIONS) claimed.set(action.def, action.id);
+  const saved: Record<string, string> = {};
+  const ids = ACTIONS.map((action) => action.id).sort();
+  for (const id of ids) {
+    const action = actionById(id);
+    if (!action) continue;
+    const raw = overrides?.[id];
+    if (typeof raw !== "string") continue;
+    const parsed = parseChord(raw);
+    if (!parsed || parsed === action.def || !isAllowedFor(action, parsed)) continue;
+    const owner = claimed.get(parsed);
+    if (owner && owner !== id) continue;
+    if (claimed.get(action.def) === id) claimed.delete(action.def);
+    claimed.set(parsed, id);
+    saved[id] = parsed;
+  }
+  const effective: Record<string, string> = {};
+  for (const action of ACTIONS) effective[action.id] = saved[action.id] ?? action.def;
+  return { effective, saved };
+}
+
+export function conflictLabel(id: string, chord: string, overrides: Record<string, string>): string | null {
+  const action = actionById(id);
+  if (!action) return "Unknown action.";
+  const parsed = parseChord(chord);
+  if (!parsed) return "That key combination is not supported.";
+  const reason = rejectReason(action, parsed);
+  if (reason) return reason;
+  const next = { ...overrides };
+  if (parsed === action.def) delete next[id];
+  else next[id] = parsed;
+  const { effective } = resolve(next);
+  if (effective[id] === parsed) return null;
+  for (const other of ACTIONS) {
+    if (other.id !== id && effective[other.id] === parsed) return `Already used by ${other.label}.`;
+  }
+  return "Already used.";
+}
+
+export function chips(chord: string): string[] {
+  const parsed = parseChord(chord);
+  if (!parsed) return [];
+  return parsed.split("+").map((part) => CLIP[part] ?? part);
+}
+
+export function chordFromKeyboard(event: {
+  key: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+}): string | null {
+  const raw = event.key;
+  if (!raw || raw === "Dead" || raw === "Unidentified" || raw === "Process") return null;
+  if (["Control", "Shift", "Alt", "Meta", "OS", "Hyper"].includes(raw)) return null;
+  let token = raw;
+  if (raw === " " || raw === "Spacebar") token = "Space";
+  else if (raw.length === 1) token = raw.toLowerCase() === "," ? "," : raw.toLowerCase();
+  const key = knownKey(token) ?? knownKey(raw);
+  if (!key) return null;
+  return parseChord(
+    [...(event.ctrlKey ? ["Ctrl"] : []), ...(event.altKey ? ["Alt"] : []), ...(event.shiftKey ? ["Shift"] : []), ...(event.metaKey ? ["Meta"] : []), key].join("+"),
+  );
+}
+
+/** Chords the chat-webview hook may consume. Plain Enter is never included. */
+export function nativeCapture(effective: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const action of ACTIONS) {
+    const chord = effective[action.id];
+    if (!chord || isReservedTyping(chord)) continue;
+    const { mods, key } = splitChord(chord);
+    if (action.id === "sidebar.focus") {
+      if (!(key === "Enter" && mods.length === 0)) out.push(chord);
+      continue;
+    }
+    if (mods.some((mod) => mod === "Ctrl" || mod === "Alt" || mod === "Meta")) out.push(chord);
+  }
+  return out;
+}
+
+export function defaultsConflictFree(): boolean {
+  const seen = new Set<string>();
+  for (const action of ACTIONS) {
+    if (seen.has(action.def)) return false;
+    seen.add(action.def);
+    if (!parseChord(action.def) || !isAllowedFor(action, action.def) || isReservedTyping(action.def)) return false;
+  }
+  return true;
+}

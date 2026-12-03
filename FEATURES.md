@@ -39,11 +39,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-004 Customizable keyboard shortcuts
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Every app action is rebindable in Settings. Full Teams-style keyboard navigation of the sidebar, plus a shortcut that opens the highlighted session and focuses its chat input.
 - **Human**: Completely configurable shortcuts for everything. Navigate the sidebar entirely from the keyboard, like Teams: Esc focuses the sidebar, arrows move between items, and another shortcut returns to the chat box of the highlighted session.
 - **Architect**: Task: `tasks/F-004.md` (branch `f004-shortcuts`). One data-driven action registry replaces the placeholder keys. Acceptance: every app action has a default shortcut and can be rebound in Settings (applies live, conflict checks, overrides persist). Sidebar keyboard nav (Teams-style): Esc focuses the sidebar; Up/Down move across Chats and Terminal items; Left/Right collapse or expand sections; Enter opens the item; a configurable shortcut (default Enter or Tab) opens the highlighted session and focuses its chat input (the grok.com prompt, or the Terminal input). Visible focus ring per DESIGN.md. App shortcuts, including Esc, still work when the grok.com pane has focus.
+  Worker: Shortcuts are rebindable in Settings and the sidebar moves from the keyboard, including Esc while grok.com is focused.
 - **Updated**: 2026-12-02
 
 ## F-005 Local organization
