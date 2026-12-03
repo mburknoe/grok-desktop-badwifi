@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-org-store-load"
+description = "Enables the org_store_load command without any pre-configured scope."
+commands.allow = ["org_store_load"]
+
+[[permission]]
+identifier = "deny-org-store-load"
+description = "Denies the org_store_load command without any pre-configured scope."
+commands.deny = ["org_store_load"]

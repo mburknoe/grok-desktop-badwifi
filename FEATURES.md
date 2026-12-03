@@ -51,11 +51,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-005 Local organization
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Pin, colorize, rename, and folder/container chats and terminal sessions. Local store only at first.
 - **Human**: Colored chat won’t show on official web or other PCs until sync exists.
 - **Architect**: Task: `tasks/F-005.md` (branch `f005-local-org`). No known grok.com chat-list source, so visited conversations (URL + title) are tracked locally and shown beside Terminal sessions. Acceptance: pin, rename, color, and folders work for both kinds and survive restart; removing a folder never deletes items. F-011 extends this with the full grok.com history.
+  Worker: Pin, rename, color, and folders for visited chats and terminal sessions, stored on this device.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates

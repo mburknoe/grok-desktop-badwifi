@@ -19,6 +19,13 @@
   --danger: #ff263c;
   --success: #00c972;
   --warn: #ff9800;
+  /* Row markers. Same hues as the palette above, so a label reads as a category. */
+  --label-blue: #1084fe;
+  --label-green: #00c972;
+  --label-amber: #ff9800;
+  --label-red: #ff263c;
+  --label-slate: #5f5e59;
+  --label-sand: #e6e5e3;
 }
 
 [data-theme="light"] {
@@ -35,6 +42,12 @@
   --danger: #e0132b;
   --success: #00985a;
   --warn: #d97f00;
+  --label-blue: #1084fe;
+  --label-green: #00985a;
+  --label-amber: #d97f00;
+  --label-red: #e0132b;
+  --label-slate: #b9b8b3;
+  --label-sand: #2c2c2b;
 }
 
 [data-theme="ayu-dark"] {
@@ -51,6 +64,12 @@
   --danger: #d95757;
   --success: #7fd962;
   --warn: #ffb454;
+  --label-blue: #59c2ff;
+  --label-green: #7fd962;
+  --label-amber: #ffb454;
+  --label-red: #d95757;
+  --label-slate: #3e4b59;
+  --label-sand: #bfbdb6;
 }
 
 /* Non-color design constants (DESIGN.md typography/layout). */

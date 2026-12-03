@@ -24,6 +24,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::chat_layout;
 use crate::nav::{self, Decision};
+use crate::org;
 
 pub const WINDOW: &str = "main";
 pub const UI: &str = "ui";
@@ -176,17 +177,26 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     let win_app = app.clone();
+    let page_app = app.clone();
+    let title_app = app.clone();
+    let nav_app = app.clone();
     // Snapshot the last saved flags so the first paint matches Settings. The UI
     // webview pushes localStorage (the store of record) once it has loaded.
     chat_layout::load_persisted(app);
     let chat = WebviewBuilder::new(CHAT, WebviewUrl::External(CHAT_URL.parse().unwrap()))
         .data_directory(dir)
         .initialization_script(chat_layout::init_script())
-        .on_page_load(|webview, payload| {
+        .on_page_load(move |webview, payload| {
             // Re-apply after a full navigation (sign-in hops replace the document).
             // The init script already ran; this covers a toggle made since launch.
             if payload.event() == PageLoadEvent::Finished {
                 chat_layout::apply_current(&webview);
+                org::on_chat_url(&page_app, payload.url());
+            }
+        })
+        .on_document_title_changed(move |webview, title| {
+            if let Ok(url) = webview.url() {
+                org::on_chat_title(&title_app, &url, &title);
             }
         })
         // WebKitGTK also reports sub-frame loads (Stripe, captcha, ...) here with no frame
@@ -199,6 +209,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             // host only: login redirect URLs carry tokens in the query string.
             if d != Decision::Allow && std::env::var_os("GD_DEBUG_NAV").is_some() {
                 eprintln!("[nav] denied ({d:?}) scheme={} host={:?}", url.scheme(), url.host_str());
+            }
+            if d == Decision::Allow {
+                org::on_chat_url(&nav_app, url);
             }
             d == Decision::Allow
         })
@@ -255,6 +268,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     crate::keyhook::attach(app);
+    org::start_watcher(app.clone());
     Ok(())
 }
 
