@@ -2,7 +2,11 @@
 fn main() {
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(
-            tauri_build::AppManifest::new().commands(&["chat_set_bounds", "chat_set_visible"]),
+            tauri_build::AppManifest::new().commands(&[
+                "chat_set_bounds",
+                "chat_set_visible",
+                "chat_apply_layout",
+            ]),
         ),
     )
     .expect("failed to run tauri-build");

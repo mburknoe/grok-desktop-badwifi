@@ -15,13 +15,14 @@
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    webview::{NewWindowResponse, WebviewBuilder},
+    webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
     window::WindowBuilder,
     AppHandle, LogicalPosition, LogicalSize, Manager, Position, Rect, Size, Url, WebviewUrl,
     WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
+use crate::chat_layout;
 use crate::nav::{self, Decision};
 
 pub const WINDOW: &str = "main";
@@ -175,8 +176,19 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     let win_app = app.clone();
+    // Snapshot the last saved flags so the first paint matches Settings. The UI
+    // webview pushes localStorage (the store of record) once it has loaded.
+    chat_layout::load_persisted(app);
     let chat = WebviewBuilder::new(CHAT, WebviewUrl::External(CHAT_URL.parse().unwrap()))
         .data_directory(dir)
+        .initialization_script(chat_layout::init_script())
+        .on_page_load(|webview, payload| {
+            // Re-apply after a full navigation (sign-in hops replace the document).
+            // The init script already ran; this covers a toggle made since launch.
+            if payload.event() == PageLoadEvent::Finished {
+                chat_layout::apply_current(&webview);
+            }
+        })
         // WebKitGTK also reports sub-frame loads (Stripe, captcha, ...) here with no frame
         // info, so we must NOT auto-open the browser from this hook (it spawned a browser
         // per iframe). Off-list navigations are simply blocked; user-initiated external
@@ -263,6 +275,12 @@ pub fn set_chat_bounds(app: &AppHandle, x: f64, y: f64, w: f64, h: f64) -> tauri
     apply_chat(app, next)?;
     schedule_follow_up(app);
     Ok(())
+}
+
+pub fn eval_chat_layout(app: &AppHandle) {
+    if let Some(chat) = app.get_webview(CHAT) {
+        chat_layout::apply_current(&chat);
+    }
 }
 
 pub fn set_chat_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
