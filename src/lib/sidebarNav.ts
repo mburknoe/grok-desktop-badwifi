@@ -1,24 +1,52 @@
 // Teams-style sidebar movement. Pure: the component applies the result and focuses the row.
+// Organization rows (pinned, folders, recent) sit in the Chats section.
+// A stub Chat row is only present when nothing has been organized yet.
 
-export interface NavSession {
+export interface TreeItem {
   id: string;
   title: string;
+  kind: "terminal" | "chat";
+  url?: string;
 }
 
-export type RowKind = "chats" | "chat" | "terminal" | "new" | "session";
+export interface TreeFolder {
+  id: string;
+  name: string;
+  collapsed: boolean;
+  items: readonly TreeItem[];
+}
+
+export interface TreeModel {
+  pinned: readonly TreeItem[];
+  folders: readonly TreeFolder[];
+  recent: readonly TreeItem[];
+}
+
+export type RowKind = "chats" | "chat" | "pinned" | "folder" | "recent" | "item" | "terminal" | "new";
+
+export type ItemGroup = "pinned" | "folder" | "recent";
 
 export interface Row {
   key: string;
   kind: RowKind;
   section: "chats" | "terminal";
-  depth: 0 | 1;
+  depth: 0 | 1 | 2;
   label: string;
-  sessionId?: string;
+  parentKey?: string;
+  itemId?: string;
+  itemKind?: "terminal" | "chat";
+  url?: string;
+  folderId?: string;
+  group?: ItemGroup;
+  collapsible?: boolean;
+  expanded?: boolean;
 }
 
 export interface Flags {
   chatsOpen: boolean;
   terminalOpen: boolean;
+  pinnedOpen: boolean;
+  recentOpen: boolean;
 }
 
 export interface NavPlace {
@@ -26,30 +54,138 @@ export interface NavPlace {
   index: number;
 }
 
+export interface FolderToggle {
+  id: string;
+  collapsed: boolean;
+}
+
+export interface MoveResult {
+  flags: Flags;
+  index: number;
+  folderToggle?: FolderToggle;
+}
+
 export type Target =
   | { type: "chat" }
+  | { type: "chat-item"; id: string; url: string }
   | { type: "terminal" }
   | { type: "new" }
   | { type: "session"; id: string };
 
-export function buildRows(sessions: readonly NavSession[], flags: Flags): Row[] {
-  const rows: Row[] = [{ key: "chats", kind: "chats", section: "chats", depth: 0, label: "Chats" }];
+export function defaultFlags(): Flags {
+  return { chatsOpen: true, terminalOpen: true, pinnedOpen: true, recentOpen: true };
+}
+
+export function hasOrg(model: TreeModel): boolean {
+  return model.pinned.length > 0 || model.folders.length > 0 || model.recent.length > 0;
+}
+
+function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?: string): Row {
+  return {
+    key: `i:${item.id}`,
+    kind: "item",
+    section: "chats",
+    depth: 2,
+    label: item.title || (item.kind === "terminal" ? "New session" : "Chat"),
+    parentKey,
+    itemId: item.id,
+    itemKind: item.kind,
+    url: item.url,
+    folderId,
+    group,
+  };
+}
+
+export function buildRows(model: TreeModel, flags: Flags): Row[] {
+  const rows: Row[] = [
+    {
+      key: "chats",
+      kind: "chats",
+      section: "chats",
+      depth: 0,
+      label: "Chats",
+      collapsible: true,
+      expanded: flags.chatsOpen,
+    },
+  ];
   if (flags.chatsOpen) {
-    rows.push({ key: "chat", kind: "chat", section: "chats", depth: 1, label: "Chat" });
-  }
-  rows.push({ key: "terminal", kind: "terminal", section: "terminal", depth: 0, label: "Terminal" });
-  if (flags.terminalOpen) {
-    rows.push({ key: "new", kind: "new", section: "terminal", depth: 1, label: "New session" });
-    for (const session of sessions) {
+    if (!hasOrg(model)) {
       rows.push({
-        key: `s:${session.id}`,
-        kind: "session",
-        section: "terminal",
+        key: "chat",
+        kind: "chat",
+        section: "chats",
         depth: 1,
-        label: session.title || "Session",
-        sessionId: session.id,
+        label: "Chat",
+        parentKey: "chats",
       });
+    } else {
+      if (model.pinned.length > 0) {
+        rows.push({
+          key: "pinned",
+          kind: "pinned",
+          section: "chats",
+          depth: 1,
+          label: "Pinned",
+          parentKey: "chats",
+          collapsible: true,
+          expanded: flags.pinnedOpen,
+        });
+        if (flags.pinnedOpen) {
+          for (const item of model.pinned) rows.push(itemRow(item, "pinned", "pinned"));
+        }
+      }
+      for (const folder of model.folders) {
+        const key = `f:${folder.id}`;
+        rows.push({
+          key,
+          kind: "folder",
+          section: "chats",
+          depth: 1,
+          label: folder.name || "Folder",
+          parentKey: "chats",
+          folderId: folder.id,
+          collapsible: true,
+          expanded: !folder.collapsed,
+        });
+        if (!folder.collapsed) {
+          for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
+        }
+      }
+      if (model.recent.length > 0) {
+        rows.push({
+          key: "recent",
+          kind: "recent",
+          section: "chats",
+          depth: 1,
+          label: "Recent",
+          parentKey: "chats",
+          collapsible: true,
+          expanded: flags.recentOpen,
+        });
+        if (flags.recentOpen) {
+          for (const item of model.recent) rows.push(itemRow(item, "recent", "recent"));
+        }
+      }
     }
+  }
+  rows.push({
+    key: "terminal",
+    kind: "terminal",
+    section: "terminal",
+    depth: 0,
+    label: "Terminal",
+    collapsible: true,
+    expanded: flags.terminalOpen,
+  });
+  if (flags.terminalOpen) {
+    rows.push({
+      key: "new",
+      kind: "new",
+      section: "terminal",
+      depth: 1,
+      label: "New session",
+      parentKey: "terminal",
+    });
   }
   return rows;
 }
@@ -66,33 +202,118 @@ export function indexForKey(rows: readonly Row[], key: string, fallback: number)
   return found >= 0 ? found : clampIndex(fallback, rows.length);
 }
 
-export function move(sessions: readonly NavSession[], place: NavPlace, dir: "up" | "down" | "left" | "right"): NavPlace {
-  const rows = buildRows(sessions, place.flags);
+function setFolder(model: TreeModel, id: string, collapsed: boolean): TreeModel {
+  return {
+    ...model,
+    folders: model.folders.map((folder) => (folder.id === id ? { ...folder, collapsed } : folder)),
+  };
+}
+
+function firstChild(rows: readonly Row[], key: string): number {
+  return rows.findIndex((row) => row.parentKey === key);
+}
+
+function collapseChats(model: TreeModel, flags: Flags): MoveResult {
+  const next = { ...flags, chatsOpen: false };
+  return { flags: next, index: indexForKey(buildRows(model, next), "chats", 0) };
+}
+
+function collapseTerminal(model: TreeModel, flags: Flags): MoveResult {
+  const next = { ...flags, terminalOpen: false };
+  return { flags: next, index: indexForKey(buildRows(model, next), "terminal", 0) };
+}
+
+function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
+  if (row.kind === "chats" || row.kind === "terminal" || row.kind === "pinned" || row.kind === "recent") {
+    const next: Flags = {
+      ...flags,
+      chatsOpen: row.kind === "chats" ? true : flags.chatsOpen,
+      terminalOpen: row.kind === "terminal" ? true : flags.terminalOpen,
+      pinnedOpen: row.kind === "pinned" ? true : flags.pinnedOpen,
+      recentOpen: row.kind === "recent" ? true : flags.recentOpen,
+    };
+    const rebuilt = buildRows(model, next);
+    const child = firstChild(rebuilt, row.key);
+    return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
+  }
+  if (row.kind === "folder" && row.folderId) {
+    const nextModel = setFolder(model, row.folderId, false);
+    const rebuilt = buildRows(nextModel, flags);
+    const child = firstChild(rebuilt, row.key);
+    return {
+      flags,
+      index: child >= 0 ? child : indexForKey(rebuilt, row.key, index),
+      folderToggle: row.expanded ? undefined : { id: row.folderId, collapsed: false },
+    };
+  }
+  return { flags, index };
+}
+
+function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
+  if (row.kind === "item" && row.group === "pinned") {
+    const next = { ...flags, pinnedOpen: false };
+    return { flags: next, index: indexForKey(buildRows(model, next), "pinned", index) };
+  }
+  if (row.kind === "item" && row.group === "recent") {
+    const next = { ...flags, recentOpen: false };
+    return { flags: next, index: indexForKey(buildRows(model, next), "recent", index) };
+  }
+  if (row.kind === "item" && row.group === "folder" && row.folderId) {
+    const nextModel = setFolder(model, row.folderId, true);
+    return {
+      flags,
+      index: indexForKey(buildRows(nextModel, flags), `f:${row.folderId}`, index),
+      folderToggle: { id: row.folderId, collapsed: true },
+    };
+  }
+  if (row.kind === "chat") return collapseChats(model, flags);
+  if (row.kind === "new") return collapseTerminal(model, flags);
+  if (row.kind === "folder" && row.folderId) {
+    if (row.expanded) {
+      const nextModel = setFolder(model, row.folderId, true);
+      return {
+        flags,
+        index: indexForKey(buildRows(nextModel, flags), row.key, index),
+        folderToggle: { id: row.folderId, collapsed: true },
+      };
+    }
+    return collapseChats(model, flags);
+  }
+  if (row.kind === "pinned" || row.kind === "recent") {
+    if (row.expanded) {
+      const next = {
+        ...flags,
+        pinnedOpen: row.kind === "pinned" ? false : flags.pinnedOpen,
+        recentOpen: row.kind === "recent" ? false : flags.recentOpen,
+      };
+      return { flags: next, index: indexForKey(buildRows(model, next), row.key, index) };
+    }
+    return collapseChats(model, flags);
+  }
+  if (row.kind === "chats") return collapseChats(model, flags);
+  if (row.kind === "terminal") return collapseTerminal(model, flags);
+  return { flags, index };
+}
+
+export function move(model: TreeModel, place: NavPlace, dir: "up" | "down" | "left" | "right"): MoveResult {
+  const rows = buildRows(model, place.flags);
   const index = clampIndex(place.index, rows.length);
   const row = rows[index];
   if (!row) return { flags: place.flags, index: 0 };
   if (dir === "down") return { flags: place.flags, index: Math.min(rows.length - 1, index + 1) };
   if (dir === "up") return { flags: place.flags, index: Math.max(0, index - 1) };
-
-  const flags: Flags = {
-    chatsOpen: row.section === "chats" ? dir === "right" : place.flags.chatsOpen,
-    terminalOpen: row.section === "terminal" ? dir === "right" : place.flags.terminalOpen,
-  };
-  const rebuilt = buildRows(sessions, flags);
-  if (dir === "left") {
-    const header = row.section === "chats" ? "chats" : "terminal";
-    return { flags, index: indexForKey(rebuilt, header, 0) };
-  }
-  if (row.depth === 0) {
-    const child = rebuilt.findIndex((item) => item.section === row.section && item.depth === 1);
-    return { flags, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
-  }
-  return { flags, index: indexForKey(rebuilt, row.key, index) };
+  if (dir === "right") return onRight(model, place.flags, row, index);
+  return onLeft(model, place.flags, row, index);
 }
 
-export function targetOf(row: Row): Target {
-  if (row.kind === "session" && row.sessionId) return { type: "session", id: row.sessionId };
+export function targetOf(row: Row): Target | null {
+  if (row.kind === "item" && row.itemKind === "terminal" && row.itemId) return { type: "session", id: row.itemId };
+  if (row.kind === "item" && row.itemKind === "chat" && row.itemId && row.url) {
+    return { type: "chat-item", id: row.itemId, url: row.url };
+  }
+  if (row.kind === "item" && row.itemKind === "chat") return { type: "chat" };
   if (row.kind === "new") return { type: "new" };
   if (row.kind === "terminal") return { type: "terminal" };
-  return { type: "chat" };
+  if (row.kind === "chat" || row.kind === "chats") return { type: "chat" };
+  return null;
 }

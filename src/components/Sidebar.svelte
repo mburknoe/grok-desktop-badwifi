@@ -8,19 +8,13 @@
   let {
     collapsed = $bindable(false),
     view = $bindable("chat"),
-    sessions = [],
     activeId = null,
-    onopen = () => {},
-    onnew = () => {},
     ontogglesettings = () => {},
     onactivate = () => {},
   }: {
     collapsed: boolean;
     view: "chat" | "settings" | "terminal";
-    sessions?: { id: string; title: string }[];
     activeId?: string | null;
-    onopen?: (id: string) => void;
-    onnew?: () => void;
     ontogglesettings?: () => void;
     onactivate?: (target: Target, focus: boolean) => void;
   } = $props();
@@ -69,7 +63,6 @@
   {#if !collapsed}
     <nav class="body">
       <SidebarTree
-        {sessions}
         {activeId}
         {view}
         onactivate={(target, focus) => onactivate(target, focus)}

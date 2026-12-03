@@ -1,5 +1,18 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { registerSidebar } from "../lib/sidebarBridge";
+  import { setSidebarActive } from "../lib/shortcutStore";
+  import {
+    buildRows,
+    defaultFlags,
+    move,
+    targetOf,
+    type Flags,
+    type Row,
+    type Target,
+    type TreeItem,
+    type TreeModel,
+  } from "../lib/sidebarNav";
   import { snapshot, watch } from "../lib/terminal/runtime";
   import {
     LABEL_COLORS,
@@ -21,9 +34,7 @@
     colorItem,
     forgetOrgItem,
     initOrg,
-    markOpened,
     moveItem,
-    openChat,
     orgSnapshot,
     pinItem,
     removeFolder,
@@ -33,13 +44,13 @@
   } from "../lib/org/runtime";
 
   let {
-    view = $bindable("chat"),
+    view = "chat",
     activeId = null,
-    onopen = () => {},
+    onactivate = () => {},
   }: {
     view: "chat" | "settings" | "terminal";
     activeId?: string | null;
-    onopen?: (id: string) => void;
+    onactivate?: (target: Target, focus: boolean) => void;
   } = $props();
 
   let store = $state<OrgStore>(emptyStore());
@@ -57,6 +68,38 @@
   let newFolderEl = $state<HTMLInputElement | null>(null);
 
   const groups = $derived(groupItems(store));
+  let flags = $state<Flags>(defaultFlags());
+  let index = $state(0);
+  let currentKey = $state("chats");
+  let root = $state<HTMLElement | null>(null);
+
+  function toTreeItem(item: OrgItem): TreeItem {
+    return { id: item.id, title: displayTitle(item), kind: item.kind, url: item.url };
+  }
+
+  let tree = $derived<TreeModel>({
+    pinned: groups.pinned.map(toTreeItem),
+    folders: groups.folders.map((entry) => ({
+      id: entry.folder.id,
+      name: entry.folder.name,
+      collapsed: entry.folder.collapsed,
+      items: entry.items.map(toTreeItem),
+    })),
+    recent: groups.recent.map(toTreeItem),
+  });
+  let rows = $derived(buildRows(tree, flags));
+
+  $effect(() => {
+    const found = rows.findIndex((row) => row.key === currentKey);
+    if (found >= 0) {
+      if (found !== index) index = found;
+      return;
+    }
+    if (rows.length === 0) return;
+    const next = Math.min(index, rows.length - 1);
+    index = next;
+    currentKey = rows[next].key;
+  });
   const menuItem = $derived.by(() => {
     if (!menu || menu.kind !== "item") return null;
     const id = menu.id;
@@ -88,7 +131,9 @@
       menu = null;
     };
     window.addEventListener("mousedown", onDown);
+    const unregister = registerSidebar({ focusCurrent: () => void focusCurrent(), command });
     return () => {
+      unregister();
       stopOrg();
       stopTerm();
       window.removeEventListener("mousedown", onDown);
@@ -99,24 +144,81 @@
     if (event.key !== "Escape") return;
     if (!menu && !editingId && !renamingFolderId && !namingFolder) return;
     event.preventDefault();
+    event.stopPropagation();
     menu = null;
     editingId = null;
     renamingFolderId = null;
     namingFolder = false;
   }
 
-  function openItem(item: OrgItem) {
-    if (editingId === item.id) return;
-    markOpened(item.id);
-    if (item.kind === "chat" && item.url) {
-      view = "chat";
-      void openChat(item.url);
+  function itemById(id: string | undefined): OrgItem | null {
+    if (!id) return null;
+    return store.items.find((item) => item.id === id) ?? null;
+  }
+
+  async function focusCurrent() {
+    await tick();
+    root?.querySelector<HTMLElement>(`[data-row="${index}"]`)?.focus();
+  }
+
+  function remember(nextIndex: number, key: string | undefined) {
+    index = nextIndex;
+    if (key) currentKey = key;
+  }
+
+  function go(dir: "up" | "down" | "left" | "right") {
+    const next = move(tree, { flags, index }, dir);
+    const nextTree: TreeModel = next.folderToggle
+      ? {
+          ...tree,
+          folders: tree.folders.map((folder) =>
+            folder.id === next.folderToggle?.id ? { ...folder, collapsed: next.folderToggle.collapsed } : folder,
+          ),
+        }
+      : tree;
+    const rebuilt = buildRows(nextTree, next.flags);
+    flags = next.flags;
+    if (next.folderToggle) collapseFolder(next.folderToggle.id, next.folderToggle.collapsed);
+    remember(next.index, rebuilt[next.index]?.key);
+    void focusCurrent();
+  }
+
+  function activate(focus: boolean) {
+    const row = rows[index];
+    if (!row) return;
+    if (row.kind === "item" && editingId === row.itemId) return;
+    if (row.kind === "folder" && renamingFolderId === row.folderId) return;
+    if (row.collapsible) {
+      go(row.expanded ? "left" : "right");
       return;
     }
-    if (item.kind === "terminal") {
-      view = "terminal";
-      onopen(item.id);
-    }
+    const target = targetOf(row);
+    if (!target) return;
+    onactivate(target, focus);
+    if (!focus) void focusCurrent();
+  }
+
+  function command(id: string) {
+    if (id === "sidebar.up") go("up");
+    else if (id === "sidebar.down") go("down");
+    else if (id === "sidebar.left") go("left");
+    else if (id === "sidebar.right") go("right");
+    else if (id === "sidebar.open") activate(false);
+    else if (id === "sidebar.focusInput") activate(true);
+  }
+
+  function select(i: number, focus: boolean) {
+    remember(i, rows[i]?.key);
+    activate(focus);
+  }
+
+  function onFocusIn() {
+    setSidebarActive(true);
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !root?.contains(next)) setSidebarActive(false);
   }
 
   function placeMenu(kind: "item" | "folder", id: string, anchor: HTMLElement) {
@@ -188,88 +290,64 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="org">
-  {#if groups.pinned.length > 0}
-    <p class="label">Pinned</p>
-    {#each groups.pinned as item (item.id)}
-      {@render row(item)}
-    {/each}
-  {/if}
-
-  {#each groups.folders as entry (entry.folder.id)}
-    <div class="folder">
-      <span class="bar" style:background={labelVar(entry.folder.color)}></span>
-      {#if renamingFolderId === entry.folder.id}
+<div
+  class="tree"
+  bind:this={root}
+  role="tree"
+  aria-label="Sidebar"
+  onfocusin={onFocusIn}
+  onfocusout={onFocusOut}
+>
+  {#each rows as row, i (row.key)}
+    {#if row.kind === "terminal"}
+      {#if namingFolder}
         <input
-          class="rename"
-          bind:this={folderEl}
-          bind:value={folderText}
-          aria-label="Folder name"
+          class="rename folder-draft"
+          bind:this={newFolderEl}
+          bind:value={newFolderText}
+          aria-label="New folder name"
+          placeholder="Folder name"
           onkeydown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              commitFolderRename(entry.folder.id);
+              commitNewFolder();
             }
           }}
-          onblur={() => commitFolderRename(entry.folder.id)}
+          onblur={() => commitNewFolder()}
         />
       {:else}
-        <button
-          type="button"
-          class="folder-name"
-          aria-expanded={!entry.folder.collapsed}
-          onclick={() => collapseFolder(entry.folder.id, !entry.folder.collapsed)}
-        >
-          <svg class="chevron" class:open={!entry.folder.collapsed} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M4 2.5 8 6 4 9.5" />
-          </svg>
-          {entry.folder.name}
-        </button>
+        <button type="button" class="add" onclick={startNewFolder}>New folder</button>
       {/if}
-      <button
-        type="button"
-        class="more"
-        aria-label="Folder actions"
-        onmousedown={(event) => event.stopPropagation()}
-        onclick={(event) => placeMenu("folder", entry.folder.id, event.currentTarget)}
-      >
-        {@render kebab()}
-      </button>
-    </div>
-    {#if !entry.folder.collapsed}
-      {#each entry.items as item (item.id)}
-        {@render row(item)}
-      {/each}
+    {/if}
+    {#if row.kind === "item"}
+      {@render orgItem(row, i)}
+    {:else if row.kind === "folder"}
+      {@render orgFolder(row, i)}
+    {:else}
+      <div
+        class="navrow"
+        class:header={row.depth === 0}
+        class:child={row.depth === 1}
+        class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
+        role="treeitem"
+        aria-selected={i === index}
+        aria-expanded={row.collapsible ? !!row.expanded : undefined}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >{row.label}</div>
+      {#if row.kind === "chat"}
+        <p class="empty">Recent chats will appear here.</p>
+      {/if}
+      {#if row.kind === "new" && !store.items.some((item) => item.kind === "terminal")}
+        <p class="empty">No sessions yet.</p>
+      {/if}
     {/if}
   {/each}
-
-  {#if groups.recent.length > 0}
-    <p class="label">Recent</p>
-    {#each groups.recent as item (item.id)}
-      {@render row(item)}
-    {/each}
-  {:else if store.items.length === 0}
-    <p class="empty">Chats and sessions you open show up here.</p>
-  {/if}
-
-  {#if namingFolder}
-    <input
-      class="rename"
-      bind:this={newFolderEl}
-      bind:value={newFolderText}
-      aria-label="New folder name"
-      placeholder="Folder name"
-      onkeydown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          commitNewFolder();
-        }
-      }}
-      onblur={() => commitNewFolder()}
-    />
-  {:else}
-    <button type="button" class="add" onclick={startNewFolder}>New folder</button>
-  {/if}
 </div>
 
 {#if menu && (menuItem || menuFolder)}
@@ -308,50 +386,116 @@
   </div>
 {/if}
 
-{#snippet row(item: OrgItem)}
-  <div class="row" class:on={rowActive(item)}>
-    <span class="bar" style:background={labelVar(item.color)}></span>
-    {#if editingId === item.id}
-      <input
-        class="rename"
-        bind:this={editEl}
-        bind:value={editText}
-        aria-label="Name"
-        onkeydown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commitRename(item.id);
-          }
-        }}
-        onblur={() => commitRename(item.id)}
-      />
-    {:else}
+{#snippet orgItem(row: Row, i: number)}
+  {@const item = itemById(row.itemId)}
+  {#if item}
+    <div
+      class="row hitrow nest"
+      class:on={rowActive(item)}
+      role="treeitem"
+      aria-selected={i === index}
+      aria-level={row.depth + 1}
+      tabindex={i === index ? 0 : -1}
+      data-row={i}
+      onclick={() => select(i, false)}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) placeMenu("item", item.id, event.currentTarget);
+      }}
+      onkeydown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    >
+      <span class="bar" style:background={labelVar(item.color)}></span>
+      {#if editingId === item.id}
+        <input
+          class="rename"
+          bind:this={editEl}
+          bind:value={editText}
+          aria-label="Name"
+          onclick={(event) => event.stopPropagation()}
+          onkeydown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitRename(item.id);
+            }
+          }}
+          onblur={() => commitRename(item.id)}
+        />
+      {:else}
+        <span class="title">{displayTitle(item)}</span>
+        {#if item.kind === "terminal"}<span class="kind">Terminal</span>{/if}
+      {/if}
       <button
         type="button"
-        class="hit"
-        onclick={() => openItem(item)}
-        oncontextmenu={(event) => {
-          event.preventDefault();
+        class="more"
+        aria-label="Item actions"
+        onmousedown={(event) => event.stopPropagation()}
+        onclick={(event) => {
+          event.stopPropagation();
           placeMenu("item", item.id, event.currentTarget);
         }}
       >
-        <span class="title">{displayTitle(item)}</span>
-        {#if item.kind === "terminal"}<span class="kind">Terminal</span>{/if}
+        {@render kebab()}
       </button>
-    {/if}
-    <button
-      type="button"
-      class="more"
-      aria-label="Item actions"
-      onmousedown={(event) => event.stopPropagation()}
-      onclick={(event) => {
-        event.stopPropagation();
-        placeMenu("item", item.id, event.currentTarget);
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet orgFolder(row: Row, i: number)}
+  {@const folder = store.folders.find((entry) => entry.id === row.folderId) ?? null}
+  {#if folder}
+    <div
+      class="row hitrow child"
+      role="treeitem"
+      aria-selected={i === index}
+      aria-expanded={!folder.collapsed}
+      aria-level={row.depth + 1}
+      tabindex={i === index ? 0 : -1}
+      data-row={i}
+      onclick={() => select(i, false)}
+      onkeydown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
       }}
     >
-      {@render kebab()}
-    </button>
-  </div>
+      <span class="bar" style:background={labelVar(folder.color)}></span>
+      {#if renamingFolderId === folder.id}
+        <input
+          class="rename"
+          bind:this={folderEl}
+          bind:value={folderText}
+          aria-label="Folder name"
+          onclick={(event) => event.stopPropagation()}
+          onkeydown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitFolderRename(folder.id);
+            }
+          }}
+          onblur={() => commitFolderRename(folder.id)}
+        />
+      {:else}
+        <span class="folder-name">
+          <svg class="chevron" class:open={!folder.collapsed} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M4 2.5 8 6 4 9.5" />
+          </svg>
+          {folder.name}
+        </span>
+      {/if}
+      <button
+        type="button"
+        class="more"
+        aria-label="Folder actions"
+        onmousedown={(event) => event.stopPropagation()}
+        onclick={(event) => {
+          event.stopPropagation();
+          placeMenu("folder", folder.id, event.currentTarget);
+        }}
+      >
+        {@render kebab()}
+      </button>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet colors(current: string | undefined, pick: (color: LabelColor | null) => void)}
@@ -380,7 +524,33 @@
 {/snippet}
 
 <style>
-  .org { display: flex; flex-direction: column; min-width: 0; }
+  .tree { display: flex; flex-direction: column; min-width: 0; }
+  .navrow {
+    display: block;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 2px 4px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 425;
+  }
+  .navrow.header { font-weight: 650; margin-top: 10px; }
+  .navrow.child { padding-left: 12px; }
+  .navrow:hover, .navrow.on { color: var(--ink); }
+  .navrow.on { font-weight: 525; }
+  .navrow:focus, .hitrow:focus { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+  .hitrow.child { padding-left: 12px; }
+  .hitrow.nest { padding-left: 24px; }
+  .folder-draft { margin: 8px 0 4px; }
   .label {
     margin: 14px 0 4px;
     font-size: 13px;
@@ -396,15 +566,17 @@
     color: var(--ink-tertiary);
   }
   .note { padding: 4px 8px 8px; }
-  .row, .folder {
+  .row {
     display: flex;
     align-items: center;
     gap: 4px;
     min-width: 0;
     margin: 0 0 2px;
+    color: var(--ink-secondary);
+    cursor: pointer;
   }
   .bar { width: 2px; height: 14px; flex: none; }
-  .hit, .folder-name, .add, .more, .texty {
+  .folder-name, .add, .more, .texty {
     background: none;
     border: 0;
     padding: 0;
@@ -412,25 +584,20 @@
     cursor: pointer;
     text-align: left;
   }
-  .hit {
+  .title {
     flex: 1;
     min-width: 0;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 3px 0;
     font-size: 13px;
     line-height: 16px;
     font-weight: 425;
   }
-  .title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .kind { flex: none; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .row.on .hit, .hit:hover, .folder-name:hover, .add:hover { color: var(--ink); }
+  .row.on, .row:hover, .row:hover .folder-name, .add:hover { color: var(--ink); }
+  .tree > .empty { margin: 0 0 8px 12px; }
   .folder-name {
     flex: 1;
     min-width: 0;
@@ -455,7 +622,7 @@
     color: var(--ink-tertiary);
     opacity: 0;
   }
-  .row:hover .more, .folder:hover .more, .more:focus-visible { opacity: 1; }
+  .row:hover .more, .more:focus-visible { opacity: 1; }
   .add {
     margin: 10px 0 4px;
     font-size: 13px;

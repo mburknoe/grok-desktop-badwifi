@@ -10,7 +10,7 @@ import {
   chordFromKeyboard,
   chips,
 } from "../src/lib/shortcuts.ts";
-import { buildRows, move } from "../src/lib/sidebarNav.ts";
+import { buildRows, defaultFlags, move, targetOf } from "../src/lib/sidebarNav.ts";
 
 assert.equal(defaultsConflictFree(), true);
 assert.equal(parseChord("ctrl+shift+b"), "Ctrl+Shift+B");
@@ -46,32 +46,59 @@ assert.ok(nativeCapture(moved.effective).includes("Escape"));
 assert.ok(!nativeCapture(moved.effective).includes("Enter"));
 assert.ok(!nativeCapture(moved.effective).includes("ArrowDown"));
 
-const sessions = [{ id: "a", title: "One" }];
-const open = { chatsOpen: true, terminalOpen: true };
+const empty = { pinned: [], folders: [], recent: [] };
+const open = defaultFlags();
 let place = { flags: open, index: 0 };
-place = move(sessions, place, "down");
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "chat");
-place = move(sessions, place, "down");
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "terminal");
-place = move(sessions, place, "down");
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "new");
-place = move(sessions, place, "down");
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "s:a");
-const top = buildRows(sessions, place.flags).length - 1;
-place = move(sessions, place, "down");
+place = move(empty, place, "down");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "chat");
+place = move(empty, place, "down");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "terminal");
+place = move(empty, place, "down");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "new");
+const top = buildRows(empty, place.flags).length - 1;
+place = move(empty, place, "down");
 assert.equal(place.index, top);
 
-place = move(sessions, place, "left");
+place = move(empty, place, "left");
 assert.equal(place.flags.terminalOpen, false);
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "terminal");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "terminal");
 
-place = { flags: { chatsOpen: false, terminalOpen: true }, index: 0 };
-place = move(sessions, place, "right");
+place = { flags: { ...open, chatsOpen: false }, index: 0 };
+place = move(empty, place, "right");
 assert.equal(place.flags.chatsOpen, true);
-assert.equal(buildRows(sessions, place.flags)[place.index].key, "chat");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "chat");
 
 place = { flags: open, index: 0 };
-place = move(sessions, place, "up");
+place = move(empty, place, "up");
 assert.equal(place.index, 0);
+
+const model = {
+  pinned: [{ id: "p1", title: "Pin", kind: "chat" as const, url: "https://grok.com/c/abc" }],
+  folders: [{ id: "f1", name: "Work", collapsed: false, items: [{ id: "t1", title: "Term", kind: "terminal" as const }] }],
+  recent: [{ id: "r1", title: "Recent", kind: "chat" as const, url: "https://grok.com/c/def" }],
+};
+const keys = buildRows(model, open).map((row) => row.key);
+assert.deepEqual(keys, ["chats", "pinned", "i:p1", "f:f1", "i:t1", "recent", "i:r1", "terminal", "new"]);
+assert.equal(buildRows(model, open).some((row) => row.kind === "chat"), false);
+assert.equal(targetOf(buildRows(model, open)[keys.indexOf("i:p1")]).type, "chat-item");
+assert.equal(targetOf(buildRows(model, open)[keys.indexOf("i:t1")]).type, "session");
+assert.equal(targetOf(buildRows(model, open)[keys.indexOf("new")]).type, "new");
+
+place = { flags: open, index: keys.indexOf("i:t1") };
+place = move(model, place, "left");
+assert.equal(place.folderToggle?.id, "f1");
+assert.equal(place.folderToggle?.collapsed, true);
+const collapsed = { ...model, folders: [{ ...model.folders[0], collapsed: true }] };
+assert.equal(buildRows(collapsed, place.flags)[place.index].key, "f:f1");
+assert.equal(buildRows(collapsed, place.flags).some((row) => row.key === "i:t1"), false);
+
+place = move(collapsed, place, "right");
+assert.equal(place.folderToggle?.collapsed, false);
+assert.equal(buildRows(model, place.flags)[place.index].key, "i:t1");
+
+place = { flags: open, index: keys.indexOf("i:p1") };
+place = move(model, place, "left");
+assert.equal(place.flags.pinnedOpen, false);
+assert.equal(buildRows(model, place.flags)[place.index].key, "pinned");
 
 console.log("check-shortcuts: ok");
