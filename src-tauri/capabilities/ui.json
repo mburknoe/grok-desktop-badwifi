@@ -7,6 +7,12 @@
     "core:default",
     "allow-chat-set-bounds",
     "allow-chat-set-visible",
+    "allow-terminal-open",
+    "allow-terminal-write",
+    "allow-terminal-close",
+    "allow-terminal-store-load",
+    "allow-terminal-store-save",
+    "allow-terminal-default-cwd",
     "allow-chat-apply-layout"
   ]
 }
