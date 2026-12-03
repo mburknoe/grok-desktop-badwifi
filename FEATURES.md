@@ -31,11 +31,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
-- **Status**: review
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal. Also: Terminal tool calls render as readable cards instead of raw JSON.
 - **Human**: Prefer stock over plugin. v1 shows CLI/ACP usage or a clear "unavailable" state; try surfacing grok.com weekly usage, but a perfect number is not required.
 - **Architect**: Task: `tasks/F-003.md` (branch `f003-usage-bar`). Reassigned from Cursor to grok-cli so it keeps moving; Cursor can restyle against the F-000 mockups later. Data: ACP token counts first, then the CLI account usage endpoint using the CLI's own login, read only in Rust and never logged. Acceptance: bar always visible in Chat and Terminal, DESIGN.md tokens, a real figure or a clear unavailable state, no fake numbers; tool-call cards readable (found in F-002 review).
+  Architect review (Dec 2): Linux passed. Windows CI is red on a path test; fix that and send it back.
   Worker: Usage bar shows the CLI weekly figure, plus ACP token counts while a Terminal session is active, or a quiet unavailable state. Tool calls are flat cards.
 - **Updated**: 2026-12-02
 
