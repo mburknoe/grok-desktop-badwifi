@@ -31,7 +31,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-003 Usage bar
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Always-visible stock usage bar (tokens / rate limits). Enabled by default. Works across Chat and Terminal. Also: Terminal tool calls render as readable cards instead of raw JSON.
 - **Human**: Prefer stock over plugin. v1 shows CLI/ACP usage or a clear "unavailable" state; try surfacing grok.com weekly usage, but a perfect number is not required.
