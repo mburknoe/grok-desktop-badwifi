@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { formatAccount, formatSession, normalizeAccount, type AccountUsage } from "../src/lib/usage/format.ts";
+import { usageVisibleFrom } from "../src/lib/usage/prefs.ts";
+import { presentTool } from "../src/lib/terminal/toolCard.ts";
+
+const week: AccountUsage = {
+  state: "ok",
+  used: 37.5,
+  limit: 100,
+  remaining: 62.5,
+  resetAt: "2026-12-08T00:00:00Z",
+};
+assert.match(formatAccount(week), /^37\.5 \/ 100 · resets \d+ Dec$/);
+assert.equal(formatAccount({ state: "ok", used: 0, limit: 100, remaining: 100, resetAt: null }), "0 / 100");
+assert.equal(formatAccount({ state: "unavailable", used: null, limit: null, remaining: null, resetAt: null }), "unavailable");
+assert.equal(formatAccount({ state: "not signed in", used: null, limit: null, remaining: null, resetAt: null }), "not signed in");
+assert.equal(formatAccount({ state: "ok", used: null, limit: null, remaining: null, resetAt: null }), "unavailable");
+
+assert.equal(formatSession(null), null);
+assert.equal(
+  formatSession({
+    inputTokens: 10,
+    outputTokens: 2,
+    totalTokens: 12,
+    cachedReadTokens: null,
+    reasoningTokens: null,
+    costUsdTicks: null,
+    used: null,
+    size: null,
+    updatedAt: "t",
+    sessionId: "s",
+  }),
+  "session 10 in · 2 out",
+);
+assert.equal(
+  formatSession({
+    inputTokens: null,
+    outputTokens: null,
+    totalTokens: null,
+    cachedReadTokens: null,
+    reasoningTokens: null,
+    costUsdTicks: null,
+    used: null,
+    size: null,
+    updatedAt: "t",
+    sessionId: "s",
+  }),
+  null,
+);
+
+assert.equal(usageVisibleFrom(null), true);
+assert.equal(usageVisibleFrom("1"), true);
+assert.equal(usageVisibleFrom("0"), false);
+assert.equal(usageVisibleFrom("false"), false);
+
+assert.deepEqual(normalizeAccount({ state: "ok", used: 4, limit: 100, remaining: 96, resetAt: "2026-12-08T00:00:00Z" }).used, 4);
+assert.equal(normalizeAccount({ state: "ok" }).state, "unavailable");
+assert.equal(normalizeAccount({ state: "ok", used: 1, resetAt: "fake-token-SENTINEL-do-not-leak" }).resetAt, null);
+assert.equal(normalizeAccount(null).state, "unavailable");
+
+const command = presentTool({
+  id: "1",
+  title: "Execute `echo hi`",
+  status: "completed",
+  kind: "execute",
+  detail: "echo hi",
+  output: "hi\n",
+});
+assert.equal(command.summary, "echo hi");
+assert.equal(command.status, "done");
+assert.equal(command.body, "hi");
+assert.equal(command.body.includes("{"), false);
+
+const edit = presentTool({
+  id: "2",
+  title: "Edit file",
+  status: "completed",
+  kind: "edit",
+  detail: "src/main.rs",
+  output: "updated src/main.rs",
+});
+assert.equal(edit.summary, "src/main.rs");
+assert.equal(edit.status, "done");
+assert.match(edit.body, /updated src\/main.rs/);
+
+const diff = presentTool({
+  id: "3",
+  title: "Tool",
+  status: "in_progress",
+  kind: "edit",
+  detail: JSON.stringify({ path: "a.rs", old_string: "let x = 1", new_string: "let x = 2" }),
+  output: "",
+});
+assert.equal(diff.title, "edit");
+assert.equal(diff.summary, "a.rs");
+assert.equal(diff.status, "running");
+assert.match(diff.body, /^- let x = 1/m);
+assert.match(diff.body, /^\+ let x = 2/m);
+
+const unknown = presentTool({
+  id: "4",
+  title: "mystery",
+  status: "failed",
+  kind: "",
+  detail: JSON.stringify({ weird: true, n: 1 }),
+  output: "",
+});
+assert.equal(unknown.summary, "");
+assert.equal(unknown.status, "failed");
+assert.equal(unknown.body, '{"weird":true,"n":1}');
+
+const broken = presentTool({
+  id: "5",
+  title: "",
+  status: "",
+  kind: "",
+  detail: "{not-json",
+  output: "",
+});
+assert.equal(broken.title, "Tool");
+assert.equal(broken.status, "running");
+assert.equal(broken.body, "{not-json");
+
+console.log("usage bar checks ok");

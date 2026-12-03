@@ -5,6 +5,7 @@ mod layout;
 mod nav;
 mod shortcuts;
 mod terminal;
+mod usage;
 
 use tauri::RunEvent;
 
@@ -28,6 +29,7 @@ pub fn run() {
             shortcuts::shortcuts_save,
             keyhook::shortcuts_set_capture,
             keyhook::shortcuts_focus_ui,
+            usage::account_usage,
         ])
         .setup(|app| {
             layout::build(app.handle())?;

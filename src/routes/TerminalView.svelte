@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import ToolCallCard from "../components/ToolCallCard.svelte";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
   let {
@@ -100,14 +101,7 @@
               <pre>{block.text}</pre>
             </article>
           {:else if block.kind === "tool"}
-            <article class="tool">
-              <header>
-                <span>{block.tool.title}</span>
-                {#if block.tool.status}<span class="meta">{block.tool.status}</span>{/if}
-              </header>
-              {#if block.tool.detail}<pre>{block.tool.detail}</pre>{/if}
-              {#if block.tool.output}<pre>{block.tool.output}</pre>{/if}
-            </article>
+            <ToolCallCard tool={block.tool} />
           {:else}
             <p class="status">{block.text}</p>
           {/if}
@@ -181,7 +175,6 @@
     display: flex; justify-content: space-between; gap: 8px;
     font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
   }
-  .tool .meta { font-weight: 425; color: var(--ink-tertiary); }
   .tool pre {
     margin: 8px 0 0; white-space: pre-wrap; word-break: break-word;
     font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--ink);

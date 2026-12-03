@@ -11,6 +11,7 @@
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
+  import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "./lib/usage/prefs";
   import {
     answerPermission,
     endSession,
@@ -27,18 +28,21 @@
   } from "./lib/terminal/runtime";
 
   let collapsed = $state(false);
+  let showUsage = $state(loadUsageVisible());
   let view = $state<"chat" | "settings" | "terminal">("chat");
   let back = $state<"chat" | "terminal">("chat");
   let sessions = $state<Session[]>([]);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
-  let showUsage = $state(true);
 
   onMount(() => {
     setShortcutHandler((id) => {
       void run(id);
     });
     void initShortcuts();
+    const stopUsage = onUsageVisible((visible) => {
+      showUsage = visible;
+    });
     const stop = watch(() => {
       const next = snapshot();
       sessions = next.sessions;
@@ -46,7 +50,10 @@
       permissions = next.permissions;
     });
     void initTerminal();
-    return stop;
+    return () => {
+      stop();
+      stopUsage();
+    };
   });
 
   function toggleSettings() {
@@ -167,7 +174,7 @@
       cycleTheme();
       return;
     }
-    if (id === "usage.toggle") showUsage = !showUsage;
+    if (id === "usage.toggle") commitUsageVisible(!showUsage);
   }
 
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);
@@ -204,7 +211,7 @@
       <ChatView />
     {/if}
     {#if showUsage}
-      <UsageBar />
+      <UsageBar terminalActive={view === "terminal" && active != null} sessionId={active?.acpSessionId ?? null} />
     {/if}
   </main>
 </div>

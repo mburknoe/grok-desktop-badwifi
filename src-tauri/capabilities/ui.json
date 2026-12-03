@@ -18,6 +18,7 @@
     "allow-shortcuts-load",
     "allow-shortcuts-save",
     "allow-shortcuts-set-capture",
-    "allow-shortcuts-focus-ui"
+    "allow-shortcuts-focus-ui",
+    "allow-account-usage"
   ]
 }
