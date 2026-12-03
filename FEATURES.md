@@ -59,11 +59,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Quiet updates from GitHub Releases. Background check/download. No modal popups. Status via bar or next-launch install.
 - **Human**: Non-pesky.
 - **Architect**: Task: `tasks/F-006.md` (branch `f006-auto-updates`). Quiet updates from GitHub Releases: background check and download, no modal popups, status in the bar or install on next launch.
+  Worker: Quiet updates stay in the bar. AppImage and NSIS install on the next launch.
 - **Updated**: 2026-12-02
 
 ## F-007 Plugin + theme system

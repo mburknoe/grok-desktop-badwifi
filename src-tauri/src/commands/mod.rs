@@ -1,5 +1,7 @@
 //! Tauri commands. Callable only from the local `ui` webview (see capabilities/ui.json).
 
+pub mod updates;
+
 use crate::layout;
 
 #[tauri::command]

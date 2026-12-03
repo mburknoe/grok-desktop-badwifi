@@ -18,6 +18,9 @@ fn main() {
                 "shortcuts_set_capture",
                 "shortcuts_focus_ui",
                 "account_usage",
+                "update_status",
+                "update_set_enabled",
+                "update_install_when_convenient",
             ]),
         ),
     )

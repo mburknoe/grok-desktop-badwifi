@@ -13,6 +13,7 @@ use tauri::RunEvent;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(terminal::Supervisor::default())
         .invoke_handler(tauri::generate_handler![
             commands::chat_set_bounds,
@@ -30,9 +31,13 @@ pub fn run() {
             keyhook::shortcuts_set_capture,
             keyhook::shortcuts_focus_ui,
             usage::account_usage,
+            commands::updates::update_status,
+            commands::updates::update_set_enabled,
+            commands::updates::update_install_when_convenient,
         ])
         .setup(|app| {
             layout::build(app.handle())?;
+            commands::updates::updates_start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -40,6 +45,7 @@ pub fn run() {
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
                 terminal::shutdown(app);
+                commands::updates::install_on_exit(app);
             }
         });
 }

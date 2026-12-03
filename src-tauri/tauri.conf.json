@@ -16,9 +16,26 @@
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; script-src 'self'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklFUkVPRGt5T0RJNE0wTkRSRGM0T0VFS1VsZFRTMlZOTURoTFEybEtNMWM1UjNOd1lrSllkbTR5WmxaS2RXVk9NVTFpWVdOaVZrdEVSV1poUm1ka1VVZFpXa1paZDBab05VY0s=",
+      "endpoints": [
+        "https://github.com/mburknoe/grok-desktop-badwifi/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["deb", "appimage", "nsis"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

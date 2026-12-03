@@ -11,6 +11,7 @@
     onChatLayout,
     type ChatLayoutPrefs,
   } from "../lib/chatLayout";
+  import { setUpdatesEnabled, subscribeUpdates } from "../lib/updates";
 
   let { onclose }: { onclose: () => void } = $props();
   let usageVisible = $state(loadUsageVisible());
@@ -19,6 +20,7 @@
   let layout = $state<ChatLayoutPrefs>(initialLayout);
   let maxDraft = $state(initialLayout.maxWidth === null ? "" : String(initialLayout.maxWidth));
   let maxInvalid = $state(false);
+  let updatesOn = $state(true);
 
   onMount(() => {
     const stopLayout = onChatLayout((prefs) => {
@@ -29,9 +31,11 @@
     const stopUsage = onUsageVisible((visible) => {
       usageVisible = visible;
     });
+    const stopUpdates = subscribeUpdates((view) => (updatesOn = view.enabled));
     return () => {
       stopLayout();
       stopUsage();
+      stopUpdates();
     };
   });
 
@@ -133,6 +137,28 @@
         aria-checked={layout.hideSidebar}
         aria-labelledby="gd-hide-sidebar"
         onclick={() => setLayout({ ...layout, hideSidebar: !layout.hideSidebar })}
+      >
+        <span class="track"><span class="knob"></span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Updates</h2>
+    <p class="hint">On by default. Checks and downloads in the background. No prompts.</p>
+    <div class="opt">
+      <div class="copy">
+        <div class="name" id="gd-quiet-updates">Quiet updates</div>
+        <p class="hint">Leave this on. Status stays in the bar. An update installs the next time you open the app.</p>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        class:on={updatesOn}
+        role="switch"
+        aria-checked={updatesOn}
+        aria-labelledby="gd-quiet-updates"
+        onclick={() => void setUpdatesEnabled(!updatesOn)}
       >
         <span class="track"><span class="knob"></span></span>
       </button>
