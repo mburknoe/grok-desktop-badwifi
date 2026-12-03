@@ -33,4 +33,20 @@ export function applyTheme(id: ThemeId): void {
   } catch {
     // Persist when possible; the in-session theme still applies.
   }
+  window.dispatchEvent(new CustomEvent<ThemeId>("gd-theme", { detail: id }));
+}
+
+/** Next theme in THEMES order. Grok Dark wraps to Ayu Dark, then Grok Light. */
+export function cycleTheme(): ThemeId {
+  const current = loadTheme();
+  const index = THEMES.findIndex((theme) => theme.id === current);
+  const next = THEMES[(index + 1) % THEMES.length].id;
+  applyTheme(next);
+  return next;
+}
+
+export function onTheme(fn: (id: ThemeId) => void): () => void {
+  const handler = (event: Event) => fn((event as CustomEvent<ThemeId>).detail);
+  window.addEventListener("gd-theme", handler);
+  return () => window.removeEventListener("gd-theme", handler);
 }

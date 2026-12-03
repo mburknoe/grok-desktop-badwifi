@@ -1,10 +1,16 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import Sidebar from "./components/Sidebar.svelte";
   import UsageBar from "./components/UsageBar.svelte";
   import ChatView from "./routes/ChatView.svelte";
   import SettingsView from "./routes/SettingsView.svelte";
   import TerminalView from "./routes/TerminalView.svelte";
+  import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
+  import type { Target } from "./lib/sidebarNav";
+  import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
+  import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
+  import { cycleTheme } from "./lib/theme";
   import {
     answerPermission,
     endSession,
@@ -26,8 +32,13 @@
   let sessions = $state<Session[]>([]);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
+  let showUsage = $state(true);
 
   onMount(() => {
+    setShortcutHandler((id) => {
+      void run(id);
+    });
+    void initShortcuts();
     const stop = watch(() => {
       const next = snapshot();
       sessions = next.sessions;
@@ -46,26 +57,123 @@
     }
   }
 
-  function onKey(e: KeyboardEvent) {
-    // Placeholder bindings; F-004 makes shortcuts data-driven.
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-      e.preventDefault();
-      collapsed = !collapsed;
+  function stepSession(dir: number) {
+    if (sessions.length === 0) {
+      void newSession();
+      return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key === ",") {
-      e.preventDefault();
+    const current = sessions.findIndex((session) => session.id === activeId);
+    const start = current < 0 ? (dir > 0 ? -1 : 0) : current;
+    const next = sessions[(start + dir + sessions.length) % sessions.length];
+    if (next) openSession(next.id);
+  }
+
+  async function focusComposer() {
+    await tick();
+    document.getElementById("gd-terminal-composer")?.focus();
+  }
+
+  async function activate(target: Target, focus: boolean) {
+    if (target.type === "chat") {
+      view = "chat";
+      if (focus) {
+        await tick();
+        try {
+          await invoke("chat_focus_composer");
+        } catch {
+          // The prompt is still shown; focus stays where the webview left it.
+        }
+      }
+      return;
+    }
+    if (target.type === "terminal") {
+      view = "terminal";
+      if (focus) {
+        if (!activeId && sessions[0]) openSession(sessions[0].id);
+        else if (!activeId) await newSession();
+        await focusComposer();
+      }
+      return;
+    }
+    if (target.type === "new") {
+      view = "terminal";
+      await newSession();
+      if (focus) await focusComposer();
+      return;
+    }
+    view = "terminal";
+    openSession(target.id);
+    if (focus) await focusComposer();
+  }
+
+  async function run(id: string) {
+    if (id === "view.chat") {
+      view = "chat";
+      return;
+    }
+    if (id === "view.terminal") {
+      view = "terminal";
+      return;
+    }
+    if (id === "view.settings") {
       toggleSettings();
+      return;
     }
-    if (e.key === "Escape" && view === "settings") {
-      e.preventDefault();
-      view = back;
+    if (id === "sidebar.toggle") {
+      collapsed = !collapsed;
+      return;
     }
+    if (id === "sidebar.grok") {
+      const current = loadChatLayout();
+      commitChatLayout({ ...current, hideSidebar: !current.hideSidebar });
+      return;
+    }
+    if (id === "sidebar.focus") {
+      collapsed = false;
+      try {
+        await invoke("shortcuts_focus_ui");
+      } catch {
+        // DOM focus still runs when this webview is already focused.
+      }
+      await tick();
+      focusSidebar();
+      return;
+    }
+    if (id.startsWith("sidebar.")) {
+      if (collapsed) {
+        collapsed = false;
+        await tick();
+      }
+      sidebarCommand(id);
+      return;
+    }
+    if (id === "terminal.new") {
+      view = "terminal";
+      await newSession();
+      return;
+    }
+    if (id === "terminal.next" || id === "terminal.prev") {
+      view = "terminal";
+      stepSession(id === "terminal.next" ? 1 : -1);
+      return;
+    }
+    if (id === "terminal.focus") {
+      view = "terminal";
+      if (!activeId) await newSession();
+      await focusComposer();
+      return;
+    }
+    if (id === "theme.cycle") {
+      cycleTheme();
+      return;
+    }
+    if (id === "usage.toggle") showUsage = !showUsage;
   }
 
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onDomKey} />
 
 <div class="shell">
   <Sidebar
@@ -76,6 +184,7 @@
     onopen={(id) => { openSession(id); view = "terminal"; }}
     onnew={() => { void newSession().then(() => (view = "terminal")); }}
     ontogglesettings={toggleSettings}
+    onactivate={(target, focus) => { void activate(target, focus); }}
   />
   <main class="main">
     {#if view === "settings"}
@@ -94,7 +203,9 @@
     {:else}
       <ChatView />
     {/if}
-    <UsageBar />
+    {#if showUsage}
+      <UsageBar />
+    {/if}
   </main>
 </div>
 

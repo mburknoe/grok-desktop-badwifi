@@ -27,6 +27,12 @@ serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+gtk = "0.19"
+gdk = "0.19"
+webkit2gtk = "3.0"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
 
 [profile.release]
 codegen-units = 1

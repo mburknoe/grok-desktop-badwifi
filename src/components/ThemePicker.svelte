@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { THEMES, applyTheme, loadTheme, type ThemeId } from "../lib/theme";
+  import { onMount } from "svelte";
+  import { THEMES, applyTheme, loadTheme, onTheme, type ThemeId } from "../lib/theme";
   let current = $state<ThemeId>(loadTheme());
   function pick(id: ThemeId) {
     current = id;
     applyTheme(id);
   }
+  onMount(() => onTheme((id) => (current = id)));
 </script>
 
 <div class="picker" role="radiogroup" aria-label="Theme">

@@ -25,3 +25,9 @@ pub fn chat_apply_layout(
     layout::eval_chat_layout(&app);
     Ok(())
 }
+
+/// Move focus to the grok.com prompt. The script is constant and returns no page text.
+#[tauri::command]
+pub fn chat_focus_composer(app: tauri::AppHandle) -> Result<(), String> {
+    layout::focus_chat_composer(&app)
+}

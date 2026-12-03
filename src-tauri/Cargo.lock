@@ -1296,12 +1296,16 @@ dependencies = [
 name = "grok-desktop"
 version = "0.1.0"
 dependencies = [
+ "gdk",
+ "gtk",
  "libc",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
+ "webkit2gtk",
+ "webview2-com",
 ]
 
 [[package]]

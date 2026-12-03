@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import {
     MAX_WIDTH_MAX,
@@ -128,6 +129,8 @@
       </button>
     </div>
   </div>
+
+  <ShortcutSettings />
 </section>
 
 <style>

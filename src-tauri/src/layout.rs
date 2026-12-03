@@ -254,6 +254,19 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             schedule_follow_up(&ui_app);
         }
     });
+    crate::keyhook::attach(app);
+    Ok(())
+}
+
+const FOCUS_COMPOSER: &str = r#"(function(){try{if(window.top!==window)return;}catch(e){return;}var nodes=document.querySelectorAll('textarea,[contenteditable="true"],[role="textbox"]');for(var i=nodes.length-1;i>=0;i--){var el=nodes[i];if(el.disabled)continue;var r=el.getBoundingClientRect();if(r.width<2||r.height<2)continue;var s=window.getComputedStyle(el);if(s.visibility==="hidden"||s.display==="none")continue;try{el.focus();}catch(err){}return;}})();"#;
+
+/// Focus the chat webview, then the lowest visible prompt. No page text comes back.
+pub fn focus_chat_composer(app: &AppHandle) -> Result<(), String> {
+    let Some(chat) = app.get_webview(CHAT) else {
+        return Ok(());
+    };
+    let _ = chat.set_focus();
+    let _ = chat.eval(FOCUS_COMPOSER);
     Ok(())
 }
 

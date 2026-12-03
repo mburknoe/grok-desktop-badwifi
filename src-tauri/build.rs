@@ -12,6 +12,11 @@ fn main() {
                 "terminal_store_save",
                 "terminal_default_cwd",
                 "chat_apply_layout",
+                "chat_focus_composer",
+                "shortcuts_load",
+                "shortcuts_save",
+                "shortcuts_set_capture",
+                "shortcuts_focus_ui",
             ]),
         ),
     )

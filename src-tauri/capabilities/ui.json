@@ -13,6 +13,11 @@
     "allow-terminal-store-load",
     "allow-terminal-store-save",
     "allow-terminal-default-cwd",
-    "allow-chat-apply-layout"
+    "allow-chat-apply-layout",
+    "allow-chat-focus-composer",
+    "allow-shortcuts-load",
+    "allow-shortcuts-save",
+    "allow-shortcuts-set-capture",
+    "allow-shortcuts-focus-ui"
   ]
 }
