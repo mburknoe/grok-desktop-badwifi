@@ -73,6 +73,14 @@ export function formatReset(iso: string | null): string | null {
   return `resets ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+/** True when the bar's figure shows the allowance is gone. Unknown figures are not used up. */
+export function limitUsedUp(usage: AccountUsage): boolean {
+  if (usage.state !== "ok" || usage.used === null) return false;
+  if (usage.remaining !== null && usage.remaining <= 0) return true;
+  if (usage.limit !== null && usage.limit > 0 && usage.used >= usage.limit) return true;
+  return false;
+}
+
 export function formatAccount(usage: AccountUsage): string {
   if (usage.state === "not signed in") return "not signed in";
   if (usage.state !== "ok" || !finite(usage.used)) return "unavailable";

@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # gd-worker <id> <worktree> <branch> <promptfile> [title]
-#   Open a titled grok-cli worker pane in the Grok Desktop Herdr tab and start the agent on <worktree>.
+#   Open a titled worker pane in the Grok Desktop Herdr tab and start the agent on <worktree>.
+#   GD_KIND=grok (default, grok --always-approve --cwd <worktree>) or claude (claude --dangerously-skip-permissions); see gd-claude.
 #   <id>       lowercase feature id, e.g. f012  (becomes the Herdr agent name AND the CARGO_TARGET_DIR suffix)
 #   <worktree> git worktree dir (created from origin/main on <branch> if it doesn't exist)
 #   [title]    pane label, default "F-012"; e.g. "F-012 scheduled tasks"
-# Env same as the old tmux workers: CARGO_TARGET_DIR=/data/cargo-target-gd-<id>, WAYLAND_DISPLAY=wayland-1, XDG_RUNTIME_DIR=/run/user/1000
+# Env: CARGO_TARGET_DIR=/data/cargo-target-gd-<id>, CARGO_BUILD_JOBS=8 (gpu1 has 16 GB; parallel full builds OOM-killed the desktop), WAYLAND_DISPLAY=wayland-1, XDG_RUNTIME_DIR=/run/user/1000
 . "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
 [ $# -ge 4 ] || die "usage: gd-worker <id> <worktree> <branch> <promptfile> [title]"
 id=$1; wt=$(readlink -m "$2"); br=$3; pf=$4; title=${5:-${id^^}}
+kind=${GD_KIND:-grok}
+case "$kind" in
+  grok)   agent_args=(--always-approve --cwd "$wt") ;;
+  claude) agent_args=(--dangerously-skip-permissions) ;;
+  *) die "GD_KIND must be grok or claude" ;;
+esac
 [[ $id =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die "id must match [a-z][a-z0-9_-]{0,31}"
 [ -s "$pf" ] || die "prompt file $pf missing/empty"
 herdr agent get "$id" >/dev/null 2>&1 && die "agent '$id' already running in herdr"
@@ -18,7 +25,7 @@ if [ ! -d "$wt" ]; then
   else git -C "$GD_REPO" worktree add -q -b "$br" "$wt" origin/main; fi
 fi
 "$GD_BIN/gd-dev" >/dev/null
-env=(CARGO_TARGET_DIR=/data/cargo-target-gd-$id WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR=/run/user/1000)
+env=(CARGO_TARGET_DIR=/data/cargo-target-gd-$id CARGO_BUILD_JOBS=8 WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR=/run/user/1000)
 # placement: reuse the placeholder, else columns of up to 2 stacked rows: w1 | w2 side by side, then split each down.
 pane=$(gd_pane workers-home)
 if [ -n "$pane" ]; then
@@ -38,7 +45,7 @@ fi
 started=0
 for _ in $(seq 1 15); do
   sleep 2
-  if err=$(herdr agent start "$id" --kind grok --pane "$pane" --timeout 60000 -- --always-approve --cwd "$wt" 2>&1 >/dev/null); then started=1; break; fi
+  if err=$(herdr agent start "$id" --kind "$kind" --pane "$pane" --timeout 60000 -- "${agent_args[@]}" 2>&1 >/dev/null); then started=1; break; fi
   case "$err" in *agent_pane_busy*) ;; *) break;; esac
 done
 [ $started = 1 ] || die "agent start failed in pane $pane: $err (see: herdr pane read $pane)"
@@ -53,4 +60,4 @@ for attempt in 1 2 3; do
   echo "gd-worker: prompt attempt $attempt not picked up (state=$st), retrying" >&2
 done
 [ "$st" = working ] || die "agent '$id' never started working; check: gd-capture $id"
-echo "started worker '$id' in pane $pane (cwd $wt, branch $br)"
+echo "started $kind worker '$id' in pane $pane (cwd $wt, branch $br)"

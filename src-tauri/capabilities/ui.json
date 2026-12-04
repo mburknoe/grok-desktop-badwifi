@@ -35,6 +35,12 @@
     "allow-history-probe",
     "allow-history-inventory",
     "allow-history-click",
-    "allow-history-open"
+    "allow-history-open",
+    "allow-schedules-load",
+    "allow-schedules-arm",
+    "allow-schedules-save",
+    "allow-schedules-set-paused",
+    "allow-schedules-run-now",
+    "allow-schedules-result"
   ]
 }

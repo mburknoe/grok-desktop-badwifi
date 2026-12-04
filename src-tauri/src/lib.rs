@@ -6,11 +6,12 @@ mod keyhook;
 mod layout;
 mod nav;
 mod org;
+mod schedule;
 mod shortcuts;
 mod terminal;
 mod usage;
 
-use tauri::RunEvent;
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -50,16 +51,24 @@ pub fn run() {
             history::history_inventory,
             history::history_click,
             history::history_open,
+            schedule::schedules_load,
+            schedule::schedules_arm,
+            schedule::schedules_save,
+            schedule::schedules_set_paused,
+            schedule::schedules_run_now,
+            schedule::schedules_result,
         ])
         .setup(|app| {
             layout::build(app.handle())?;
             commands::updates::updates_start(app.handle().clone());
+            app.manage(schedule::start(app.handle().clone()));
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while running Grok Desktop")
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
+                schedule::shutdown(app);
                 terminal::shutdown(app);
                 commands::updates::install_on_exit(app);
             }

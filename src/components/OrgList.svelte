@@ -83,6 +83,7 @@
   let index = $state(0);
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
+  let marks = $state<Record<string, "scheduled" | "waiting">>({});
 
   let tree = $derived<TreeModel>(composeSidebar(store, history, query));
   let rows = $derived(buildRows(tree, flags));
@@ -118,7 +119,14 @@
       chatUrl = activeChatUrl();
     });
     const pullTerminal = () => {
-      applyTerminal(snapshot().sessions.map((session) => ({ id: session.id, title: session.title })));
+      const snap = snapshot();
+      applyTerminal(snap.sessions.map((session) => ({ id: session.id, title: session.title })));
+      const next: Record<string, "scheduled" | "waiting"> = {};
+      for (const session of snap.sessions) {
+        if (!session.scheduled) continue;
+        next[session.id] = snap.permissions[session.id] ? "waiting" : "scheduled";
+      }
+      marks = next;
     };
     const stopTerm = watch(pullTerminal);
     void initOrg().then(() => {
@@ -505,6 +513,8 @@
         <span class="title">{displayTitle(item)}</span>
         {#if row.starred}<span class="kind">Starred</span>{/if}
         {#if item.kind === "terminal"}<span class="kind">Terminal</span>{/if}
+        {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
+        {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
       {/if}
       <button
         type="button"

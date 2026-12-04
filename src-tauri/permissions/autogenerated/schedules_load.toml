@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schedules-load"
+description = "Enables the schedules_load command without any pre-configured scope."
+commands.allow = ["schedules_load"]
+
+[[permission]]
+identifier = "deny-schedules-load"
+description = "Denies the schedules_load command without any pre-configured scope."
+commands.deny = ["schedules_load"]

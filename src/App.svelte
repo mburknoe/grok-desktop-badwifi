@@ -11,8 +11,10 @@
   import type { Target } from "./lib/sidebarNav";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
+  import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
+  import { fetchAccountUsage } from "./lib/usage/account";
   import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "./lib/usage/prefs";
   import { startUpdates } from "./lib/updates";
   import {
@@ -48,6 +50,10 @@
     });
     void initShortcuts();
     void initExtensions();
+    void (async () => {
+      await fetchAccountUsage(false);
+      await initSchedules();
+    })();
     const stopUsage = onUsageVisible((visible) => {
       showUsage = visible;
     });
@@ -228,6 +234,10 @@
     }
     if (id === "usage.toggle") {
       commitUsageVisible(!showUsage);
+      return;
+    }
+    if (id === "schedule.pause") {
+      void toggleScheduledPause();
       return;
     }
     const extra = pluginCommand(id);
