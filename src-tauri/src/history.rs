@@ -686,6 +686,7 @@ struct DumpFields<'a> {
     ready: &'a str,
     error_name: &'a str,
     error_message: &'a str,
+    retry_in_ms: u64,
 }
 
 fn dump_line(fields: &DumpFields<'_>) -> String {
@@ -719,6 +720,7 @@ fn dump_line(fields: &DumpFields<'_>) -> String {
         "readyState": ready,
         "errorName": fields.error_name,
         "errorMessage": fields.error_message,
+        "retryInMs": fields.retry_in_ms,
     })
     .to_string()
 }
@@ -812,7 +814,7 @@ fn probe_dump(app: &AppHandle) -> (String, Vec<String>, String) {
     (probe.into(), paths, seen.into())
 }
 
-fn record_dump(app: &AppHandle) {
+fn record_dump(app: &AppHandle, retry_in_ms: u64) {
     let Some(path) = history_dump_path() else {
         return;
     };
@@ -851,42 +853,403 @@ fn record_dump(app: &AppHandle) {
         ready: &ready,
         error_name: &snap.error_name,
         error_message: &snap.error_message,
+        retry_in_ms,
     });
     append_dump_line(&path, &line);
 }
 
-struct DumpGuard<'a> {
-    app: &'a AppHandle,
+const BACKOFF_MS: [u64; 5] = [30_000, 60_000, 120_000, 300_000, 600_000];
+const NORMAL_MS: u64 = 60_000;
+const FOCUS_GAP_MS: u64 = 60_000;
+const ARM_MS: u64 = 20_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hold {
+    Ok,
+    Auth,
+    Backoff,
 }
 
-impl Drop for DumpGuard<'_> {
-    fn drop(&mut self) {
-        record_dump(self.app);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PullKind {
+    Startup,
+    Timer,
+    Route,
+    Ready,
+    Focus,
+    Retry,
+    Search,
+    Page,
+}
+
+impl PullKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            PullKind::Startup => "startup",
+            PullKind::Timer => "timer",
+            PullKind::Route => "route",
+            PullKind::Ready => "ready",
+            PullKind::Focus => "focus",
+            PullKind::Retry => "retry",
+            PullKind::Search => "search",
+            PullKind::Page => "page",
+        }
+    }
+
+    fn parse(raw: &str) -> Option<Self> {
+        Some(match raw {
+            "startup" => Self::Startup,
+            "timer" => Self::Timer,
+            "route" => Self::Route,
+            "ready" => Self::Ready,
+            "focus" => Self::Focus,
+            "retry" => Self::Retry,
+            "search" => Self::Search,
+            "page" => Self::Page,
+            _ => return None,
+        })
     }
 }
 
-/// Poll the chat URL and document.readyState. A load or a route change asks
-/// the ui webview to pull again. Nothing is installed in the grok.com page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Flight {
+    Idle,
+    Armed(PullKind),
+    Running(PullKind),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AttemptClass {
+    Success,
+    Auth,
+    Fail,
+    Away,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RetryState {
+    hold: Hold,
+    step: u8,
+    last_ms: u64,
+    next_ms: u64,
+    flight: Flight,
+    armed_at: u64,
+    away: bool,
+    focused: bool,
+    force_reset: bool,
+    url: String,
+    ready: String,
+    pending: Option<PullKind>,
+}
+
+fn fresh_retry() -> RetryState {
+    RetryState {
+        hold: Hold::Ok,
+        step: 0,
+        last_ms: 0,
+        next_ms: u64::MAX,
+        flight: Flight::Idle,
+        armed_at: 0,
+        away: false,
+        focused: false,
+        force_reset: false,
+        url: String::new(),
+        ready: String::new(),
+        pending: None,
+    }
+}
+
+fn retry_lock() -> std::sync::MutexGuard<'static, RetryState> {
+    static SLOT: OnceLock<Mutex<RetryState>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(fresh_retry()))
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|dur| u64::try_from(dur.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
+fn backoff_delay(step: u8) -> u64 {
+    BACKOFF_MS[usize::from(step).min(BACKOFF_MS.len() - 1)]
+}
+
+fn bump_step(step: u8) -> u8 {
+    let cap = (BACKOFF_MS.len() - 1) as u8;
+    if step < cap { step + 1 } else { cap }
+}
+
+fn timed_due(state: &RetryState, now: u64) -> bool {
+    state.hold != Hold::Auth && state.next_ms != u64::MAX && now >= state.next_ms
+}
+
+fn clear_schedule(state: &mut RetryState) {
+    state.hold = Hold::Ok;
+    state.step = 0;
+    state.next_ms = u64::MAX;
+    state.force_reset = false;
+}
+
+fn expire_arm(state: &mut RetryState, now: u64) {
+    if let Flight::Armed(_) = state.flight {
+        if now.saturating_sub(state.armed_at) >= ARM_MS {
+            state.flight = Flight::Idle;
+        }
+    }
+}
+
+/// One sample of the chat URL and readyState. An empty URL means the pane is
+/// off grok.com. Ready edges on the same URL do not pull inside the window.
+fn watch_plan(mut state: RetryState, url: &str, ready: &str, now: u64) -> (RetryState, Option<PullKind>) {
+    expire_arm(&mut state, now);
+    if url.is_empty() {
+        if !state.url.is_empty() {
+            state.away = true;
+        }
+        state.url.clear();
+        state.ready.clear();
+        // A pull that has not started is for a page we just left.
+        if state.away && matches!(state.flight, Flight::Armed(_)) {
+            state.flight = Flight::Idle;
+            state.pending = None;
+        }
+        return (state, None);
+    }
+    let returned = state.away;
+    let navigated = !state.url.is_empty() && url != state.url;
+    state.url = url.to_string();
+    let ready_edge = ready != state.ready && (ready == "interactive" || ready == "complete");
+    state.ready = ready.to_string();
+    state.away = false;
+    let kind = if returned || navigated {
+        Some(PullKind::Route)
+    } else if timed_due(&state, now) {
+        Some(if ready_edge { PullKind::Ready } else { PullKind::Timer })
+    } else {
+        None
+    };
+    if returned {
+        state.force_reset = true;
+    }
+    let Some(kind) = kind else {
+        return (state, None);
+    };
+    match state.flight {
+        Flight::Idle => {
+            if state.force_reset {
+                clear_schedule(&mut state);
+            }
+            state.flight = Flight::Armed(kind);
+            state.armed_at = now;
+            (state, Some(kind))
+        }
+        Flight::Armed(_) => {
+            if kind == PullKind::Route {
+                state.pending = Some(PullKind::Route);
+            }
+            (state, None)
+        }
+        Flight::Running(PullKind::Startup) if returned && !navigated => {
+            state.force_reset = false;
+            (state, None)
+        }
+        Flight::Running(_) => {
+            if kind == PullKind::Route {
+                state.pending = Some(PullKind::Route);
+            }
+            (state, None)
+        }
+    }
+}
+
+/// Rising window-focus edge. Signed-out holds pull only after the gap.
+fn focus_plan(mut state: RetryState, focused: bool, now: u64) -> (RetryState, Option<PullKind>) {
+    expire_arm(&mut state, now);
+    let rising = focused && !state.focused;
+    state.focused = focused;
+    if !rising {
+        return (state, None);
+    }
+    let allow = state.hold == Hold::Auth
+        && now.saturating_sub(state.last_ms) >= FOCUS_GAP_MS
+        && matches!(state.flight, Flight::Idle);
+    if !allow {
+        return (state, None);
+    }
+    state.flight = Flight::Armed(PullKind::Focus);
+    state.armed_at = now;
+    (state, Some(PullKind::Focus))
+}
+
+fn begin_pull(mut state: RetryState, kind: PullKind, now: u64) -> (RetryState, bool) {
+    expire_arm(&mut state, now);
+    match state.flight {
+        Flight::Armed(armed) => {
+            let take = kind == armed
+                || matches!(
+                    kind,
+                    PullKind::Retry | PullKind::Route | PullKind::Startup | PullKind::Search | PullKind::Page
+                );
+            if !take {
+                return (state, false);
+            }
+            if kind == PullKind::Retry || (kind == PullKind::Route && state.force_reset) {
+                clear_schedule(&mut state);
+            }
+            state.flight = Flight::Running(kind);
+            (state, true)
+        }
+        Flight::Running(_) => {
+            if kind == PullKind::Retry {
+                state.pending = Some(PullKind::Retry);
+                state.force_reset = true;
+            } else if kind == PullKind::Route && state.pending != Some(PullKind::Retry) {
+                state.pending = Some(PullKind::Route);
+            }
+            (state, false)
+        }
+        Flight::Idle => {
+            let allow = match kind {
+                PullKind::Retry => {
+                    clear_schedule(&mut state);
+                    true
+                }
+                PullKind::Route => {
+                    if state.away || state.force_reset {
+                        state.away = false;
+                        clear_schedule(&mut state);
+                    }
+                    true
+                }
+                PullKind::Focus => state.hold == Hold::Auth && now.saturating_sub(state.last_ms) >= FOCUS_GAP_MS,
+                PullKind::Startup | PullKind::Search | PullKind::Page => true,
+                PullKind::Timer | PullKind::Ready => timed_due(&state, now),
+            };
+            if !allow {
+                return (state, false);
+            }
+            state.flight = Flight::Running(kind);
+            (state, true)
+        }
+    }
+}
+
+fn finish_attempt(mut state: RetryState, class: AttemptClass, now: u64) -> (RetryState, u64, Option<PullKind>) {
+    state.flight = Flight::Idle;
+    state.last_ms = now;
+    let mut retry_in = match class {
+        AttemptClass::Success => {
+            state.hold = Hold::Ok;
+            state.step = 0;
+            state.away = false;
+            state.force_reset = false;
+            state.next_ms = now.saturating_add(NORMAL_MS);
+            NORMAL_MS
+        }
+        AttemptClass::Auth => {
+            state.hold = Hold::Auth;
+            state.step = 0;
+            state.next_ms = u64::MAX;
+            0
+        }
+        AttemptClass::Fail => {
+            let delay = backoff_delay(state.step);
+            state.step = bump_step(state.step);
+            state.hold = Hold::Backoff;
+            state.away = false;
+            state.next_ms = now.saturating_add(delay);
+            delay
+        }
+        AttemptClass::Away => {
+            state.away = true;
+            state.url.clear();
+            state.next_ms = u64::MAX;
+            0
+        }
+    };
+    let follow = match state.pending.take() {
+        Some(PullKind::Retry) => Some(PullKind::Retry),
+        Some(PullKind::Route) => Some(PullKind::Route),
+        _ => None,
+    };
+    match follow {
+        Some(kind) => {
+            if kind == PullKind::Retry || state.force_reset {
+                clear_schedule(&mut state);
+            } else {
+                state.force_reset = false;
+            }
+            state.flight = Flight::Armed(kind);
+            state.armed_at = now;
+            retry_in = 0;
+        }
+        None => state.force_reset = false,
+    }
+    (state, retry_in, follow)
+}
+
+fn classify_body(body: &str) -> AttemptClass {
+    let Ok(value) = serde_json::from_str::<Value>(body) else {
+        return AttemptClass::Fail;
+    };
+    match value.get("status").and_then(|entry| entry.as_str()).unwrap_or("") {
+        "ok" => AttemptClass::Success,
+        "off_host" => AttemptClass::Away,
+        _ => {
+            let reason = value.get("reason").and_then(|entry| entry.as_str()).unwrap_or("");
+            let http = value.get("httpStatus").and_then(|entry| entry.as_u64()).unwrap_or(0);
+            if reason == "http" && (http == 401 || http == 403) {
+                AttemptClass::Auth
+            } else {
+                AttemptClass::Fail
+            }
+        }
+    }
+}
+
+struct FlightGuard;
+
+impl Drop for FlightGuard {
+    fn drop(&mut self) {
+        let mut slot = retry_lock();
+        if matches!(slot.flight, Flight::Running(_)) {
+            let (next, _, _) = finish_attempt(slot.clone(), AttemptClass::Fail, now_ms());
+            *slot = next;
+        }
+    }
+}
+
+pub fn note_focus(app: &AppHandle, focused: bool) {
+    let pull = {
+        let mut slot = retry_lock();
+        let (next, pull) = focus_plan(slot.clone(), focused, now_ms());
+        *slot = next;
+        pull
+    };
+    if let Some(kind) = pull {
+        let _ = app.emit_to(crate::layout::UI, "gd-history-retry", kind.as_str());
+    }
+}
+
+/// Poll the chat URL and document.readyState. Emits at most one pull, and
+/// only when the retry policy allows it. Nothing is installed in the page.
 pub fn start_watch(app: AppHandle) {
     std::thread::spawn(move || {
-        let mut prev_key = String::new();
-        let mut prev_ready = String::new();
-        let mut burst = 0u8;
         loop {
             std::thread::sleep(Duration::from_millis(1500));
-            let Some(key) = chat_location(&app) else {
-                prev_key.clear();
-                prev_ready.clear();
-                burst = 0;
-                continue;
+            let url = chat_location(&app).unwrap_or_default();
+            let ready = if url.is_empty() { String::new() } else { read_ready(&app) };
+            let pull = {
+                let mut slot = retry_lock();
+                let (next, pull) = watch_plan(slot.clone(), &url, &ready, now_ms());
+                *slot = next;
+                pull
             };
-            let ready = read_ready(&app);
-            let (next, fire) = watch_decision(&prev_key, &key, &prev_ready, &ready, burst);
-            prev_key = key;
-            prev_ready = ready;
-            burst = next;
-            if fire {
-                let _ = app.emit_to(crate::layout::UI, "gd-history-retry", ());
+            if let Some(kind) = pull {
+                let _ = app.emit_to(crate::layout::UI, "gd-history-retry", kind.as_str());
             }
         }
     });
@@ -903,17 +1266,6 @@ fn chat_location(app: &AppHandle) -> Option<String> {
         return None;
     }
     Some(format!("{host}{}", url.path()))
-}
-
-fn watch_decision(prev_key: &str, key: &str, prev_ready: &str, ready: &str, burst: u8) -> (u8, bool) {
-    let navigated = !key.is_empty() && key != prev_key;
-    let loaded = ready != prev_ready && (ready == "complete" || ready == "interactive");
-    let mut next = if navigated || loaded { 4 } else { burst };
-    let fire = next > 0 && (ready == "complete" || ready == "interactive");
-    if fire {
-        next = next.saturating_sub(1);
-    }
-    (next, fire)
 }
 
 fn read_ready(app: &AppHandle) -> String {
@@ -1588,16 +1940,47 @@ fn title_filter_list(reason: Reason) -> String {
 }
 
 #[tauri::command]
-pub async fn history_list(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || history_list_blocking(app, search, page_token))
+pub async fn history_list(app: AppHandle, search: String, page_token: String, reason: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_list_blocking(app, search, page_token, reason))
         .await
         .unwrap_or_else(|_| Err("history pull failed".into()))
 }
 
-fn history_list_blocking(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
+fn history_list_blocking(app: AppHandle, search: String, page_token: String, reason: String) -> Result<String, String> {
+    let Some(kind) = PullKind::parse(reason.trim()) else {
+        return Ok(String::new());
+    };
+    let admitted = {
+        let mut slot = retry_lock();
+        let (next, ok) = begin_pull(slot.clone(), kind, now_ms());
+        *slot = next;
+        ok
+    };
+    if !admitted {
+        return Ok(String::new());
+    }
+    let _guard = FlightGuard;
+    let result = history_list_inner(app.clone(), search, page_token);
+    let class = match &result {
+        Ok(body) => classify_body(body),
+        Err(_) => AttemptClass::Fail,
+    };
+    let (retry_in, follow) = {
+        let mut slot = retry_lock();
+        let (next, retry_in, follow) = finish_attempt(slot.clone(), class, now_ms());
+        *slot = next;
+        (retry_in, follow)
+    };
+    record_dump(&app, retry_in);
+    if let Some(follow) = follow {
+        let _ = app.emit_to(crate::layout::UI, "gd-history-retry", follow.as_str());
+    }
+    result
+}
+
+fn history_list_inner(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
     let _pull = PULL.lock().unwrap_or_else(|err| err.into_inner());
     reset_diag();
-    let _dump = DumpGuard { app: &app };
     if !chat_on_grok(&app) {
         set_diag_phase("not on grok.com", 0);
         return Ok(finish(
@@ -2071,6 +2454,7 @@ mod tests {
             ready: "complete",
             error_name: "TypeError",
             error_message: &message,
+            retry_in_ms: 30_000,
         });
         let value: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(value["phase"], "error");
@@ -2083,20 +2467,185 @@ mod tests {
         assert_eq!(value["domStep"], "links");
         assert_eq!(value["readyState"], "complete");
         assert_eq!(value["errorName"], "TypeError");
+        assert_eq!(value["retryInMs"], 30_000);
         assert!(value.get("title").is_none());
         assert!(value.get("conversationId").is_none());
         assert!(value.get("cookie").is_none());
         assert!(!line.contains("abcd1234"));
         assert!(!line.contains("secret"));
-        let (burst, fire) = watch_decision("", "grok.com/", "", "complete", 0);
-        assert!(fire);
-        assert_eq!(burst, 3);
-        let (held, still) = watch_decision("grok.com/", "grok.com/", "loading", "loading", 4);
-        assert!(!still);
-        assert_eq!(held, 4);
-        let (done, quiet) = watch_decision("grok.com/", "grok.com/", "complete", "complete", 0);
-        assert!(!quiet);
-        assert_eq!(done, 0);
+    }
+
+    #[test]
+    fn retry_schedule_backs_off_and_caps_at_ten_minutes() {
+        let mut state = fresh_retry();
+        let (next, ok) = begin_pull(state, PullKind::Startup, 0);
+        assert!(ok);
+        state = next;
+        let expected = [30_000_u64, 60_000, 120_000, 300_000, 600_000, 600_000];
+        let mut now = 0_u64;
+        for delay in expected {
+            let (next, retry_in, follow) = finish_attempt(state, AttemptClass::Fail, now);
+            assert_eq!(retry_in, delay);
+            assert!(follow.is_none());
+            assert_eq!(next.hold, Hold::Backoff);
+            assert_eq!(next.next_ms, now + delay);
+            state = next;
+            let (seen, pull) = watch_plan(state, "grok.com/", "complete", now + 1);
+            assert!(pull.is_none());
+            assert!(matches!(seen.flight, Flight::Idle));
+            let (early, pull) = watch_plan(seen, "grok.com/", "interactive", now + delay - 1);
+            assert!(pull.is_none());
+            let (due, pull) = watch_plan(early, "grok.com/", "interactive", now + delay);
+            assert_eq!(pull, Some(PullKind::Timer));
+            assert!(matches!(due.flight, Flight::Armed(PullKind::Timer)));
+            let (held, pull) = watch_plan(due.clone(), "grok.com/", "complete", now + delay);
+            assert!(pull.is_none());
+            assert!(matches!(held.flight, Flight::Armed(PullKind::Timer)));
+            let (running, ok) = begin_pull(due, PullKind::Timer, now + delay);
+            assert!(ok);
+            state = running;
+            now += delay;
+        }
+    }
+
+    #[test]
+    fn retry_auth_has_no_timer_and_collapses_ready_bursts() {
+        assert!(PullKind::parse("").is_none());
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"http","httpStatus":401}"#),
+            AttemptClass::Auth
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"http","httpStatus":403}"#),
+            AttemptClass::Auth
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"http","httpStatus":500}"#),
+            AttemptClass::Fail
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"error","httpStatus":0}"#),
+            AttemptClass::Fail
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"bad shape","httpStatus":0}"#),
+            AttemptClass::Fail
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"request pending","httpStatus":0}"#),
+            AttemptClass::Fail
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"ok","reason":"http","httpStatus":401}"#),
+            AttemptClass::Success
+        );
+        assert_eq!(classify_body(r#"{"status":"off_host"}"#), AttemptClass::Away);
+
+        let (state, ok) = begin_pull(fresh_retry(), PullKind::Startup, 0);
+        assert!(ok);
+        let mut pulls = 0;
+        let mut state = state;
+        for step in 0..8 {
+            let ready = if step % 2 == 0 { "loading" } else { "complete" };
+            let (next, pull) = watch_plan(state, "grok.com/", ready, step * 1_500);
+            if pull.is_some() {
+                pulls += 1;
+            }
+            state = next;
+        }
+        assert_eq!(pulls, 0);
+        assert!(state.pending.is_none());
+        let (denied, ok) = begin_pull(state.clone(), PullKind::Ready, 2_000);
+        assert!(!ok);
+        assert!(matches!(denied.flight, Flight::Running(PullKind::Startup)));
+
+        let (state, retry_in, follow) = finish_attempt(state, AttemptClass::Auth, 2_000);
+        assert_eq!(retry_in, 0);
+        assert!(follow.is_none());
+        assert_eq!(state.hold, Hold::Auth);
+        assert_eq!(state.next_ms, u64::MAX);
+
+        let mut state = state;
+        for step in 0..40 {
+            let ready = if step % 2 == 0 { "interactive" } else { "complete" };
+            let (next, pull) = watch_plan(state, "grok.com/", ready, 2_000 + step * 1_500);
+            assert!(pull.is_none());
+            state = next;
+        }
+        let (too_soon, pull) = focus_plan(state, true, 30_000);
+        assert!(pull.is_none());
+        let (still, ok) = begin_pull(too_soon, PullKind::Focus, 50_000);
+        assert!(!ok);
+        let (ignored, pull) = focus_plan(still, true, 80_000);
+        assert!(pull.is_none());
+        let (blurred, pull) = focus_plan(ignored, false, 90_000);
+        assert!(pull.is_none());
+        let (armed, pull) = focus_plan(blurred, true, 62_000);
+        assert_eq!(pull, Some(PullKind::Focus));
+        let (running, ok) = begin_pull(armed, PullKind::Focus, 62_000);
+        assert!(ok);
+        assert!(matches!(running.flight, Flight::Running(PullKind::Focus)));
+
+        let (state, _, _) = finish_attempt(running, AttemptClass::Auth, 62_000);
+        let (route, pull) = watch_plan(state, "grok.com/c/abcd1234wxyz", "complete", 70_000);
+        assert_eq!(pull, Some(PullKind::Route));
+        assert_eq!(route.hold, Hold::Auth);
+        let (back, _) = watch_plan(route, "", "", 71_000);
+        assert!(back.away);
+        let (returned, pull) = watch_plan(back, "grok.com/", "complete", 72_000);
+        assert_eq!(pull, Some(PullKind::Route));
+        assert_eq!(returned.hold, Hold::Ok);
+        assert_eq!(returned.step, 0);
+    }
+
+    #[test]
+    fn retry_resets_on_success_user_retry_and_return() {
+        let (mut state, _) = begin_pull(fresh_retry(), PullKind::Startup, 0);
+        let mut now = 0_u64;
+        for _ in 0..3 {
+            let (next, _, _) = finish_attempt(state, AttemptClass::Fail, now);
+            let (due, pull) = watch_plan(next, "grok.com/", "complete", now + 1);
+            assert!(pull.is_none());
+            let wait = due.next_ms - now;
+            let (armed, pull) = watch_plan(due, "grok.com/", "complete", now + wait);
+            assert_eq!(pull, Some(PullKind::Timer));
+            let (running, ok) = begin_pull(armed, PullKind::Timer, now + wait);
+            assert!(ok);
+            state = running;
+            now += wait;
+        }
+        assert!(state.step >= 2);
+        let (reset, ok) = begin_pull(
+            {
+                let (idle, _, _) = finish_attempt(state, AttemptClass::Fail, now);
+                idle
+            },
+            PullKind::Retry,
+            now + 1,
+        );
+        assert!(ok);
+        assert_eq!(reset.step, 0);
+        assert_eq!(reset.hold, Hold::Ok);
+        let (failed, delay, _) = finish_attempt(reset, AttemptClass::Fail, now + 1);
+        assert_eq!(delay, 30_000);
+        let (ok_state, delay, _) = finish_attempt(failed, AttemptClass::Success, now + 2);
+        assert_eq!(delay, NORMAL_MS);
+        assert_eq!(ok_state.hold, Hold::Ok);
+        assert_eq!(ok_state.step, 0);
+
+        let (busy, ok) = begin_pull(ok_state, PullKind::Search, now + 3);
+        assert!(ok);
+        let (queued, _) = watch_plan(busy, "grok.com/project", "complete", now + 4);
+        assert_eq!(queued.pending, Some(PullKind::Route));
+        let (followed, retry_in, follow) = finish_attempt(queued, AttemptClass::Success, now + 5);
+        assert_eq!(follow, Some(PullKind::Route));
+        assert_eq!(retry_in, 0);
+        assert!(matches!(followed.flight, Flight::Armed(PullKind::Route)));
+        let (again, ok) = begin_pull(followed, PullKind::Ready, now + 6);
+        assert!(!ok);
+        let (ran, ok) = begin_pull(again, PullKind::Route, now + 6);
+        assert!(ok);
+        assert!(matches!(ran.flight, Flight::Running(PullKind::Route)));
     }
 
     #[test]
