@@ -9,7 +9,7 @@ render() {
   echo "${B}GROK DESKTOP · dev board${X}  ${D}$(date '+%a %b %-d %-I:%M:%S %p') · refresh ${INT}s${X}"
   [ -n "$fetch_err" ] && echo "${R}git fetch failed${X}"
   echo; echo "${B}main${X} ${D}(origin)${X}"
-  git log origin/main -6 --pretty="  ${Y}%h${X} %<(44,trunc)%s ${D}%cr${X}"
+  git log origin/main -6 --pretty="  ${Y}%h${X} %<(34,trunc)%s ${D}%cr${X}"
   echo; echo "${B}Features${X} ${D}(FEATURES.md @ origin/main)${X}"
   git show origin/main:FEATURES.md 2>/dev/null | awk -F'\t' '
     /^## F-/ { if (id) out(); id=$0; sub(/^## /,"",id); name=id; sub(/^F-[0-9]+ /,"",name); sub(/ .*/,"",id); st="?"; ow=""; br="" }
