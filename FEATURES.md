@@ -109,7 +109,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-011 Native sidebar parity
-- **Status**: review
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
@@ -117,13 +117,15 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
   Worker: History evals run off the main thread, so startup paints immediately. Failures still append one sanitized line, the hidden sidebar stays full size, and the list is pulled again after load or a route change.
   Architect review (Dec 3): Merged as d8ac7be. Verified on gpu1: fixed entries, org rows and keyboard walk over them, fail-safe to the visited list, and Esc and Ctrl+1 from the Terminal composer all work. On the real signed-in profile the history list still says unavailable, so history is not done. Follow-up on branch f011b-history-fix: show the failure reason and find the real endpoint.
   Architect review (Dec 3, PR 11): on the real signed-in profile it still says "History unavailable · error", so both the list request and the hidden-sidebar read fail. Not merged. Follow-up 2 in the task.
+  Architect review (Dec 4, PR 11): Merged as 751f3e0. The real cause of "error" was a main-thread deadlock in the history evals; they now run off the main thread. Verified on gpu1 (throwaway profile): the window paints within 15s, same as main; signed out, the sidebar shows "History unavailable · http 401" and the page itself calls /rest/app-chat/conversations. Still open: history on a real signed-in session (check after Mike logs in).
 - **Updated**: 2026-12-04
 
 ## F-012 1.0 alpha hardening
-- **Status**: review
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Acceptance sweep and small fixes across the done features, the live F-008 approval badge, and release prep for 1.0.0-alpha.1 (no tag yet).
 - **Human**: 
 - **Architect**: Task: `tasks/F-012.md` (branch `f012-alpha-hardening`). Acceptance: every done feature passes its acceptance on Linux in the three stock themes; a headless QA script exists; version and release notes ready; signing secret listed as Mike's step.
 - **Worker**: Headless gd-qa paints Xvfb in about 10s with the WebKit software flags. A scheduled session showed waiting for approval and was not approved. Version is 1.0.0-alpha.1. Signing the tag is still Mike's step.
+  Architect review (Dec 4): Merged as 324c7bb (PR 12, CI green). Verified on gpu1 with gd-qa: paints by 12s; Settings (Ctrl+,) and Terminal (Ctrl+2) open; version is 1.0.0-alpha.1 in all three manifests; prerelease follows hyphen tags. No tag cut.
 - **Updated**: 2026-12-04
