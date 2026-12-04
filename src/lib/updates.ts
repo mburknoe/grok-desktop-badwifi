@@ -1,0 +1,96 @@
+// Quiet update status. The Rust side checks GitHub Releases and installs.
+// This module only renders the status it is given.
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export interface UpdateView {
+  phase: "idle" | "downloading" | "ready" | "available" | "installed";
+  version: string | null;
+  label: string | null;
+  canRestart: boolean;
+  enabled: boolean;
+}
+
+const PHASES: readonly UpdateView["phase"][] = [
+  "idle",
+  "downloading",
+  "ready",
+  "available",
+  "installed",
+];
+
+export const IDLE_UPDATE: UpdateView = {
+  phase: "idle",
+  version: null,
+  label: null,
+  canRestart: false,
+  enabled: true,
+};
+
+type Listener = (view: UpdateView) => void;
+
+let current: UpdateView = { ...IDLE_UPDATE };
+const listeners = new Set<Listener>();
+let started = false;
+
+function emit(): void {
+  for (const listener of listeners) listener(current);
+}
+
+export function subscribeUpdates(listener: Listener): () => void {
+  listeners.add(listener);
+  listener(current);
+  return () => listeners.delete(listener);
+}
+
+function accept(value: unknown): UpdateView | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as UpdateView;
+  if (!PHASES.includes(row.phase)) return null;
+  if (row.version !== null) {
+    if (typeof row.version !== "string" || row.version.length > 32) return null;
+    if (!/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(row.version)) return null;
+  }
+  if (row.label !== null) {
+    if (typeof row.label !== "string" || row.label.length > 120 || row.label.includes("\n")) {
+      return null;
+    }
+  }
+  if (typeof row.canRestart !== "boolean" || typeof row.enabled !== "boolean") return null;
+  return {
+    phase: row.phase,
+    version: row.version,
+    label: row.label,
+    canRestart: row.canRestart,
+    enabled: row.enabled,
+  };
+}
+
+function apply(value: unknown): void {
+  const view = accept(value);
+  if (!view) return;
+  current = view;
+  emit();
+}
+
+export function startUpdates(): void {
+  if (started) return;
+  started = true;
+  void listen<unknown>("gd-update", (event) => apply(event.payload)).then(
+    () => invoke<unknown>("update_status").then(apply).catch(() => {}),
+    () => {},
+  );
+}
+
+export function setUpdatesEnabled(enabled: boolean): Promise<void> {
+  return invoke<unknown>("update_set_enabled", { enabled })
+    .then(apply)
+    .catch(() => {});
+}
+
+export function installWhenConvenient(): Promise<void> {
+  return invoke<unknown>("update_install_when_convenient")
+    .then(apply)
+    .catch(() => {});
+}

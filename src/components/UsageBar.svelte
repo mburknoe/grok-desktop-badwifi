@@ -3,12 +3,20 @@
   import { fetchAccountUsage } from "../lib/usage/account";
   import { formatAccount, formatSession, type AccountUsage } from "../lib/usage/format";
   import { getTerminalUsage, subscribeTerminalUsage, type TerminalUsage } from "../lib/terminal/usage";
+  import { installWhenConvenient, subscribeUpdates, type UpdateView } from "../lib/updates";
 
   let { terminalActive = false, sessionId = null }: { terminalActive?: boolean; sessionId?: string | null } = $props();
 
   let account = $state<AccountUsage | null>(null);
   let published = $state<TerminalUsage | null>(getTerminalUsage());
   let loaded = $state(false);
+  let update = $state<UpdateView>({
+    phase: "idle",
+    version: null,
+    label: null,
+    canRestart: false,
+    enabled: true,
+  });
   const holder = { n: 0 };
 
   const accountText = $derived(account ? formatAccount(account) : "");
@@ -32,8 +40,11 @@
   }
 
   onMount(() => {
-    const stop = subscribeTerminalUsage((usage) => {
+    const stopTerminal = subscribeTerminalUsage((usage) => {
       published = usage;
+    });
+    const stopUpdates = subscribeUpdates((view) => {
+      update = view;
     });
     let timer = 0;
     const onFocus = () => {
@@ -47,7 +58,8 @@
     document.addEventListener("visibilitychange", onVis);
     load(false, holder);
     return () => {
-      stop();
+      stopTerminal();
+      stopUpdates();
       window.clearTimeout(timer);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
@@ -66,17 +78,30 @@
       <span class="val">{sessionText}</span>
     {/if}
   </button>
+  {#if update.label}
+    <span class="upd">{update.label}</span>
+  {/if}
+  {#if update.canRestart}
+    <button type="button" class="later" onclick={() => void installWhenConvenient()}>
+      Restart when convenient
+    </button>
+  {/if}
 </footer>
 
 <style>
   .usage {
     height: var(--usage-bar-height);
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 14px;
     border-top: 1px solid var(--border);
     background: var(--canvas);
   }
   .hit {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     height: 100%;
     display: flex;
     align-items: center;
@@ -106,4 +131,24 @@
     flex: none;
     background: var(--border);
   }
+  .upd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-tertiary);
+  }
+  .later {
+    flex: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ink-tertiary);
+    font-size: 12px;
+    line-height: 16px;
+    cursor: pointer;
+  }
+  .later:hover { color: var(--ink); }
 </style>

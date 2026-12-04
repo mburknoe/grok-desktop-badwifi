@@ -13,6 +13,7 @@
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "./lib/usage/prefs";
+  import { startUpdates } from "./lib/updates";
   import {
     answerPermission,
     endSession,
@@ -44,6 +45,7 @@
     const stopUsage = onUsageVisible((visible) => {
       showUsage = visible;
     });
+    startUpdates();
     const stop = watch(() => {
       const next = snapshot();
       sessions = next.sessions;
