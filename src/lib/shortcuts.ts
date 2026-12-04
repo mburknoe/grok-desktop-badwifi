@@ -164,6 +164,24 @@ export function isReservedTyping(chord: string): boolean {
   return false;
 }
 
+/**
+ * What to do with a chord while a text field is focused.
+ * Plain typing and the sidebar keys stay in the field.
+ * Esc and Ctrl, Alt, or Super chords run, except the text-editing chords
+ * and except Esc while a sidebar rename is in progress.
+ */
+export function textFieldDispatch(chord: string, renaming: boolean): "run" | "skip" {
+  const parsed = parseChord(chord);
+  if (!parsed) return "skip";
+  const { mods, key } = splitChord(parsed);
+  if (renaming && key === "Escape" && mods.length === 0) return "skip";
+  if (mods.includes("Ctrl") || mods.includes("Alt") || mods.includes("Meta")) {
+    return isReservedTyping(parsed) ? "skip" : "run";
+  }
+  if (key === "Escape") return "run";
+  return "skip";
+}
+
 export function hasCommandMod(chord: string): boolean {
   const { mods } = splitChord(chord);
   return mods.includes("Ctrl") || mods.includes("Alt") || mods.includes("Meta");

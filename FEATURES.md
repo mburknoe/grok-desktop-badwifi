@@ -107,9 +107,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-011 Native sidebar parity
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
 - **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Started after F-005 merged; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path. Also carries one F-004 fix: Esc and the app chords must work from the Terminal composer (see task).
+  Worker: Native sidebar shows grok.com history with search, paging, and the stock entries, plus local pins, colors, folders, and keyboard nav. Esc and the app chords work from the Terminal composer. A signed-in check of the live history and sidebar inventory is still open.
 - **Updated**: 2026-12-03

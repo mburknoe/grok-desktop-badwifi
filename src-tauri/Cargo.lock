@@ -1346,6 +1346,7 @@ version = "0.1.0"
 dependencies = [
  "gdk",
  "gtk",
+ "javascriptcore-rs",
  "libc",
  "serde",
  "serde_json",
@@ -1355,6 +1356,7 @@ dependencies = [
  "tauri-plugin-updater",
  "webkit2gtk",
  "webview2-com",
+ "windows",
 ]
 
 [[package]]

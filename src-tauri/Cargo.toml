@@ -31,9 +31,11 @@ libc = "0.2"
 gtk = "0.19"
 gdk = "0.19"
 webkit2gtk = "3.0"
+javascriptcore-rs = "2"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
+windows = "0.62"
 
 [profile.release]
 codegen-units = 1

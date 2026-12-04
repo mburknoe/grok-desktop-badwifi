@@ -1,6 +1,7 @@
 mod chat_layout;
 mod commands;
 mod ext;
+mod history;
 mod keyhook;
 mod layout;
 mod nav;
@@ -44,6 +45,10 @@ pub fn run() {
             ext::plugins_set_enabled,
             ext::themes_open_folder,
             ext::plugins_open_folder,
+            history::history_list,
+            history::history_inventory,
+            history::history_click,
+            history::history_open,
         ])
         .setup(|app| {
             layout::build(app.handle())?;
