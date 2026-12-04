@@ -70,6 +70,7 @@ FEATURES.md           # living feature list (source of truth for status)
 - After completing a feature: build, launch, spot-check against DESIGN.md and the feature description.
 - Themes and shortcuts must be data-driven.
 - Workers coordinate only through FEATURES.md and `tasks/F-xxx.md`. No contact with other workers.
+- Workers run in Herdr on gpu1 (Grok Desktop workspace); see `docs/herdr.md` for the dev view and `gd-worker`.
 
 ## Roadmap priority (Archi maintains order in FEATURES.md)
 1. Visual mockups in parallel with Tauri 2 + Svelte scaffold, then core shell + WebView Chat + sidebar + design tokens + Ayu-dark.

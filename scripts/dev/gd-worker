@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# gd-worker <id> <worktree> <branch> <promptfile> [title]
+#   Open a titled grok-cli worker pane in the Grok Desktop Herdr tab and start the agent on <worktree>.
+#   <id>       lowercase feature id, e.g. f012  (becomes the Herdr agent name AND the CARGO_TARGET_DIR suffix)
+#   <worktree> git worktree dir (created from origin/main on <branch> if it doesn't exist)
+#   [title]    pane label, default "F-012"; e.g. "F-012 scheduled tasks"
+# Env same as the old tmux workers: CARGO_TARGET_DIR=/data/cargo-target-gd-<id>, WAYLAND_DISPLAY=wayland-1, XDG_RUNTIME_DIR=/run/user/1000
+. "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
+[ $# -ge 4 ] || die "usage: gd-worker <id> <worktree> <branch> <promptfile> [title]"
+id=$1; wt=$(readlink -m "$2"); br=$3; pf=$4; title=${5:-${id^^}}
+[[ $id =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die "id must match [a-z][a-z0-9_-]{0,31}"
+[ -s "$pf" ] || die "prompt file $pf missing/empty"
+herdr agent get "$id" >/dev/null 2>&1 && die "agent '$id' already running in herdr"
+tmux has-session -t "gd-$id" 2>/dev/null && die "tmux session gd-$id still exists (legacy); finish/kill it first"
+if [ ! -d "$wt" ]; then
+  git -C "$GD_REPO" fetch -q origin
+  if git -C "$GD_REPO" rev-parse -q --verify "origin/$br" >/dev/null; then git -C "$GD_REPO" worktree add -q -B "$br" "$wt" "origin/$br"
+  else git -C "$GD_REPO" worktree add -q -b "$br" "$wt" origin/main; fi
+fi
+"$GD_BIN/gd-dev" >/dev/null
+env=(CARGO_TARGET_DIR=/data/cargo-target-gd-$id WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR=/run/user/1000)
+# placement: reuse the placeholder, else columns of up to 2 stacked rows: w1 | w2 side by side, then split each down.
+pane=$(gd_pane workers-home)
+if [ -n "$pane" ]; then
+  herdr pane rename "$pane" "$title" >/dev/null
+  herdr pane run "$pane" "cd $wt && clear" >/dev/null
+  for kv in "${env[@]}"; do herdr pane run "$pane" "set -x ${kv%%=*} ${kv#*=}" >/dev/null; done   # fish syntax (panes run the login shell)
+else
+  ws=$(gd_ws)
+  mapfile -t workers < <(herdr pane list --workspace "$ws" | jq -r '.result.panes[]|select(.label!="status" and .label!="app-log")|.pane_id')
+  n=${#workers[@]}
+  if   [ "$n" -eq 1 ]; then pane=$(gd_split "${workers[0]}" right 0.5 "$wt" "$title" "${env[@]}")
+  elif [ "$n" -eq 2 ]; then pane=$(gd_split "${workers[0]}" down  0.5 "$wt" "$title" "${env[@]}")
+  elif [ "$n" -eq 3 ]; then pane=$(gd_split "${workers[1]}" down  0.5 "$wt" "$title" "${env[@]}")
+  else pane=$(gd_split "${workers[$((n-1))]}" down 0.5 "$wt" "$title" "${env[@]}"); fi
+fi
+sleep 1
+herdr agent start "$id" --kind grok --pane "$pane" --timeout 60000 -- --always-approve --cwd "$wt" >/dev/null || die "agent start failed in pane $pane (see: herdr pane read $pane)"
+sleep 3
+prompt=$(cat "$pf")
+for attempt in 1 2 3; do
+  herdr agent prompt "$id" "$prompt" >/dev/null 2>&1
+  for _ in $(seq 1 10); do   # confirm the agent actually started working (prompts sent during startup can be dropped)
+    sleep 2; st=$(herdr agent get "$id" | jq -r '.result.agent.agent_status // empty')
+    [ "$st" = working ] && break 2
+  done
+  echo "gd-worker: prompt attempt $attempt not picked up (state=$st), retrying" >&2
+done
+[ "$st" = working ] || die "agent '$id' never started working; check: gd-capture $id"
+echo "started worker '$id' in pane $pane (cwd $wt, branch $br)"

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Grok Desktop dev status board. Usage: gd-status [interval_seconds]  (default 45; 0 = print once)
+REPO=${GD_REPO:-$HOME/repos/grok-desktop-badwifi}
+INT=${1:-45}
+B=$'\e[1m'; D=$'\e[2m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; C=$'\e[36m'; X=$'\e[0m'
+render() {
+  cd "$REPO" || exit 1
+  git fetch -q origin 2>/dev/null || fetch_err=1
+  echo "${B}GROK DESKTOP · dev board${X}  ${D}$(date '+%a %b %-d %-I:%M:%S %p') · refresh ${INT}s${X}"
+  [ -n "$fetch_err" ] && echo "${R}git fetch failed${X}"
+  echo; echo "${B}main${X} ${D}(origin)${X}"
+  git log origin/main -6 --pretty="  ${Y}%h${X} %<(44,trunc)%s ${D}%cr${X}"
+  echo; echo "${B}Features${X} ${D}(FEATURES.md @ origin/main)${X}"
+  git show origin/main:FEATURES.md 2>/dev/null | awk -F'\t' '
+    /^## F-/ { if (id) out(); id=$0; sub(/^## /,"",id); name=id; sub(/^F-[0-9]+ /,"",name); sub(/ .*/,"",id); st="?"; ow=""; br="" }
+    /^- \*\*Status\*\*:/ { st=$0; sub(/^- \*\*Status\*\*: */,"",st) }
+    /^- \*\*Owner\*\*:/ { ow=$0; sub(/^- \*\*Owner\*\*: */,"",ow) }
+    /branch `/ && br=="" { t=$0; sub(/.*branch `/,"",t); sub(/`.*/,"",t); br=t }
+    function out() { print id "\t" st "\t" name "\t" ow "\t" br }
+    END { if (id) out() }' |
+  while IFS=$'\t' read -r id st name ow br; do
+    case "$st" in done) c=$G;; blocked) c=$R;; todo|unassigned) c=$D;; *) c=$Y;; esac
+    extra=""
+    printf "  %-5s %s%-12s%s %-30.30s %s%-9s%s %s\n" "$id" "$c" "$st" "$X" "$name" "$D" "$ow" "$X" "$extra"
+  done
+  echo; echo "${B}Disk${X}"
+  df -h / /data --output=target,size,used,avail,pcent | tail -2 | awk -v R="$R" -v X="$X" '{p=$5+0; c=(p>=95)?R:""; printf "  %-6s %5s used of %5s  avail %5s  %s%s%s\n",$1,$3,$2,$4,c,$5,X}'
+  echo; echo "${B}Worker worktrees${X} ${D}(branch · commits ahead of main · uncommitted files)${X}"
+  git worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{b=$2; sub("refs/heads/","",b); if (p ~ /\/gd-f/) print p "\t" b}' |
+  while IFS=$'\t' read -r p b; do
+    printf "  %-8s %s%-26s%s +%-3s dirty:%s ${D}last commit %s${X}\n" "$(basename "$p")" "$C" "$b" "$X" \
+      "$(git rev-list --count origin/main..$b 2>/dev/null)" "$(git -C "$p" status --porcelain | wc -l)" "$(git -C "$p" log -1 --format=%cr)"
+  done
+  echo; echo "${B}Worker sessions${X} ${D}(herdr agent · state)${X}"
+  herdr agent list 2>/dev/null | jq -r '.result.agents[]? | "  \(.name // .pane_id)  \(.agent_status // .status // "?")"' 2>/dev/null
+  local t; t=$(tmux ls 2>/dev/null | grep '^gd-' | cut -d: -f1 | tr '\n' ' ')
+  [ -n "$t" ] && echo "  ${D}still in tmux: $t${X}"
+}
+if [ "$INT" = 0 ]; then render; exit; fi
+while true; do out=$(render 2>&1); printf '\e[H\e[2J%s\n' "$out"; sleep "$INT"; done

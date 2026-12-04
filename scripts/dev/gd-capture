@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# gd-capture <id> [lines=80]   print recent output of worker <id> (herdr agent, or legacy tmux gd-<id>); also prints state
+. "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
+[ $# -ge 1 ] || die "usage: gd-capture <id> [lines]"
+id=$1; n=${2:-80}
+if herdr agent get "$id" >/dev/null 2>&1; then
+  echo "# state: $(herdr agent get "$id" | jq -r '.result.agent.agent_status // .result.agent.status // "?"')"
+  herdr agent read "$id" --source visible 2>/dev/null | grep -v '^\s*$' | tail -n "$n"
+elif tmux has-session -t "gd-$id" 2>/dev/null; then tmux capture-pane -p -t "gd-$id" -S -"$n" | grep -v '^$'
+else die "no herdr agent or tmux session for '$id'"; fi

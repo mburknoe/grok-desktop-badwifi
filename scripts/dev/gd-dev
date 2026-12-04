@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# gd-dev            ensure the "Grok Desktop" Herdr workspace (tab "Dev") exists; print pane ids.
+# gd-dev open       ensure + attach the Herdr UI focused on it (run from a terminal on gpu1).
+# gd-dev reset      close the workspace and rebuild it (kills panes in it!).
+. "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
+ensure() {
+  local ws; ws=$(gd_ws)
+  if [ -z "$ws" ]; then
+    local r; r=$(herdr workspace create --cwd "$GD_REPO" --label "$GD_WS_LABEL" --no-focus)
+    ws=$(jq -r '.result.workspace.workspace_id' <<<"$r")
+    local tab root; tab=$(jq -r '.result.tab.tab_id' <<<"$r"); root=$(jq -r '.result.root_pane.pane_id' <<<"$r")
+    herdr tab rename "$tab" "$GD_TAB_LABEL" >/dev/null
+    herdr pane rename "$root" status >/dev/null
+    # left column (status over app-log, ~32% wide); right area = worker panes
+    local home; home=$(gd_split "$root" right 0.32 "$GD_REPO" workers-home)
+    local log; log=$(gd_split "$root" down 0.68 "$GD_REPO" app-log)
+    herdr pane run "$root" "$GD_BIN/gd-status" >/dev/null
+    herdr pane run "$log" "touch $GD_APP_LOG; tail -n 40 -F $GD_APP_LOG" >/dev/null
+    herdr pane run "$home" "clear; echo 'No workers running here. Start one:'; echo '  gd-worker <id> <worktree> <branch> <promptfile> [title]'" >/dev/null
+  fi
+  herdr pane list --workspace "$ws" | jq -r '.result.panes[]|"\(.pane_id)\t\(.label // "-")"'
+}
+case "${1:-}" in
+  open) ensure >/dev/null; ws=$(gd_ws); herdr workspace focus "$ws" >/dev/null; exec herdr ;;
+  reset) ws=$(gd_ws); [ -n "$ws" ] && herdr workspace close "$ws" >/dev/null; ensure ;;
+  *) ensure ;;
+esac

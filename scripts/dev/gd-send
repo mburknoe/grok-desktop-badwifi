@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# gd-send <id> <message...>   send a follow-up prompt to worker <id> (herdr agent, or legacy tmux gd-<id>)
+. "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
+[ $# -ge 2 ] || die "usage: gd-send <id> <message...>"
+id=$1; shift; msg="$*"
+if herdr agent get "$id" >/dev/null 2>&1; then herdr agent prompt "$id" "$msg" >/dev/null && echo "sent to herdr agent $id"
+elif tmux has-session -t "gd-$id" 2>/dev/null; then tmux send-keys -t "gd-$id" -l "$msg" && sleep 0.5 && tmux send-keys -t "gd-$id" Enter && echo "sent to legacy tmux gd-$id"
+else die "no herdr agent or tmux session for '$id'"; fi

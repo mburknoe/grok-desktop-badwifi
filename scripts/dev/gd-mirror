@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# gd-mirror <tmux-session> [title]   show a still-running legacy tmux worker read-only in the Grok Desktop tab
+. "$(dirname "$(readlink -f "$0")")/gd-lib.sh"
+s=$1; title=${2:-$s (tmux, read-only)}
+tmux has-session -t "$s" 2>/dev/null || die "no tmux session $s"
+"$GD_BIN/gd-dev" >/dev/null
+pane=$(gd_pane workers-home)
+if [ -n "$pane" ]; then herdr pane rename "$pane" "$title" >/dev/null
+else
+  ws=$(gd_ws); mapfile -t w < <(herdr pane list --workspace "$ws" | jq -r '.result.panes[]|select(.label!="status" and .label!="app-log")|.pane_id')
+  n=${#w[@]}; case $n in 1) pane=$(gd_split "${w[0]}" right 0.5 "$HOME" "$title");; 2) pane=$(gd_split "${w[0]}" down 0.5 "$HOME" "$title");; *) pane=$(gd_split "${w[$((n-1))]}" down 0.5 "$HOME" "$title");; esac
+fi
+herdr pane run "$pane" "clear; tmux attach -r -t $s" >/dev/null && echo "mirroring $s in pane $pane (detach: Ctrl-b d)"
