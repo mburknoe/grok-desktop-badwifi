@@ -45,33 +45,6 @@ jobs:
       # postinstall generates src-tauri/icons from assets/app-icon.svg
       - run: npm ci
 
-      # createUpdaterArtifacts signs every bundle. Pull-request runners do not have the
-      # release key. A throwaway key lets the bundle step finish. Those signatures do
-      # not match the pubkey in the app, so CI artifacts are not installable updates.
-      # The signer transcript is discarded. It contains the throwaway key.
-      - name: Updater signing key
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            {
-              echo "TAURI_SIGNING_PRIVATE_KEY<<GD_F006_KEY"
-              echo "$TAURI_SIGNING_PRIVATE_KEY"
-              echo "GD_F006_KEY"
-              echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD<<GD_F006_PW"
-              echo "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
-              echo "GD_F006_PW"
-            } >> "$GITHUB_ENV"
-          else
-            npm run tauri -- signer generate --ci --force \
-              --write-keys "$RUNNER_TEMP/updater.key" >"$RUNNER_TEMP/updater-signer.txt"
-            rm -f "$RUNNER_TEMP/updater-signer.txt"
-            echo "TAURI_SIGNING_PRIVATE_KEY=$RUNNER_TEMP/updater.key" >> "$GITHUB_ENV"
-            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
-          fi
-
       - run: npm run check
 
       - name: Rust tests
@@ -82,13 +55,16 @@ jobs:
       # failed MSI bundle fails the job before the exe artifact is uploaded.
       # Linux: deb + AppImage. rpm is skipped for the same reason (no rpmbuild).
       # The Windows exe is the WebView2 sign-in check for F-001 (needs human check).
+      # Pull requests do not have the release signing key. Skip updater artifacts here.
+      # tauri.conf.json still creates them, and the tag workflow still requires the key.
       - name: Build app (Linux)
         if: matrix.name == 'linux'
-        run: npm run tauri build -- --bundles deb,appimage
+        run: npm run tauri build -- --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Build app (Windows)
         if: matrix.name == 'windows'
-        run: npm run tauri build -- --bundles nsis
+        shell: bash
+        run: npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - uses: actions/upload-artifact@v4
         with:

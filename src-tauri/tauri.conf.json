@@ -18,7 +18,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklFUkVPRGt5T0RJNE0wTkRSRGM0T0VFS1VsZFRTMlZOTURoTFEybEtNMWM1UjNOd1lrSllkbTR5WmxaS2RXVk9NVTFpWVdOaVZrdEVSV1poUm1ka1VVZFpXa1paZDBab05VY0s=",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEREODkyODI4M0NDRDc4OEEKUldTS2VNMDhLQ2lKM1c5R3NwYkJYdm4yZlZKdWVOMU1iYWNiVktERWZhRmdkUUdZWkZZd0ZoNUcK",
       "endpoints": [
         "https://github.com/mburknoe/grok-desktop-badwifi/releases/latest/download/latest.json"
       ],
