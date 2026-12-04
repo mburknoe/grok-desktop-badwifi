@@ -131,7 +131,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-04
 
 ## F-013 History retry backoff
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: When history can't load, stop pulling grok.com every few seconds: back off on errors, and wait for a navigation, focus or Retry when signed out.
 - **Human**: 
