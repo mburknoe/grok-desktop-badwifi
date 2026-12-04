@@ -129,3 +129,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Worker**: Headless gd-qa paints Xvfb in about 10s with the WebKit software flags. A scheduled session showed waiting for approval and was not approved. Version is 1.0.0-alpha.1. Signing the tag is still Mike's step.
   Architect review (Dec 4): Merged as 324c7bb (PR 12, CI green). Verified on gpu1 with gd-qa: paints by 12s; Settings (Ctrl+,) and Terminal (Ctrl+2) open; version is 1.0.0-alpha.1 in all three manifests; prerelease follows hyphen tags. No tag cut.
 - **Updated**: 2026-12-04
+
+## F-013 History retry backoff
+- **Status**: in progress
+- **Owner**: grok-cli
+- **Desc**: When history can't load, stop pulling grok.com every few seconds: back off on errors, and wait for a navigation, focus or Retry when signed out.
+- **Human**: 
+- **Architect**: Task: `tasks/F-013.md` (branch `f013-history-backoff`). Follow-up from the PR 11 review: a signed-out profile pulled 7 times in 70 s. Acceptance: at most 2 idle attempts in 2 minutes when signed out, then none until a navigation, focus or Retry; tests; CI green.
+- **Updated**: 2026-12-04
