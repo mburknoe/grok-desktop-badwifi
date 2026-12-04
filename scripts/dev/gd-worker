@@ -34,8 +34,14 @@ else
   elif [ "$n" -eq 3 ]; then pane=$(gd_split "${workers[1]}" down  0.5 "$wt" "$title" "${env[@]}")
   else pane=$(gd_split "${workers[$((n-1))]}" down 0.5 "$wt" "$title" "${env[@]}"); fi
 fi
-sleep 1
-herdr agent start "$id" --kind grok --pane "$pane" --timeout 60000 -- --always-approve --cwd "$wt" >/dev/null || die "agent start failed in pane $pane (see: herdr pane read $pane)"
+# the login shell (fish greeting) takes a few seconds to reach a prompt; retry until the pane is an available shell
+started=0
+for _ in $(seq 1 15); do
+  sleep 2
+  if err=$(herdr agent start "$id" --kind grok --pane "$pane" --timeout 60000 -- --always-approve --cwd "$wt" 2>&1 >/dev/null); then started=1; break; fi
+  case "$err" in *agent_pane_busy*) ;; *) break;; esac
+done
+[ $started = 1 ] || die "agent start failed in pane $pane: $err (see: herdr pane read $pane)"
 sleep 3
 prompt=$(cat "$pf")
 for attempt in 1 2 3; do
