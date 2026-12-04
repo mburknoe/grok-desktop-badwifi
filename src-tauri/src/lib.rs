@@ -3,6 +3,7 @@ mod commands;
 mod keyhook;
 mod layout;
 mod nav;
+mod org;
 mod shortcuts;
 mod terminal;
 mod usage;
@@ -25,6 +26,9 @@ pub fn run() {
             terminal::terminal_default_cwd,
             commands::chat_apply_layout,
             commands::chat_focus_composer,
+            org::org_store_load,
+            org::org_store_save,
+            org::chat_open_url,
             shortcuts::shortcuts_load,
             shortcuts::shortcuts_save,
             keyhook::shortcuts_set_capture,

@@ -7,6 +7,7 @@
   import SettingsView from "./routes/SettingsView.svelte";
   import TerminalView from "./routes/TerminalView.svelte";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
+  import { openChat } from "./lib/org/runtime";
   import type { Target } from "./lib/sidebarNav";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
@@ -108,6 +109,20 @@
       if (focus) await focusComposer();
       return;
     }
+    if (target.type === "chat-item") {
+      view = "chat";
+      await openChat(target.url);
+      if (focus) {
+        await tick();
+        try {
+          await invoke("chat_focus_composer");
+        } catch {
+          // The prompt is still shown; focus stays where the webview left it.
+        }
+      }
+      return;
+    }
+    if (target.type !== "session") return;
     view = "terminal";
     openSession(target.id);
     if (focus) await focusComposer();
@@ -186,10 +201,7 @@
   <Sidebar
     bind:collapsed
     bind:view
-    sessions={sessions.map((session) => ({ id: session.id, title: session.title }))}
     {activeId}
-    onopen={(id) => { openSession(id); view = "terminal"; }}
-    onnew={() => { void newSession().then(() => (view = "terminal")); }}
     ontogglesettings={toggleSettings}
     onactivate={(target, focus) => { void activate(target, focus); }}
   />
