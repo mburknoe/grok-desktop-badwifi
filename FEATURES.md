@@ -61,12 +61,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-03
 
 ## F-006 Auto-updates
-- **Status**: review
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Quiet updates from GitHub Releases. Background check/download. No modal popups. Status via bar or next-launch install.
 - **Human**: Non-pesky.
 - **Architect**: Task: `tasks/F-006.md` (branch `f006-auto-updates`). Quiet updates from GitHub Releases: background check and download, no modal popups, status in the bar or install on next launch.
   Worker: Quiet updates stay in the bar. AppImage and NSIS install on the next launch.
+  Architect review (Dec 3): First CI failure was a double-encoded updater pubkey; fixed. Reviewed on gpu1 and merged with current main (tests and svelte-check clean on the combined tree): Quiet updates switch persists, bar stays silent with no release, updater commands exposed to the ui webview only, only AppImage and NSIS install, and PR builds skip updater artifacts while the tag workflow refuses to run without the signing key. Merged as e0f657c. Human step: set the Actions secret TAURI_SIGNING_PRIVATE_KEY before tagging the first release.
 - **Updated**: 2026-12-03
 
 ## F-007 Plugin + theme system
