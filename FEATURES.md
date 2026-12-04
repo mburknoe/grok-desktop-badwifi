@@ -81,11 +81,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-03
 
 ## F-008 Scheduled tasks
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Schedule Terminal sessions or prompts (local cron-style).
 - **Human**: 
 - **Architect**: Task: `tasks/F-008.md` (branch `f008-scheduled`). v1 runs while the app is open: daily, weekly or every-N-minutes schedules start a normal Terminal session with a fixed prompt. Quiet, no popups; permission requests wait for the user and are never auto-approved. Acceptance: fires on time, missed runs run at most once, pause all, survives restart, bad files ignored.
+  Worker: Scheduled tasks start a normal Terminal session on a timer, wait for permission, and stay quiet.
 - **Updated**: 2026-12-03
 
 ## F-009 Cloud sync + remote terminal

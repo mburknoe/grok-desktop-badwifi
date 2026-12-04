@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
+  import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "../lib/usage/prefs";
@@ -83,6 +84,8 @@
   </div>
 
   <PluginSettings />
+
+  <ScheduleSettings />
 
   <div class="group">
     <h2>Chat pane</h2>

@@ -504,6 +504,27 @@ fn store_cache(value: &AccountUsage) {
     }
 }
 
+fn limit_exhausted(usage: &AccountUsage) -> bool {
+    if usage.state != STATE_OK {
+        return false;
+    }
+    if let Some(remaining) = usage.remaining {
+        if remaining <= 0.0 {
+            return true;
+        }
+    }
+    match (usage.used, usage.limit) {
+        (Some(used), Some(limit)) if limit > 0.0 && used >= limit => true,
+        _ => false,
+    }
+}
+
+/// The figure the usage bar already loaded. This does not read a credential file or the network.
+pub fn cached_limit_exhausted() -> bool {
+    let guard = CACHE.lock().unwrap_or_else(|poison| poison.into_inner());
+    guard.as_ref().is_some_and(|slot| limit_exhausted(&slot.value))
+}
+
 #[tauri::command]
 pub fn account_usage(force: bool) -> AccountUsage {
     if let Some(hit) = cached(force) {
@@ -741,5 +762,19 @@ mod tests {
         let failed = parse_curl_stdout(b"\n000");
         assert_eq!(failed.status, 0);
         assert!(failed.body.is_empty());
+    }
+
+    #[test]
+    fn cached_limit_reads_the_bar_figure_only() {
+        let previous = CACHE.lock().unwrap_or_else(|p| p.into_inner()).take();
+        store_cache(&with_numbers(100.0, Some(100.0), None));
+        assert!(cached_limit_exhausted());
+        store_cache(&with_numbers(101.0, Some(100.0), None));
+        assert!(cached_limit_exhausted());
+        store_cache(&with_numbers(1.0, Some(100.0), None));
+        assert!(!cached_limit_exhausted());
+        store_cache(&unavailable());
+        assert!(!cached_limit_exhausted());
+        *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = previous;
     }
 }
