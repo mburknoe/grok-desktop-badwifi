@@ -125,4 +125,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: Acceptance sweep and small fixes across the done features, the live F-008 approval badge, and release prep for 1.0.0-alpha.1 (no tag yet).
 - **Human**: 
 - **Architect**: Task: `tasks/F-012.md` (branch `f012-alpha-hardening`). Acceptance: every done feature passes its acceptance on Linux in the three stock themes; a headless QA script exists; version and release notes ready; signing secret listed as Mike's step.
-- **Updated**: 2026-12-03
+- **Worker**: Headless gd-qa paints Xvfb in about 10s with the WebKit software flags. A scheduled session showed waiting for approval and was not approved. Version is 1.0.0-alpha.1. Signing the tag is still Mike's step.
+- **Updated**: 2026-12-04
