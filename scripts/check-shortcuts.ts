@@ -9,6 +9,7 @@ import {
   resolve,
   chordFromKeyboard,
   chips,
+  textFieldDispatch,
 } from "../src/lib/shortcuts.ts";
 import { buildRows, defaultFlags, move, targetOf } from "../src/lib/sidebarNav.ts";
 
@@ -24,6 +25,23 @@ assert.equal(isReservedTyping("b"), true);
 assert.equal(isReservedTyping("Escape"), false);
 assert.equal(isReservedTyping("Ctrl+Shift+B"), false);
 assert.equal(isReservedTyping("Ctrl+Enter"), false);
+
+assert.equal(textFieldDispatch("Escape", false), "run");
+assert.equal(textFieldDispatch("Escape", true), "skip");
+assert.equal(textFieldDispatch("Ctrl+1", false), "run");
+assert.equal(textFieldDispatch("Ctrl+B", false), "run");
+assert.equal(textFieldDispatch("Ctrl+,", false), "run");
+assert.equal(textFieldDispatch("Alt+1", false), "run");
+assert.equal(textFieldDispatch("Ctrl+A", false), "skip");
+assert.equal(textFieldDispatch("Ctrl+C", false), "skip");
+assert.equal(textFieldDispatch("Ctrl+V", false), "skip");
+assert.equal(textFieldDispatch("Ctrl+X", false), "skip");
+assert.equal(textFieldDispatch("Ctrl+Z", false), "skip");
+assert.equal(textFieldDispatch("Ctrl+Shift+Z", false), "skip");
+assert.equal(textFieldDispatch("ArrowDown", false), "skip");
+assert.equal(textFieldDispatch("Enter", false), "skip");
+assert.equal(textFieldDispatch("Tab", false), "skip");
+assert.equal(textFieldDispatch("b", false), "skip");
 
 assert.deepEqual(chips("Escape"), ["Esc"]);
 assert.deepEqual(chips("Ctrl+Shift+B"), ["Ctrl", "Shift", "B"]);
@@ -100,5 +118,42 @@ place = { flags: open, index: keys.indexOf("i:p1") };
 place = move(model, place, "left");
 assert.equal(place.flags.pinnedOpen, false);
 assert.equal(buildRows(model, place.flags)[place.index].key, "pinned");
+
+const extended = {
+  pinned: [],
+  folders: [],
+  recent: [],
+  top: [{ id: "search", label: "Search", kind: "search" as const }],
+  history: [
+    {
+      id: "today",
+      label: "Today",
+      items: [{ id: "abcd1234", title: "Hello", kind: "chat" as const, url: "https://grok.com/c/abcd1234", starred: true }],
+    },
+  ],
+  nav: [{ id: "projects", label: "Projects", url: "https://grok.com/project" }],
+  others: [{ id: "i0", label: "Imagine" }],
+  account: [{ id: "settings", label: "Settings", clickIndex: 3 }],
+};
+const extRows = buildRows(extended, open);
+const extKeys = extRows.map((row) => row.key);
+assert.ok(extKeys.includes("search"));
+assert.ok(extKeys.includes("h:today"));
+assert.ok(extKeys.includes("i:abcd1234"));
+assert.ok(extKeys.includes("link:projects"));
+assert.ok(extKeys.includes("other"));
+assert.ok(extKeys.includes("entry:i0"));
+assert.ok(extKeys.includes("account"));
+assert.ok(extKeys.includes("link:settings"));
+const today = extRows.find((row) => row.key === "i:abcd1234");
+assert.equal(today?.starred, true);
+assert.equal(targetOf(today!).type, "chat-item");
+assert.equal(targetOf(extRows.find((row) => row.key === "link:settings")!).type, "grok-click");
+assert.equal(targetOf(extRows.find((row) => row.key === "entry:i0")!).type, "show-grok");
+assert.equal(targetOf(extRows.find((row) => row.key === "link:projects")!).type, "grok-url");
+place = { flags: open, index: extKeys.indexOf("i:abcd1234") };
+place = move(extended, place, "left");
+assert.equal(place.flags.historyClosed?.includes("today"), true);
+assert.equal(buildRows(extended, place.flags).some((row) => row.key === "i:abcd1234"), false);
 
 console.log("check-shortcuts: ok");

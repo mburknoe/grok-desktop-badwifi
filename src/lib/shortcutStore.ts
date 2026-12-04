@@ -12,6 +12,7 @@ import {
   parseChord,
   resolve,
   setPluginActions,
+  textFieldDispatch,
   type Action,
 } from "./shortcuts";
 
@@ -166,6 +167,10 @@ function isTextField(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']") !== null;
 }
 
+function isRenameField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-sidebar-rename]") !== null;
+}
+
 /** Window keydown from the UI webview. The chat webview delivers chords through gd-shortcut. */
 export function onDomKey(event: KeyboardEvent): void {
   if (recording) {
@@ -185,10 +190,11 @@ export function onDomKey(event: KeyboardEvent): void {
     done(chord);
     return;
   }
-  // Rename fields live in the sidebar. Arrows and Enter belong to the field there.
-  if (isTextField(event.target)) return;
   const chord = chordFromKeyboard(event);
   if (!chord) return;
+  // Skip plain typing and the sidebar keys inside a text field.
+  // Esc and chords with Ctrl, Alt, or Super still run, except while renaming.
+  if (isTextField(event.target) && textFieldDispatch(chord, isRenameField(event.target)) === "skip") return;
   if (lastNative.chord === chord && Date.now() - lastNative.at < 50) {
     event.preventDefault();
     return;

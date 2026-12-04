@@ -92,8 +92,17 @@ store = syncTerminal(store, [{ id: "term-1", title: "Deploy logs" }], now);
 assert.equal(store.items.some((item) => item.id === "term-1"), false);
 assert.equal(store.items.some((item) => item.kind === "chat"), true);
 
+const chatId = store.items.find((item) => item.kind === "chat")?.id;
+assert.ok(chatId);
+const hidden = forgetItem(store, chatId);
+assert.equal(hidden.items.some((item) => item.kind === "chat"), false);
+assert.deepEqual(hidden.hiddenChats, ["59d01701-c1f2-4abc-8def-0123456789ab"]);
+const restored = noteChatVisit(hidden, chatUrl, "Plans", now);
+assert.deepEqual(restored.hiddenChats, []);
+assert.equal(restored.items.some((item) => item.id === "59d01701-c1f2-4abc-8def-0123456789ab"), true);
+
 const corrupt = parseStoreJson("{");
-assert.deepEqual(corrupt, { version: 1, items: [], folders: [], dismissed: [] });
+assert.deepEqual(corrupt, { version: 1, items: [], folders: [], dismissed: [], hiddenChats: [] });
 
 const messy = parseStoreJson(
   JSON.stringify({

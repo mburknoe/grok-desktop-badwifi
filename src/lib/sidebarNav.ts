@@ -7,6 +7,7 @@ export interface TreeItem {
   title: string;
   kind: "terminal" | "chat";
   url?: string;
+  starred?: boolean;
 }
 
 export interface TreeFolder {
@@ -16,15 +17,51 @@ export interface TreeFolder {
   items: readonly TreeItem[];
 }
 
+export interface HistoryGroup {
+  id: string;
+  label: string;
+  items: readonly TreeItem[];
+}
+
+export interface SideLink {
+  id: string;
+  label: string;
+  url?: string;
+  clickIndex?: number;
+  kind?: "search" | "link";
+}
+
 export interface TreeModel {
   pinned: readonly TreeItem[];
   folders: readonly TreeFolder[];
   recent: readonly TreeItem[];
+  /** Rendered above Chats. Absent keeps the original tree. */
+  top?: readonly SideLink[];
+  /** Date groups inside Chats, after folders. */
+  history?: readonly HistoryGroup[];
+  /** Projects, Library, Files. Rendered after Chats. */
+  nav?: readonly SideLink[];
+  others?: readonly SideLink[];
+  account?: readonly SideLink[];
 }
 
-export type RowKind = "chats" | "chat" | "pinned" | "folder" | "recent" | "item" | "terminal" | "new";
+export type RowKind =
+  | "chats"
+  | "chat"
+  | "pinned"
+  | "folder"
+  | "recent"
+  | "item"
+  | "terminal"
+  | "new"
+  | "search"
+  | "link"
+  | "hgroup"
+  | "account"
+  | "other"
+  | "entry";
 
-export type ItemGroup = "pinned" | "folder" | "recent";
+export type ItemGroup = "pinned" | "folder" | "recent" | "history";
 
 export interface Row {
   key: string;
@@ -37,9 +74,12 @@ export interface Row {
   itemKind?: "terminal" | "chat";
   url?: string;
   folderId?: string;
+  groupId?: string;
   group?: ItemGroup;
+  clickIndex?: number;
   collapsible?: boolean;
   expanded?: boolean;
+  starred?: boolean;
 }
 
 export interface Flags {
@@ -47,6 +87,10 @@ export interface Flags {
   terminalOpen: boolean;
   pinnedOpen: boolean;
   recentOpen: boolean;
+  accountOpen?: boolean;
+  otherOpen?: boolean;
+  /** History group ids that are collapsed. */
+  historyClosed?: readonly string[];
 }
 
 export interface NavPlace {
@@ -70,7 +114,11 @@ export type Target =
   | { type: "chat-item"; id: string; url: string }
   | { type: "terminal" }
   | { type: "new" }
-  | { type: "session"; id: string };
+  | { type: "session"; id: string }
+  | { type: "search" }
+  | { type: "grok-url"; url: string }
+  | { type: "grok-click"; index: number }
+  | { type: "show-grok" };
 
 export function defaultFlags(): Flags {
   return { chatsOpen: true, terminalOpen: true, pinnedOpen: true, recentOpen: true };
@@ -93,23 +141,51 @@ function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?:
     url: item.url,
     folderId,
     group,
+    starred: item.starred,
   };
 }
 
+function linkRow(link: SideLink, parentKey?: string): Row {
+  const search = link.kind === "search";
+  const entry = parentKey === "other";
+  return {
+    key: search ? "search" : entry ? `entry:${link.id}` : `link:${link.id}`,
+    kind: search ? "search" : entry ? "entry" : "link",
+    section: "chats",
+    depth: parentKey ? 1 : 0,
+    label: link.label,
+    parentKey,
+    url: link.url,
+    clickIndex: link.clickIndex,
+  };
+}
+
+function historyOpen(flags: Flags, id: string): boolean {
+  return !(flags.historyClosed ?? []).includes(id);
+}
+
+function setHistory(flags: Flags, id: string, collapsed: boolean): Flags {
+  const closed = new Set(flags.historyClosed ?? []);
+  if (collapsed) closed.add(id);
+  else closed.delete(id);
+  return { ...flags, historyClosed: [...closed] };
+}
+
 export function buildRows(model: TreeModel, flags: Flags): Row[] {
-  const rows: Row[] = [
-    {
-      key: "chats",
-      kind: "chats",
-      section: "chats",
-      depth: 0,
-      label: "Chats",
-      collapsible: true,
-      expanded: flags.chatsOpen,
-    },
-  ];
+  const rows: Row[] = [];
+  for (const link of model.top ?? []) rows.push(linkRow(link));
+  rows.push({
+    key: "chats",
+    kind: "chats",
+    section: "chats",
+    depth: 0,
+    label: "Chats",
+    collapsible: true,
+    expanded: flags.chatsOpen,
+  });
+  const history = (model.history ?? []).filter((group) => group.items.length > 0);
   if (flags.chatsOpen) {
-    if (!hasOrg(model)) {
+    if (!hasOrg(model) && history.length === 0) {
       rows.push({
         key: "chat",
         kind: "chat",
@@ -151,6 +227,24 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
         }
       }
+      for (const group of history) {
+        const key = `h:${group.id}`;
+        const open = historyOpen(flags, group.id);
+        rows.push({
+          key,
+          kind: "hgroup",
+          section: "chats",
+          depth: 1,
+          label: group.label,
+          parentKey: "chats",
+          groupId: group.id,
+          collapsible: true,
+          expanded: open,
+        });
+        if (open) {
+          for (const item of group.items) rows.push(itemRow(item, key, "history"));
+        }
+      }
       if (model.recent.length > 0) {
         rows.push({
           key: "recent",
@@ -166,6 +260,39 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           for (const item of model.recent) rows.push(itemRow(item, "recent", "recent"));
         }
       }
+    }
+  }
+  for (const link of model.nav ?? []) rows.push(linkRow(link));
+  const others = model.others ?? [];
+  if (others.length > 0) {
+    const open = flags.otherOpen !== false;
+    rows.push({
+      key: "other",
+      kind: "other",
+      section: "chats",
+      depth: 0,
+      label: "Other on grok.com",
+      collapsible: true,
+      expanded: open,
+    });
+    if (open) {
+      for (const link of others) rows.push(linkRow(link, "other"));
+    }
+  }
+  const account = model.account ?? [];
+  if (account.length > 0) {
+    const open = flags.accountOpen !== false;
+    rows.push({
+      key: "account",
+      kind: "account",
+      section: "chats",
+      depth: 0,
+      label: "Account",
+      collapsible: true,
+      expanded: open,
+    });
+    if (open) {
+      for (const link of account) rows.push(linkRow(link, "account"));
     }
   }
   rows.push({
@@ -224,6 +351,22 @@ function collapseTerminal(model: TreeModel, flags: Flags): MoveResult {
 }
 
 function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
+  if (row.kind === "hgroup" && row.groupId) {
+    const next = setHistory(flags, row.groupId, false);
+    const rebuilt = buildRows(model, next);
+    const child = firstChild(rebuilt, row.key);
+    return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
+  }
+  if (row.kind === "account" || row.kind === "other") {
+    const next: Flags = {
+      ...flags,
+      accountOpen: row.kind === "account" ? true : flags.accountOpen,
+      otherOpen: row.kind === "other" ? true : flags.otherOpen,
+    };
+    const rebuilt = buildRows(model, next);
+    const child = firstChild(rebuilt, row.key);
+    return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
+  }
   if (row.kind === "chats" || row.kind === "terminal" || row.kind === "pinned" || row.kind === "recent") {
     const next: Flags = {
       ...flags,
@@ -258,6 +401,11 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     const next = { ...flags, recentOpen: false };
     return { flags: next, index: indexForKey(buildRows(model, next), "recent", index) };
   }
+  if (row.kind === "item" && row.group === "history" && row.parentKey) {
+    const id = row.parentKey.startsWith("h:") ? row.parentKey.slice(2) : row.parentKey;
+    const next = setHistory(flags, id, true);
+    return { flags: next, index: indexForKey(buildRows(model, next), row.parentKey, index) };
+  }
   if (row.kind === "item" && row.group === "folder" && row.folderId) {
     const nextModel = setFolder(model, row.folderId, true);
     return {
@@ -290,6 +438,33 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     }
     return collapseChats(model, flags);
   }
+  if (row.kind === "hgroup" && row.groupId) {
+    if (row.expanded) {
+      const next = setHistory(flags, row.groupId, true);
+      return { flags: next, index: indexForKey(buildRows(model, next), row.key, index) };
+    }
+    return collapseChats(model, flags);
+  }
+  if (row.kind === "account" || row.kind === "other") {
+    const open = row.kind === "account" ? flags.accountOpen !== false : flags.otherOpen !== false;
+    if (open && row.expanded) {
+      const next: Flags = {
+        ...flags,
+        accountOpen: row.kind === "account" ? false : flags.accountOpen,
+        otherOpen: row.kind === "other" ? false : flags.otherOpen,
+      };
+      return { flags: next, index: indexForKey(buildRows(model, next), row.key, index) };
+    }
+    return { flags, index };
+  }
+  if ((row.kind === "link" || row.kind === "entry") && row.parentKey === "account") {
+    const next = { ...flags, accountOpen: false };
+    return { flags: next, index: indexForKey(buildRows(model, next), "account", index) };
+  }
+  if (row.kind === "entry" && row.parentKey === "other") {
+    const next = { ...flags, otherOpen: false };
+    return { flags: next, index: indexForKey(buildRows(model, next), "other", index) };
+  }
   if (row.kind === "chats") return collapseChats(model, flags);
   if (row.kind === "terminal") return collapseTerminal(model, flags);
   return { flags, index };
@@ -315,5 +490,11 @@ export function targetOf(row: Row): Target | null {
   if (row.kind === "new") return { type: "new" };
   if (row.kind === "terminal") return { type: "terminal" };
   if (row.kind === "chat" || row.kind === "chats") return { type: "chat" };
+  if (row.kind === "search") return { type: "search" };
+  if (row.kind === "link" || row.kind === "entry") {
+    if (row.url) return { type: "grok-url", url: row.url };
+    if (typeof row.clickIndex === "number") return { type: "grok-click", index: row.clickIndex };
+    return { type: "show-grok" };
+  }
   return null;
 }

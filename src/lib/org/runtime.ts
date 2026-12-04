@@ -4,7 +4,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   canonicalConversationUrl,
+  conversationIdFromUrl,
   createFolder,
+  findChat,
   deleteFolder,
   emptyStore,
   forgetItem,
@@ -103,6 +105,19 @@ export function forgetOrgItem(id: string): void {
   commit(forgetItem(store, id));
 }
 
+/** Make sure a history row has a local org record, then return its id. */
+export function ensureConversation(convId: string, title: string): string | null {
+  const url = `https://grok.com/c/${convId}`;
+  if (!canonicalConversationUrl(url)) return null;
+  const next = noteChatVisit(store, url, title, now());
+  if (next !== store) commit(next);
+  return findChat(orgSnapshot(), convId)?.id ?? null;
+}
+
+export function conversationOrgId(convId: string): string | null {
+  return findChat(store, convId)?.id ?? null;
+}
+
 export function markOpened(id: string): void {
   commit(touchItem(store, id, now()));
 }
@@ -136,7 +151,12 @@ async function doInit(): Promise<void> {
       const title = typeof payload.title === "string" ? payload.title : null;
       const canon = canonicalConversationUrl(payload.url);
       if (!canon) return;
+      const convId = conversationIdFromUrl(canon.url);
+      const same = currentChatUrl === canon.url;
+      const hidden = convId ? (store.hiddenChats ?? []).includes(convId) : false;
       currentChatUrl = canon.url;
+      // A title refresh for the open chat must not undo Forget.
+      if (same && hidden) return;
       commit(noteChatVisit(store, canon.url, title, now()));
     });
   } catch {

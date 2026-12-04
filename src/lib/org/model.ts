@@ -45,6 +45,8 @@ export interface OrgStore {
   folders: OrgFolder[];
   /** Terminal session ids removed from the list. The terminal transcript is left alone. */
   dismissed: string[];
+  /** grok.com conversation ids hidden by Forget. Local only. The chat on grok.com is left alone. */
+  hiddenChats: string[];
 }
 
 export interface TerminalRef {
@@ -62,7 +64,25 @@ const COLOR_IDS = new Set<string>(LABEL_COLORS.map((color) => color.id));
 const ID_MAX = 200;
 
 export function emptyStore(): OrgStore {
-  return { version: STORE_VERSION, items: [], folders: [], dismissed: [] };
+  return { version: STORE_VERSION, items: [], folders: [], dismissed: [], hiddenChats: [] };
+}
+
+/** grok.com conversation id used by the history list. 8 to 80 letters, digits, "_" or "-". */
+export function historyId(id: string): boolean {
+  return /^[A-Za-z0-9_-]{8,80}$/.test(id);
+}
+
+export function conversationIdFromUrl(raw: string): string | null {
+  const canon = canonicalConversationUrl(raw);
+  if (!canon) return null;
+  const id = canon.url.slice(canon.url.lastIndexOf("/") + 1);
+  return historyId(id) ? id : null;
+}
+
+export function findChat(store: OrgStore, convId: string): OrgItem | undefined {
+  if (!historyId(convId)) return undefined;
+  const urls = [`https://grok.com/c/${convId}`, `https://grok.com/chat/${convId}`];
+  return store.items.find((item) => item.kind === "chat" && (item.id === convId || (item.url !== undefined && urls.includes(item.url))));
 }
 
 export function isLabelColor(value: unknown): value is LabelColor {
@@ -123,7 +143,8 @@ export function parseStore(raw: unknown): OrgStore {
   const items = dedupe(asArray(obj.items).map(parseItem).filter((item): item is OrgItem => item !== null)).slice(0, MAX_ITEMS);
   const folders = dedupe(asArray(obj.folders).map(parseFolder).filter((folder): folder is OrgFolder => folder !== null)).slice(0, MAX_FOLDERS);
   const dismissed = uniqueIds(asArray(obj.dismissed)).slice(0, MAX_DISMISSED);
-  return { version: STORE_VERSION, items, folders, dismissed };
+  const hiddenChats = uniqueHistoryIds(asArray(obj.hiddenChats)).slice(0, MAX_DISMISSED);
+  return { version: STORE_VERSION, items, folders, dismissed, hiddenChats };
 }
 
 export function serializeStore(store: OrgStore): string {
@@ -132,6 +153,7 @@ export function serializeStore(store: OrgStore): string {
     items: store.items.map(itemOut),
     folders: store.folders.map(folderOut),
     dismissed: store.dismissed,
+    hiddenChats: store.hiddenChats ?? [],
   });
 }
 
@@ -252,7 +274,10 @@ export function forgetItem(store: OrgStore, id: string): OrgStore {
     item.kind === "terminal" && !store.dismissed.includes(id)
       ? [...store.dismissed, id].slice(0, MAX_DISMISSED)
       : store.dismissed;
-  return { ...store, items: store.items.filter((entry) => entry.id !== id), dismissed };
+  const conv = item.kind === "chat" ? conversationIdFromUrl(item.url ?? "") ?? (historyId(item.id) ? item.id : null) : null;
+  const hidden = store.hiddenChats ?? [];
+  const hiddenChats = conv && !hidden.includes(conv) ? [...hidden, conv].slice(0, MAX_DISMISSED) : hidden;
+  return { ...store, items: store.items.filter((entry) => entry.id !== id), dismissed, hiddenChats };
 }
 
 export function touchItem(store: OrgStore, id: string, now: string): OrgStore {
@@ -284,21 +309,25 @@ export function noteChatVisit(
 ): OrgStore {
   const canon = canonicalConversationUrl(rawUrl);
   if (!canon) return store;
+  const convId = conversationIdFromUrl(canon.url);
+  const hidden = store.hiddenChats ?? [];
+  const hiddenChats = convId && hidden.includes(convId) ? hidden.filter((id) => id !== convId) : hidden;
+  const base = hiddenChats === hidden ? store : { ...store, hiddenChats };
   const incoming = documentTitle ? cleanDocumentTitle(documentTitle) : "";
   const title = incoming || canon.fallbackTitle;
-  const existing = store.items.find((item) => item.kind === "chat" && item.url === canon.url);
+  const existing = base.items.find((item) => item.kind === "chat" && item.url === canon.url);
   if (!existing) {
     const item: OrgItem = {
-      id: `chat:${canon.url}`,
+      id: convId ?? `chat:${canon.url}`,
       kind: "chat",
       title,
       url: canon.url,
       pinned: false,
       lastOpened: now,
     };
-    return { ...store, items: [item, ...store.items].slice(0, MAX_ITEMS) };
+    return { ...base, items: [item, ...base.items].slice(0, MAX_ITEMS) };
   }
-  return mapItem(store, existing.id, (item) => ({
+  return mapItem(base, existing.id, (item) => ({
     ...item,
     url: canon.url,
     title: incoming || item.title || canon.fallbackTitle,
@@ -418,6 +447,17 @@ function dedupe<T extends { id: string }>(rows: T[]): T[] {
     if (seen.has(row.id)) continue;
     seen.add(row.id);
     out.push(row);
+  }
+  return out;
+}
+
+function uniqueHistoryIds(values: unknown[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string" || !historyId(value) || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
   }
   return out;
 }

@@ -1,0 +1,73 @@
+// Asks Rust to pull history. The grok.com page is never given a way to call us.
+import { invoke } from "@tauri-apps/api/core";
+import { emptyHistory, parseHistoryPayload, parseInventory, type HistoryView } from "./model";
+
+const listeners = new Set<() => void>();
+let view: HistoryView = emptyHistory();
+let chain: Promise<void> = Promise.resolve();
+let search = "";
+
+export function watchHistory(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function historySnapshot(): HistoryView {
+  return view;
+}
+
+export type { HistoryView };
+
+export function refreshHistory(nextSearch: string, pageToken = ""): Promise<void> {
+  search = nextSearch;
+  return enqueue(async () => {
+    try {
+      const raw = await invoke<string>("history_list", { search: nextSearch, pageToken });
+      if (nextSearch !== search) return;
+      const parsed = parseHistoryPayload(raw);
+      view = { ...view, ...parsed };
+      emit();
+    } catch {
+      if (nextSearch !== search) return;
+      view = {
+        ...view,
+        status: "unavailable",
+        source: "none",
+        items: pageToken ? view.items : [],
+        groups: pageToken ? view.groups : [],
+        nextPageToken: "",
+      };
+      emit();
+    }
+  });
+}
+
+export function refreshInventory(): Promise<void> {
+  return enqueue(async () => {
+    try {
+      const raw = await invoke<string>("history_inventory");
+      view = { ...view, entries: parseInventory(raw) };
+      emit();
+    } catch {
+      // Fixed entries still show. A miss falls back to Show grok.com sidebar.
+    }
+  });
+}
+
+export function loadMoreHistory(): Promise<void> {
+  if (!view.nextPageToken) return Promise.resolve();
+  return refreshHistory(search, view.nextPageToken);
+}
+
+function enqueue(task: () => Promise<void>): Promise<void> {
+  const job = chain.then(task, task);
+  chain = job.then(
+    () => undefined,
+    () => undefined,
+  );
+  return job;
+}
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}

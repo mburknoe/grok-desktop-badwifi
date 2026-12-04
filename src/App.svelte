@@ -130,6 +130,35 @@
       }
       return;
     }
+    if (target.type === "search") {
+      await tick();
+      document.getElementById("gd-history-search")?.focus();
+      return;
+    }
+    if (target.type === "grok-url") {
+      view = "chat";
+      try {
+        await invoke("history_open", { url: target.url });
+      } catch {
+        // The row stays. Show grok.com sidebar is still in the footer.
+      }
+      return;
+    }
+    if (target.type === "grok-click") {
+      view = "chat";
+      try {
+        await invoke("history_click", { index: target.index });
+      } catch {
+        const current = loadChatLayout();
+        commitChatLayout({ ...current, hideSidebar: false });
+      }
+      return;
+    }
+    if (target.type === "show-grok") {
+      const current = loadChatLayout();
+      commitChatLayout({ ...current, hideSidebar: false });
+      return;
+    }
     if (target.type !== "session") return;
     view = "terminal";
     openSession(target.id);

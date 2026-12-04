@@ -19,6 +19,7 @@ const MAX_STORE: usize = 1024 * 1024;
 const MAX_ITEMS: usize = 500;
 const MAX_FOLDERS: usize = 100;
 const MAX_DISMISSED: usize = 500;
+const MAX_HIDDEN: usize = 500;
 const POLL: Duration = Duration::from_millis(1200);
 const TITLE_WAIT: Duration = Duration::from_secs(3);
 
@@ -68,7 +69,7 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn empty_store() -> String {
-    r#"{"version":1,"items":[],"folders":[],"dismissed":[]}"#.to_string()
+    r#"{"version":1,"items":[],"folders":[],"dismissed":[],"hiddenChats":[]}"#.to_string()
 }
 
 /// Canonical https://grok.com conversation, or None. The query and fragment are never copied.
@@ -276,11 +277,29 @@ pub fn sanitize_store(body: &str) -> Result<String, String> {
         .unwrap_or_default();
     let items = dedupe_objects(items);
     let folders = dedupe_objects(folders);
+    let hidden_chats = value
+        .get("hiddenChats")
+        .and_then(|entry| entry.as_array())
+        .map(|rows| {
+            let mut out: Vec<String> = Vec::new();
+            for row in rows {
+                if out.len() >= MAX_HIDDEN {
+                    break;
+                }
+                let Some(id) = row.as_str() else { continue };
+                if crate::history::valid_history_id(id) && !out.iter().any(|seen| seen.as_str() == id) {
+                    out.push(id.to_string());
+                }
+            }
+            out
+        })
+        .unwrap_or_default();
     Ok(json!({
         "version": 1,
         "items": items,
         "folders": folders,
         "dismissed": dismissed,
+        "hiddenChats": hidden_chats,
     })
     .to_string())
 }
@@ -509,6 +528,7 @@ mod tests {
         let clean = sanitize_store(raw).unwrap();
         assert!(!clean.contains("secret"));
         assert!(!clean.contains("surprise"));
+        assert!(clean.contains("\"hiddenChats\":[]") || clean.contains("\"hiddenChats\": []"));
         assert!(!clean.contains("evil.example"));
         let value: Value = serde_json::from_str(&clean).unwrap();
         assert_eq!(value["items"].as_array().unwrap().len(), 2);

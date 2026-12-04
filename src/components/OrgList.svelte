@@ -10,14 +10,21 @@
     type Flags,
     type Row,
     type Target,
-    type TreeItem,
     type TreeModel,
   } from "../lib/sidebarNav";
   import { snapshot, watch } from "../lib/terminal/runtime";
+  import { composeSidebar } from "../lib/history/model";
+  import {
+    historySnapshot,
+    loadMoreHistory,
+    refreshHistory,
+    refreshInventory,
+    watchHistory,
+    type HistoryView,
+  } from "../lib/history/runtime";
   import {
     LABEL_COLORS,
     displayTitle,
-    groupItems,
     labelVar,
     type LabelColor,
     type OrgFolder,
@@ -32,6 +39,7 @@
     collapseFolder,
     colorFolder,
     colorItem,
+    ensureConversation,
     forgetOrgItem,
     initOrg,
     moveItem,
@@ -66,28 +74,20 @@
   let namingFolder = $state(false);
   let newFolderText = $state("");
   let newFolderEl = $state<HTMLInputElement | null>(null);
+  let history = $state<HistoryView>(historySnapshot());
+  let query = $state("");
+  let sentinel = $state<HTMLElement | null>(null);
+  let liveQuery = "";
 
-  const groups = $derived(groupItems(store));
   let flags = $state<Flags>(defaultFlags());
   let index = $state(0);
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
 
-  function toTreeItem(item: OrgItem): TreeItem {
-    return { id: item.id, title: displayTitle(item), kind: item.kind, url: item.url };
-  }
-
-  let tree = $derived<TreeModel>({
-    pinned: groups.pinned.map(toTreeItem),
-    folders: groups.folders.map((entry) => ({
-      id: entry.folder.id,
-      name: entry.folder.name,
-      collapsed: entry.folder.collapsed,
-      items: entry.items.map(toTreeItem),
-    })),
-    recent: groups.recent.map(toTreeItem),
-  });
+  let tree = $derived<TreeModel>(composeSidebar(store, history, query));
   let rows = $derived(buildRows(tree, flags));
+  let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
+  let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   $effect(() => {
     const found = rows.findIndex((row) => row.key === currentKey);
@@ -131,14 +131,49 @@
       menu = null;
     };
     window.addEventListener("mousedown", onDown);
+    const stopHistory = watchHistory(() => {
+      history = historySnapshot();
+    });
+    void refreshHistory("");
+    void refreshInventory();
+    const refreshTimer = setInterval(() => {
+      void refreshHistory(liveQuery);
+      void refreshInventory();
+    }, 60_000);
     const unregister = registerSidebar({ focusCurrent: () => void focusCurrent(), command });
     return () => {
       unregister();
       stopOrg();
       stopTerm();
+      stopHistory();
+      clearInterval(refreshTimer);
+      if (searchTimer) clearTimeout(searchTimer);
       window.removeEventListener("mousedown", onDown);
     };
   });
+
+  $effect(() => {
+    const node = sentinel;
+    if (!node) return;
+    const scroller = node.closest(".body");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadMoreHistory();
+      },
+      { root: scroller instanceof Element ? scroller : null, rootMargin: "160px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  });
+
+  function scheduleSearch(event: Event) {
+    const value = event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : query;
+    liveQuery = value.trim();
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      void refreshHistory(liveQuery);
+    }, 300);
+  }
 
   function onKey(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
@@ -195,7 +230,7 @@
     const target = targetOf(row);
     if (!target) return;
     onactivate(target, focus);
-    if (!focus) void focusCurrent();
+    if (!focus && target.type !== "search") void focusCurrent();
   }
 
   function command(id: string) {
@@ -219,6 +254,17 @@
   function onFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
     if (!(next instanceof Node) || !root?.contains(next)) setSidebarActive(false);
+  }
+
+  function openItemActions(row: Row, anchor: HTMLElement) {
+    const id = row.itemId;
+    if (!id) return;
+    let orgId = store.items.some((item) => item.id === id) ? id : null;
+    if (!orgId && row.group === "history") {
+      orgId = ensureConversation(id, row.label);
+      if (orgId) store = orgSnapshot();
+    }
+    if (orgId && store.items.some((item) => item.id === orgId)) placeMenu("item", orgId, anchor);
   }
 
   function placeMenu(kind: "item" | "folder", id: string, anchor: HTMLElement) {
@@ -303,6 +349,7 @@
       {#if namingFolder}
         <input
           class="rename folder-draft"
+          data-sidebar-rename
           bind:this={newFolderEl}
           bind:value={newFolderText}
           aria-label="New folder name"
@@ -323,6 +370,30 @@
       {@render orgItem(row, i)}
     {:else if row.kind === "folder"}
       {@render orgFolder(row, i)}
+    {:else if row.kind === "search"}
+      <div
+        class="navrow"
+        role="treeitem"
+        aria-selected={i === index}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
+        <input
+          id="gd-history-search"
+          class="searchbox"
+          type="search"
+          placeholder="Search"
+          aria-label="Search chats"
+          bind:value={query}
+          onclick={(event) => event.stopPropagation()}
+          oninput={scheduleSearch}
+        />
+      </div>
     {:else}
       <div
         class="navrow"
@@ -340,6 +411,9 @@
           if (event.key === "Enter") event.preventDefault();
         }}
       >{row.label}</div>
+      {#if row.kind === "chats" && historyQuiet}
+        <p class="empty">History unavailable</p>
+      {/if}
       {#if row.kind === "chat"}
         <p class="empty">Recent chats will appear here.</p>
       {/if}
@@ -348,6 +422,9 @@
       {/if}
     {/if}
   {/each}
+  {#if history.nextPageToken}
+    <div class="sentinel" bind:this={sentinel}></div>
+  {/if}
 </div>
 
 {#if menu && (menuItem || menuFolder)}
@@ -400,7 +477,7 @@
       onclick={() => select(i, false)}
       oncontextmenu={(event) => {
         event.preventDefault();
-        if (event.currentTarget instanceof HTMLElement) placeMenu("item", item.id, event.currentTarget);
+        if (event.currentTarget instanceof HTMLElement) openItemActions(row, event.currentTarget);
       }}
       onkeydown={(event) => {
         if (event.key === "Enter") event.preventDefault();
@@ -410,6 +487,7 @@
       {#if editingId === item.id}
         <input
           class="rename"
+          data-sidebar-rename
           bind:this={editEl}
           bind:value={editText}
           aria-label="Name"
@@ -424,6 +502,7 @@
         />
       {:else}
         <span class="title">{displayTitle(item)}</span>
+        {#if row.starred}<span class="kind">Starred</span>{/if}
         {#if item.kind === "terminal"}<span class="kind">Terminal</span>{/if}
       {/if}
       <button
@@ -433,7 +512,41 @@
         onmousedown={(event) => event.stopPropagation()}
         onclick={(event) => {
           event.stopPropagation();
-          placeMenu("item", item.id, event.currentTarget);
+          openItemActions(row, event.currentTarget);
+        }}
+      >
+        {@render kebab()}
+      </button>
+    </div>
+  {:else if row.group === "history" && row.itemId}
+    <div
+      class="row hitrow nest"
+      class:on={view === "chat" && !!row.url && row.url === chatUrl}
+      role="treeitem"
+      aria-selected={i === index}
+      aria-level={row.depth + 1}
+      tabindex={i === index ? 0 : -1}
+      data-row={i}
+      onclick={() => select(i, false)}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) openItemActions(row, event.currentTarget);
+      }}
+      onkeydown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    >
+      <span class="bar" style:background={labelVar(undefined)}></span>
+      <span class="title">{row.label}</span>
+      {#if row.starred}<span class="kind">Starred</span>{/if}
+      <button
+        type="button"
+        class="more"
+        aria-label="Item actions"
+        onmousedown={(event) => event.stopPropagation()}
+        onclick={(event) => {
+          event.stopPropagation();
+          openItemActions(row, event.currentTarget);
         }}
       >
         {@render kebab()}
@@ -462,6 +575,7 @@
       {#if renamingFolderId === folder.id}
         <input
           class="rename"
+          data-sidebar-rename
           bind:this={folderEl}
           bind:value={folderText}
           aria-label="Folder name"
@@ -642,7 +756,21 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
   }
-  .rename::placeholder { color: var(--ink-tertiary); }
+  .rename::placeholder, .searchbox::placeholder { color: var(--ink-tertiary); }
+  .searchbox {
+    width: 100%;
+    margin: 0;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 13px;
+    line-height: 16px;
+    color: var(--ink);
+    background: var(--pane);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+  }
+  .searchbox:focus { border-color: var(--border-strong); outline: none; }
+  .sentinel { height: 1px; }
   .menu {
     position: fixed;
     z-index: 5;
