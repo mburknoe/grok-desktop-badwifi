@@ -1,7 +1,7 @@
 // Pure checks for history parsing and sidebar composition.
 // Run: node --experimental-strip-types scripts/check-history.ts
 import assert from "node:assert/strict";
-import { composeSidebar, parseHistoryPayload, parseInventory } from "../src/lib/history/model.ts";
+import { composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parseProbe } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
 import { buildRows, defaultFlags, targetOf } from "../src/lib/sidebarNav.ts";
 
@@ -39,7 +39,22 @@ assert.deepEqual(parsed.items[0]?.workspaceIds, ["ws1"]);
 assert.deepEqual(parsed.items[1]?.workspaceIds, ["proj_1"]);
 assert.equal(parsed.groups[0]?.ids.length, 1);
 assert.equal(parsed.nextPageToken, "tok_1");
+assert.equal(parsed.reason, "");
+assert.equal(parsed.httpStatus, 0);
 assert.equal(parseHistoryPayload("not json").status, "unavailable");
+const httpFail = parseHistoryPayload(JSON.stringify({ status: "unavailable", source: "none", reason: "http", httpStatus: 401, conversations: [], groups: [] }));
+assert.equal(httpFail.reason, "http");
+assert.equal(httpFail.httpStatus, 401);
+assert.equal(historyPhase(httpFail), "http 401");
+assert.equal(listRequestWord(httpFail), "http");
+const junk = parseHistoryPayload(JSON.stringify({ status: "unavailable", reason: "cookie=secret", httpStatus: 401, title: "Secret chat" }));
+assert.equal(junk.reason, "");
+assert.equal(junk.httpStatus, 0);
+assert.equal(JSON.stringify(junk).includes("Secret"), false);
+const probed = parseProbe(JSON.stringify({ status: "ok", paths: ["/rest/app-chat/conversations", "/rest/../secret", "https://grok.com/rest/x"], conversations: false, cookie: "nope" }));
+assert.equal(probed.conversations, true);
+assert.deepEqual(probed.paths, ["/rest/app-chat/conversations"]);
+assert.equal(JSON.stringify(probed).includes("nope"), false);
 
 const inventory = parseInventory(
   JSON.stringify({

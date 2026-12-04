@@ -46,6 +46,7 @@ pub fn run() {
             ext::themes_open_folder,
             ext::plugins_open_folder,
             history::history_list,
+            history::history_probe,
             history::history_inventory,
             history::history_click,
             history::history_open,

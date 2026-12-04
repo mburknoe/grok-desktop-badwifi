@@ -33,6 +33,8 @@ export function refreshHistory(nextSearch: string, pageToken = ""): Promise<void
         ...view,
         status: "unavailable",
         source: "none",
+        reason: "error",
+        httpStatus: 0,
         items: pageToken ? view.items : [],
         groups: pageToken ? view.groups : [],
         nextPageToken: "",
@@ -57,6 +59,10 @@ export function refreshInventory(): Promise<void> {
 export function loadMoreHistory(): Promise<void> {
   if (!view.nextPageToken) return Promise.resolve();
   return refreshHistory(search, view.nextPageToken);
+}
+
+export function reloadHistory(): Promise<void> {
+  return refreshHistory(search, "");
 }
 
 function enqueue(task: () => Promise<void>): Promise<void> {

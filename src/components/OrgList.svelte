@@ -13,7 +13,7 @@
     type TreeModel,
   } from "../lib/sidebarNav";
   import { snapshot, watch } from "../lib/terminal/runtime";
-  import { composeSidebar } from "../lib/history/model";
+  import { composeSidebar, historyPhase } from "../lib/history/model";
   import {
     historySnapshot,
     loadMoreHistory,
@@ -87,6 +87,7 @@
   let tree = $derived<TreeModel>(composeSidebar(store, history, query));
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
+  let historyNote = $derived(historyPhase(history));
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   $effect(() => {
@@ -412,7 +413,7 @@
         }}
       >{row.label}</div>
       {#if row.kind === "chats" && historyQuiet}
-        <p class="empty">History unavailable</p>
+        <p class="empty">History unavailable{historyNote ? ` ${historyNote}` : ""}</p>
       {/if}
       {#if row.kind === "chat"}
         <p class="empty">Recent chats will appear here.</p>

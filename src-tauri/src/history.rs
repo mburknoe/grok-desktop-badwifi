@@ -51,17 +51,23 @@ pub struct InventoryEntry {
 struct Cache {
     list: Vec<Conv>,
     list_next: String,
+    list_kind: String,
     search_key: String,
     search: Vec<Conv>,
     search_next: String,
+    last_phase: String,
+    last_http: u16,
 }
 
 static CACHE: Mutex<Cache> = Mutex::new(Cache {
     list: Vec::new(),
     list_next: String::new(),
+    list_kind: String::new(),
     search_key: String::new(),
     search: Vec::new(),
     search_next: String::new(),
+    last_phase: String::new(),
+    last_http: 0,
 });
 
 static PULL: Mutex<()> = Mutex::new(());
@@ -137,7 +143,7 @@ pub fn click_script(index: u32) -> Option<String> {
     Some(script)
 }
 
-const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={conversations:[],nextPageToken:""};if(!body||typeof body!=="object")return out;var list=Array.isArray(body.conversations)?body.conversations:[];var matches=Array.isArray(body.textSearchMatches)?body.textSearchMatches:[];var rows=list;if(!rows.length){rows=[];for(var m=0;m<matches.length;m++){var hit=matches[m];if(hit&&hit.conversation)rows.push(hit.conversation);}}var cap=60;for(var i=0;i<rows.length&&out.conversations.length<cap;i++){var row=rows[i];if(!row||typeof row!=="object")continue;var workspaces=[];if(Array.isArray(row.workspaces)){for(var w=0;w<row.workspaces.length&&workspaces.length<8;w++){var ws=row.workspaces[w];if(ws&&typeof ws.workspaceId==="string")workspaces.push(ws.workspaceId);}}out.conversations.push({conversationId:typeof row.conversationId==="string"?row.conversationId:"",title:typeof row.title==="string"?row.title:"",starred:row.starred===true,createTime:typeof row.createTime==="string"?row.createTime:"",modifyTime:typeof row.modifyTime==="string"?row.modifyTime:"",workspaceIds:workspaces});}if(typeof body.nextPageToken==="string")out.nextPageToken=body.nextPageToken;return out;};try{var root=document.documentElement;if(!root)return "no-root";var search=String.fromCodePoint("####;
+const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={conversations:[],nextPageToken:"",known:false};if(!body||typeof body!=="object")return out;out.known=Array.isArray(body.conversations)||Array.isArray(body.textSearchMatches);var list=Array.isArray(body.conversations)?body.conversations:[];var matches=Array.isArray(body.textSearchMatches)?body.textSearchMatches:[];var rows=list;if(!rows.length){rows=[];for(var m=0;m<matches.length;m++){var hit=matches[m];if(hit&&hit.conversation)rows.push(hit.conversation);}}var cap=60;for(var i=0;i<rows.length&&out.conversations.length<cap;i++){var row=rows[i];if(!row||typeof row!=="object")continue;var workspaces=[];if(Array.isArray(row.workspaces)){for(var w=0;w<row.workspaces.length&&workspaces.length<8;w++){var ws=row.workspaces[w];if(ws&&typeof ws.workspaceId==="string")workspaces.push(ws.workspaceId);}}out.conversations.push({conversationId:typeof row.conversationId==="string"?row.conversationId:"",title:typeof row.title==="string"?row.title:"",starred:row.starred===true,createTime:typeof row.createTime==="string"?row.createTime:"",modifyTime:typeof row.modifyTime==="string"?row.modifyTime:"",workspaceIds:workspaces});}if(typeof body.nextPageToken==="string")out.nextPageToken=body.nextPageToken;return out;};try{var root=document.documentElement;if(!root)return "no-root";var search=String.fromCodePoint("####;
 
 const PHASE1_MID: &str = r####");var token=String.fromCodePoint("####;
 
@@ -145,7 +151,11 @@ const PHASE1_TAIL: &str = r####");var params=new URLSearchParams();params.set("p
 
 const PHASE2: &str = r#"(function(){try{var root=document.documentElement;var slot=root&&root.gdHistoryPullV1;if(!slot)return "{\"state\":\"missing\"}";if(slot.state==="pending")return "{\"state\":\"pending\"}";var state=slot.state==="ok"||slot.state==="http"||slot.state==="error"?slot.state:"error";var status=slot.status|0;var payload=state==="ok"?slot.payload:null;try{delete root.gdHistoryPullV1;}catch(e){}return JSON.stringify({state:state,status:status,payload:payload});}catch(e){return "{\"state\":\"error\",\"status\":0,\"payload\":null}";}})()"#;
 
-const DOM_SCRIPT: &str = r#"(function(){try{var out=[];var seen={};var nodes=document.querySelectorAll("a[href]");var cap=80;for(var i=0;i<nodes.length&&out.length<cap;i++){var href=nodes[i].getAttribute("href")||"";var match=href.match(/^(?:https?:\/\/(?:www\.)?grok\.com)?\/(?:c|chat)\/([A-Za-z0-9_-]{8,80})\/?(?:[?#].*)?$/);if(!match)continue;var id=match[1];if(seen[id])continue;seen[id]=1;var title=nodes[i].getAttribute("data-sidebar-item-label")||"";if(!title)title=(nodes[i].textContent||"").replace(/\s+/g," ").trim();out.push({conversationId:id,title:title});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const DOM_SCRIPT: &str = r#"(function(){try{var out=[];var seen={};var cap=80;function add(id,title){if(!id||seen[id]||out.length>=cap)return;if(!/^[A-Za-z0-9_-]{8,80}$/.test(id))return;seen[id]=1;var text=(title||"").replace(/\s+/g," ").trim();if(text.length>300)text=text.slice(0,300);out.push({conversationId:id,title:text});}function fromHref(href){var match=(href||"").match(/^(?:https?:\/\/(?:www\.)?grok\.com)?\/(?:c|chat)\/([A-Za-z0-9_-]{8,80})\/?(?:[?#].*)?$/);return match?match[1]:"";}var labels=document.querySelectorAll("[data-sidebar-item-label]");for(var i=0;i<labels.length&&out.length<cap;i++){var el=labels[i];var link=el.closest("a[href]")||el.querySelector("a[href]");var href=link?(link.getAttribute("href")||""):"";var title=el.getAttribute("data-sidebar-item-label")||(el.textContent||"");add(fromHref(href),title);}var anchors=document.querySelectorAll("a[href]");for(var j=0;j<anchors.length&&out.length<cap;j++){var a=anchors[j];var title2=a.getAttribute("data-sidebar-item-label")||(a.textContent||"");add(fromHref(a.getAttribute("href")||""),title2);}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+
+const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[data-sidebar]");if(!root)return "missing";var best=root;var nodes=root.querySelectorAll("*");var n=nodes.length;if(n>2000)n=2000;for(var i=0;i<n;i++){var el=nodes[i];if(el.scrollHeight>el.clientHeight+8&&el.scrollHeight>=best.scrollHeight)best=el;}if(best.scrollHeight<=best.clientHeight+8)return "end";var before=best.scrollTop|0;var step=best.clientHeight>0?Math.floor(best.clientHeight*0.85):160;if(step<80)step=80;best.scrollTop=before+step;if((best.scrollTop|0)===before)return "end";return "moved";}catch(e){return "error";}})()"#;
+
+const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
 const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=(el.getAttribute("data-sidebar-item-label")||"").slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);out.push({index:i,label:label,href:href});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
 
@@ -235,39 +245,71 @@ fn clean_workspace(raw: &str) -> Option<String> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Reason {
+    phase: &'static str,
+    http: u16,
+}
+
+fn reason_ok() -> Reason {
+    Reason { phase: "", http: 0 }
+}
+
+fn reason_phase(phase: &'static str) -> Reason {
+    Reason { phase, http: 0 }
+}
+
+fn reason_http(status: u64) -> Reason {
+    let http = if (100..=599).contains(&status) { status as u16 } else { 0 };
+    Reason { phase: "http", http }
+}
+
 enum Fetch {
     Page(Vec<Conv>, String),
     Empty,
-    Unavailable,
+    Fail(Reason),
 }
 
 fn validate_pull(raw: &str) -> Fetch {
     if raw.len() > MAX_EVAL {
-        return Fetch::Unavailable;
+        return Fetch::Fail(reason_phase("bad shape"));
     }
     let value: Value = match serde_json::from_str(raw) {
         Ok(value) => value,
-        Err(_) => return Fetch::Unavailable,
+        Err(_) => return Fetch::Fail(reason_phase("bad shape")),
     };
     let state = value.get("state").and_then(|entry| entry.as_str()).unwrap_or("");
     let status = value.get("status").and_then(|entry| entry.as_u64()).unwrap_or(0);
-    if state == "http" || state == "error" || state == "missing" {
-        return Fetch::Unavailable;
+    if state == "http" {
+        return Fetch::Fail(reason_http(status));
     }
-    if state != "ok" {
-        return Fetch::Unavailable;
+    if state == "pending" {
+        return Fetch::Fail(reason_phase("request pending"));
     }
-    if status > 599 {
-        return Fetch::Unavailable;
+    if state == "error" || state == "missing" {
+        return Fetch::Fail(reason_phase("error"));
+    }
+    if state != "ok" || status > 599 {
+        return Fetch::Fail(reason_phase("bad shape"));
     }
     let Some(payload) = value.get("payload").filter(|entry| entry.is_object()) else {
-        return Fetch::Empty;
+        return Fetch::Fail(reason_phase("bad shape"));
     };
-    let rows = payload
-        .get("conversations")
-        .and_then(|entry| entry.as_array())
-        .cloned()
-        .unwrap_or_default();
+    let known = match payload.get("known").and_then(|entry| entry.as_bool()) {
+        Some(flag) => flag,
+        None => {
+            payload.get("conversations").is_some_and(|entry| entry.is_array())
+                || payload.get("textSearchMatches").is_some_and(|entry| entry.is_array())
+        }
+    };
+    if !known {
+        return Fetch::Fail(reason_phase("bad shape"));
+    }
+    let rows = match payload.get("conversations") {
+        None => Vec::new(),
+        Some(entry) if entry.is_array() => entry.as_array().cloned().unwrap_or_default(),
+        Some(_) => return Fetch::Fail(reason_phase("bad shape")),
+    };
     let mut items = Vec::new();
     for row in rows {
         if items.len() >= MAX_PAGE {
@@ -623,11 +665,22 @@ fn conv_json(item: &Conv) -> Value {
     })
 }
 
-fn response(status: &str, source: &str, items: &[Conv], next: &str, now_unix: i64, offset: i32) -> String {
+fn response(
+    status: &str,
+    source: &str,
+    items: &[Conv],
+    next: &str,
+    now_unix: i64,
+    offset: i32,
+    reason: Reason,
+) -> String {
     let groups = group_conversations(items, now_unix, offset);
+    let http = if reason.phase == "http" { reason.http } else { 0 };
     json!({
         "status": status,
         "source": source,
+        "reason": reason.phase,
+        "httpStatus": http,
         "conversations": items.iter().map(conv_json).collect::<Vec<_>>(),
         "nextPageToken": next,
         "groups": groups.iter().map(|group| json!({
@@ -774,60 +827,239 @@ fn dispatch_eval(_platform: tauri::webview::PlatformWebview, _script: String, tx
     let _ = tx.send(String::new());
 }
 
+fn note_reason(reason: Reason) {
+    let mut slot = cache();
+    if reason.phase.is_empty() {
+        slot.last_phase.clear();
+        slot.last_http = 0;
+        return;
+    }
+    slot.last_phase = reason.phase.to_string();
+    slot.last_http = reason.http;
+}
+
+fn noted_reason() -> Reason {
+    let slot = cache();
+    let http = slot.last_http;
+    let phase = match slot.last_phase.as_str() {
+        "not on grok.com" => "not on grok.com",
+        "request pending" => "request pending",
+        "http" => "http",
+        "error" => "error",
+        "bad shape" => "bad shape",
+        _ => "",
+    };
+    Reason {
+        phase,
+        http: if phase == "http" { http } else { 0 },
+    }
+}
+
+fn clean_rest_path(raw: &str) -> Option<String> {
+    if raw.len() < 7 || raw.len() > 86 {
+        return None;
+    }
+    let rest = raw.strip_prefix("/rest/")?;
+    if rest.is_empty() || rest.len() > 80 {
+        return None;
+    }
+    if raw.contains("..")
+        || raw.contains('?')
+        || raw.contains('#')
+        || raw.contains('\\')
+        || raw.contains(':')
+        || raw.contains('@')
+    {
+        return None;
+    }
+    if !raw
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'_' | b'.' | b'-'))
+    {
+        return None;
+    }
+    if raw.split('/').skip(1).any(|part| part.is_empty() || part == "." || part == "..") {
+        return None;
+    }
+    Some(raw.to_string())
+}
+
+pub fn validate_probe(raw: &str) -> String {
+    let fail = json!({"status":"error","paths":[],"conversations":false}).to_string();
+    if raw.is_empty() || raw.len() > MAX_EVAL {
+        return fail;
+    }
+    let Ok(value) = serde_json::from_str::<Value>(raw) else {
+        return fail;
+    };
+    let Some(list) = value.get("paths").and_then(|entry| entry.as_array()) else {
+        return fail;
+    };
+    let mut paths = Vec::new();
+    for entry in list {
+        if paths.len() >= 40 {
+            break;
+        }
+        let Some(text) = entry.as_str() else { continue };
+        let Some(path) = clean_rest_path(text) else { continue };
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    let flagged = value.get("conversations").and_then(|entry| entry.as_bool()).unwrap_or(false);
+    let conversations = flagged || paths.iter().any(|path| path == "/rest/app-chat/conversations");
+    json!({"status":"ok","paths":paths,"conversations":conversations}).to_string()
+}
+
 fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
     let started = eval_chat(app, phase1_script(search, token));
-    if started == "no-root" || started.is_empty() {
-        return Fetch::Unavailable;
+    if started != "started" {
+        return Fetch::Fail(reason_phase("error"));
     }
     let deadline = Instant::now() + Duration::from_secs(5);
     std::thread::sleep(Duration::from_millis(50));
     while Instant::now() < deadline {
         let body = eval_chat(app, PHASE2.to_string());
         if body.is_empty() {
-            return Fetch::Unavailable;
+            return Fetch::Fail(reason_phase("error"));
         }
-        if body.contains("\"pending\"") && serde_json::from_str::<Value>(&body).ok().and_then(|value| {
+        let pending = serde_json::from_str::<Value>(&body).ok().and_then(|value| {
             value.get("state").and_then(|entry| entry.as_str()).map(|state| state == "pending")
-        }) == Some(true)
-        {
+        }) == Some(true);
+        if pending {
             std::thread::sleep(Duration::from_millis(80));
             continue;
         }
         return validate_pull(&body);
     }
-    Fetch::Unavailable
+    Fetch::Fail(reason_phase("request pending"))
 }
 
-fn fetch_dom(app: &AppHandle) -> Vec<Conv> {
+fn read_dom(app: &AppHandle) -> Vec<Conv> {
     validate_dom(&eval_chat(app, DOM_SCRIPT.to_string()))
 }
 
-fn finish(status: &str, source: &str, items: &[Conv], next: &str) -> String {
+fn scroll_dom(app: &AppHandle) -> &'static str {
+    match eval_chat(app, DOM_SCROLL.to_string()).trim() {
+        "moved" => "moved",
+        "end" => "end",
+        "missing" => "missing",
+        _ => "error",
+    }
+}
+
+fn collect_dom(app: &AppHandle, steps: usize, retry_empty: bool) -> (Vec<Conv>, bool) {
+    let mut items = read_dom(app);
+    if items.is_empty() && retry_empty {
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(200));
+            items = read_dom(app);
+            if !items.is_empty() {
+                break;
+            }
+        }
+    }
+    let mut more = false;
+    let mut stale = 0u8;
+    for _ in 0..steps {
+        if scroll_dom(app) != "moved" {
+            more = false;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(120));
+        let page = read_dom(app);
+        let before = items.len();
+        merge_items(&mut items, page);
+        if items.len() >= MAX_CACHE {
+            more = false;
+            break;
+        }
+        if items.len() == before {
+            stale += 1;
+            if stale >= 2 {
+                more = false;
+                break;
+            }
+            more = true;
+        } else {
+            stale = 0;
+            more = true;
+        }
+    }
+    (items, more)
+}
+
+fn finish(status: &str, source: &str, items: &[Conv], next: &str, reason: Reason) -> String {
     let now = now_unix();
     let offset = local_offset_secs(now);
-    response(status, source, items, next, now, offset)
+    response(status, source, items, next, now, offset, reason)
+}
+
+fn adopt_dom(app: &AppHandle, steps: usize, retry_empty: bool, reason: Reason) -> String {
+    let (page, more) = collect_dom(app, steps, retry_empty);
+    let mut slot = cache();
+    if !page.is_empty() {
+        merge_items(&mut slot.list, page);
+        slot.list_kind = "dom".into();
+        slot.list_next = if more { "dom".into() } else { String::new() };
+    } else if slot.list_kind != "api" {
+        slot.list_next = if more { "dom".into() } else { String::new() };
+    }
+    let items = slot.list.clone();
+    let next = if slot.list_kind == "dom" { slot.list_next.clone() } else { String::new() };
+    let source = if slot.list_kind == "dom" { "dom" } else { "api" };
+    drop(slot);
+    if items.is_empty() {
+        finish("unavailable", "none", &[], "", reason)
+    } else {
+        finish("ok", source, &items, &next, reason)
+    }
+}
+
+fn title_filter_list(reason: Reason) -> String {
+    let slot = cache();
+    let items = slot.list.clone();
+    let next = if slot.list_kind == "dom" { slot.list_next.clone() } else { String::new() };
+    drop(slot);
+    if items.is_empty() {
+        finish("unavailable", "none", &[], "", reason)
+    } else {
+        finish("ok", "dom", &items, &next, reason)
+    }
 }
 
 #[tauri::command]
 pub fn history_list(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
     let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
     if !chat_on_grok(&app) {
-        return Ok(finish("off_host", "none", &[], ""));
+        return Ok(finish(
+            "off_host",
+            "none",
+            &[],
+            "",
+            reason_phase("not on grok.com"),
+        ));
     }
     let search = clean_search(&search);
     let token = clean_token(&page_token);
+    // "dom" is our paging word. It is never sent to the list endpoint.
+    if token == "dom" {
+        return Ok(adopt_dom(&app, 1, false, noted_reason()));
+    }
     let fetched = fetch_api(&app, &search, &token);
-    let mut slot = cache();
     match fetched {
         Fetch::Page(items, next) => {
-            let next = if next == token { String::new() } else { next };
+            let next = if next == token || next == "dom" { String::new() } else { next };
+            note_reason(reason_ok());
+            let mut slot = cache();
             if search.is_empty() {
                 merge_items(&mut slot.list, items);
                 slot.list_next = next;
+                slot.list_kind = "api".into();
                 let items = slot.list.clone();
                 let next = slot.list_next.clone();
                 drop(slot);
-                Ok(finish("ok", "api", &items, &next))
+                Ok(finish("ok", "api", &items, &next, reason_ok()))
             } else {
                 if slot.search_key != search {
                     slot.search_key = search;
@@ -838,60 +1070,80 @@ pub fn history_list(app: AppHandle, search: String, page_token: String) -> Resul
                 let items = slot.search.clone();
                 let next = slot.search_next.clone();
                 drop(slot);
-                Ok(finish("ok", "api", &items, &next))
+                Ok(finish("ok", "api", &items, &next, reason_ok()))
             }
         }
         Fetch::Empty => {
-            if search.is_empty() && slot.list.is_empty() {
-                drop(slot);
-                let dom = fetch_dom(&app);
-                if !dom.is_empty() {
-                    let mut slot = cache();
-                    slot.list = dom;
-                    slot.list_next.clear();
-                    let items = slot.list.clone();
-                    drop(slot);
-                    return Ok(finish("ok", "dom", &items, ""));
-                }
-                return Ok(finish("ok", "api", &[], ""));
-            }
+            note_reason(reason_ok());
+            let mut slot = cache();
             if search.is_empty() {
+                if token.is_empty() && slot.list.is_empty() {
+                    drop(slot);
+                    return Ok(finish("ok", "api", &[], "", reason_ok()));
+                }
+                if !token.is_empty() {
+                    slot.list_next.clear();
+                }
                 let items = slot.list.clone();
                 let next = slot.list_next.clone();
+                let source = if slot.list_kind == "dom" { "dom" } else { "api" };
                 drop(slot);
-                Ok(finish("ok", "api", &items, &next))
+                Ok(finish("ok", source, &items, &next, reason_ok()))
             } else {
                 slot.search_key = search;
                 slot.search.clear();
                 slot.search_next.clear();
                 drop(slot);
-                Ok(finish("ok", "api", &[], ""))
+                Ok(finish("ok", "api", &[], "", reason_ok()))
             }
         }
-        Fetch::Unavailable => {
-            if search.is_empty() {
-                if slot.list.is_empty() {
-                    drop(slot);
-                    let dom = fetch_dom(&app);
-                    if !dom.is_empty() {
-                        let mut slot = cache();
-                        slot.list = dom;
-                        slot.list_next.clear();
-                        let items = slot.list.clone();
-                        drop(slot);
-                        return Ok(finish("ok", "dom", &items, ""));
-                    }
-                    return Ok(finish("unavailable", "none", &[], ""));
+        Fetch::Fail(reason) => {
+            note_reason(reason);
+            if !search.is_empty() {
+                if !cache().list.is_empty() {
+                    return Ok(title_filter_list(reason));
                 }
+                return Ok(adopt_dom(&app, 6, true, reason));
+            }
+            let (have, kind) = {
+                let slot = cache();
+                (!slot.list.is_empty(), slot.list_kind.clone())
+            };
+            if have && kind == "api" {
+                let mut slot = cache();
+                slot.list_next.clear();
                 let items = slot.list.clone();
                 drop(slot);
-                Ok(finish("ok", "api", &items, ""))
-            } else {
-                drop(slot);
-                Ok(finish("unavailable", "none", &[], ""))
+                return Ok(finish("ok", "api", &items, "", reason));
             }
+            if have && kind == "dom" && token.is_empty() {
+                let page = read_dom(&app);
+                let mut slot = cache();
+                if !page.is_empty() {
+                    merge_items(&mut slot.list, page);
+                }
+                let items = slot.list.clone();
+                let next = slot.list_next.clone();
+                drop(slot);
+                return Ok(finish("ok", "dom", &items, &next, reason));
+            }
+            // REST failed and there is no list yet. Read the hidden sidebar instead of copying request headers.
+            Ok(adopt_dom(&app, 6, true, reason))
         }
     }
+}
+
+#[tauri::command]
+pub fn history_probe(app: AppHandle) -> Result<String, String> {
+    let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+    if !chat_on_grok(&app) {
+        return Ok(json!({"status":"off_host","paths":[],"conversations":false}).to_string());
+    }
+    let raw = eval_chat(&app, PROBE_SCRIPT.to_string());
+    if raw.is_empty() {
+        return Ok(json!({"status":"error","paths":[],"conversations":false}).to_string());
+    }
+    Ok(validate_probe(&raw))
 }
 
 #[tauri::command]
@@ -981,10 +1233,13 @@ mod tests {
         assert!(matches!(validate_pull(bad_id), Fetch::Empty));
         assert!(matches!(
             validate_pull(r#"{"state":"http","status":401,"payload":null}"#),
-            Fetch::Unavailable
+            Fetch::Fail(Reason { phase: "http", http: 401 })
         ));
         let huge = "x".repeat(MAX_EVAL + 1);
-        assert!(matches!(validate_pull(&huge), Fetch::Unavailable));
+        assert!(matches!(
+            validate_pull(&huge),
+            Fetch::Fail(Reason { phase: "bad shape", .. })
+        ));
         let mut rows = String::from(r#"{"state":"ok","status":200,"payload":{"conversations":["#);
         for i in 0..80 {
             if i > 0 {
@@ -1094,5 +1349,74 @@ mod tests {
         // UTC+14 puts 2026-12-02 23:30 on the local morning of the 3rd, same as "now".
         let ahead = group_conversations(&items, now, 14 * 3600);
         assert_eq!(ahead[0].label, "Today");
+    }
+
+    #[test]
+    fn reasons_are_phase_words_and_probe_paths_stay_on_rest() {
+        assert!(matches!(
+            validate_pull(r#"{"state":"ok","status":200,"payload":{"conversations":[],"known":false,"title":"Secret chat"}}"#),
+            Fetch::Fail(Reason { phase: "bad shape", .. })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"ok","status":200,"payload":{"conversations":[],"known":true}}"#),
+            Fetch::Empty
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"error","status":0,"payload":null}"#),
+            Fetch::Fail(Reason { phase: "error", .. })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"missing"}"#),
+            Fetch::Fail(Reason { phase: "error", .. })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"pending","status":0}"#),
+            Fetch::Fail(Reason { phase: "request pending", .. })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"weird"}"#),
+            Fetch::Fail(Reason { phase: "bad shape", .. })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"http","status":99,"payload":null}"#),
+            Fetch::Fail(Reason { phase: "http", http: 0 })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"http","status":600,"payload":null}"#),
+            Fetch::Fail(Reason { phase: "http", http: 0 })
+        ));
+        assert!(matches!(
+            validate_pull(r#"{"state":"ok","status":200,"payload":{"conversations":{"id":"abcd1234"},"known":true}}"#),
+            Fetch::Fail(Reason { phase: "bad shape", .. })
+        ));
+        let body = finish("unavailable", "none", &[], "", reason_http(401));
+        assert!(body.contains("\"reason\":\"http\""));
+        assert!(body.contains("\"httpStatus\":401"));
+        assert!(!body.contains("Secret"));
+        assert!(!body.contains("title"));
+        let probe = validate_probe(
+            r#"{"paths":["/rest/app-chat/conversations","/rest/app-chat/conversations?x=1","https://grok.com/rest/x","/rest/../secret","/v1/models","/rest/app-chat/conversations/new","/rest/a b","/rest//double"],"conversations":false,"cookie":"nope"}"#,
+        );
+        let value: Value = serde_json::from_str(&probe).unwrap();
+        assert_eq!(value["status"], "ok");
+        let texts: Vec<_> = value["paths"].as_array().unwrap().iter().filter_map(|entry| entry.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec!["/rest/app-chat/conversations", "/rest/app-chat/conversations/new"]
+        );
+        assert_eq!(value["conversations"], true);
+        assert!(!probe.contains("nope"));
+        assert!(!probe.contains("secret"));
+        let flagged: Value = serde_json::from_str(&validate_probe(r#"{"paths":["/rest/other"],"conversations":true}"#)).unwrap();
+        assert_eq!(flagged["conversations"], true);
+        assert_eq!(flagged["paths"][0], "/rest/other");
+        let lying: Value = serde_json::from_str(&validate_probe(r#"{"paths":["/rest/other"],"conversations":"yes"}"#)).unwrap();
+        assert_eq!(lying["conversations"], false);
+        assert!(PROBE_SCRIPT.contains("getEntriesByType"));
+        assert!(PROBE_SCRIPT.contains("/rest/"));
+        assert!(DOM_SCROLL.contains("[data-sidebar]"));
+        assert!(DOM_SCRIPT.contains("data-sidebar-item-label"));
+        assert!(!DOM_SCROLL.contains("statsig"));
+        assert!(!PROBE_SCRIPT.contains("statsig"));
     }
 }

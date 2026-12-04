@@ -30,6 +30,7 @@ fn main() {
                 "themes_open_folder",
                 "plugins_open_folder",
                 "history_list",
+                "history_probe",
                 "history_inventory",
                 "history_click",
                 "history_open",

@@ -34,10 +34,18 @@ export interface InventoryEntry {
 export interface HistoryView {
   status: "loading" | "ok" | "unavailable" | "off_host";
   source: "api" | "dom" | "none";
+  reason: string;
+  httpStatus: number;
   items: HistoryItem[];
   groups: HistoryGroupDto[];
   nextPageToken: string;
   entries: InventoryEntry[];
+}
+
+export interface HistoryProbe {
+  status: "ok" | "off_host" | "error";
+  paths: string[];
+  conversations: boolean;
 }
 
 const ALIASES: Record<string, readonly string[]> = {
@@ -52,22 +60,85 @@ const ALIASES: Record<string, readonly string[]> = {
   "sign-out": ["sign out", "log out", "logout"],
 };
 
+const PHASES = new Set(["not on grok.com", "request pending", "http", "error", "bad shape"]);
+const REST_PATH = /^\/rest\/[A-Za-z0-9_./-]{1,80}$/;
+
 export function emptyHistory(): HistoryView {
-  return { status: "loading", source: "none", items: [], groups: [], nextPageToken: "", entries: [] };
+  return {
+    status: "loading",
+    source: "none",
+    reason: "",
+    httpStatus: 0,
+    items: [],
+    groups: [],
+    nextPageToken: "",
+    entries: [],
+  };
+}
+
+export function historyPhase(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
+  if (view.reason === "http") {
+    if (view.httpStatus >= 100 && view.httpStatus <= 599) return `http ${view.httpStatus}`;
+    return "http";
+  }
+  if (PHASES.has(view.reason)) return view.reason;
+  if (view.status === "off_host") return "not on grok.com";
+  return "";
+}
+
+export function listRequestWord(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
+  if (view.reason === "http" || PHASES.has(view.reason)) return view.reason;
+  if (view.status === "off_host") return "not on grok.com";
+  if (view.status === "loading") return "none";
+  return "ok";
 }
 
 export function parseHistoryPayload(raw: string): Omit<HistoryView, "entries"> {
-  const fail = { status: "unavailable" as const, source: "none" as const, items: [], groups: [], nextPageToken: "" };
+  const fail = {
+    status: "unavailable" as const,
+    source: "none" as const,
+    reason: "",
+    httpStatus: 0,
+    items: [],
+    groups: [],
+    nextPageToken: "",
+  };
   try {
     const value = JSON.parse(raw) as unknown;
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail;
     const obj = value as Record<string, unknown>;
     const status = obj.status === "ok" || obj.status === "off_host" || obj.status === "unavailable" ? obj.status : "unavailable";
     const source = obj.source === "api" || obj.source === "dom" || obj.source === "none" ? obj.source : "none";
+    const reason = typeof obj.reason === "string" && PHASES.has(obj.reason) ? obj.reason : "";
+    const httpStatus =
+      reason === "http" && typeof obj.httpStatus === "number" && Number.isInteger(obj.httpStatus) && obj.httpStatus >= 100 && obj.httpStatus <= 599
+        ? obj.httpStatus
+        : 0;
     const items = asArray(obj.conversations).map(parseItem).filter((item): item is HistoryItem => item !== null).slice(0, 500);
     const groups = asArray(obj.groups).map(parseGroup).filter((group): group is HistoryGroupDto => group !== null).slice(0, 40);
     const next = typeof obj.nextPageToken === "string" && /^[\x21-\x7e]{1,200}$/.test(obj.nextPageToken) ? obj.nextPageToken : "";
-    return { status, source, items, groups, nextPageToken: next };
+    return { status, source, reason, httpStatus, items, groups, nextPageToken: next };
+  } catch {
+    return fail;
+  }
+}
+
+export function parseProbe(raw: string): HistoryProbe {
+  const fail: HistoryProbe = { status: "error", paths: [], conversations: false };
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return fail;
+    const obj = value as Record<string, unknown>;
+    const status = obj.status === "ok" || obj.status === "off_host" || obj.status === "error" ? obj.status : "error";
+    const paths: string[] = [];
+    for (const entry of asArray(obj.paths)) {
+      if (typeof entry !== "string" || !REST_PATH.test(entry) || entry.includes("..")) continue;
+      if (paths.includes(entry)) continue;
+      paths.push(entry);
+      if (paths.length === 40) break;
+    }
+    const conversations = obj.conversations === true || paths.includes("/rest/app-chat/conversations");
+    return { status, paths, conversations };
   } catch {
     return fail;
   }
