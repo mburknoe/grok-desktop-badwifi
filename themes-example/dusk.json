@@ -1,0 +1,14 @@
+{
+  "id": "dusk",
+  "name": "Dusk",
+  "base": "dark",
+  "tokens": {
+    "--canvas": "#1a1814",
+    "--pane": "#262219",
+    "--elevated": "#14120e",
+    "--ink": "#f0e6d2",
+    "--border": "#3d382c",
+    "--border-strong": "#6b6254",
+    "--accent": "#e0a050"
+  }
+}

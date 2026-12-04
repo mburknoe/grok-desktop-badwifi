@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ACTIONS, GROUPS } from "../lib/shortcuts";
+  import { GROUPS, allActions } from "../lib/shortcuts";
   import {
     armRecorder,
     bindingChips,
@@ -21,6 +21,11 @@
     rev;
     if (armed === id) return [];
     return bindingChips(id);
+  }
+
+  function groups(): string[] {
+    rev;
+    return allActions().some((action) => action.group === "Plugins") ? [...GROUPS, "Plugins"] : [...GROUPS];
   }
 
   function arm(id: string) {
@@ -48,16 +53,18 @@
   <p class="hint">Click a row, then press the new combination. Esc cancels. Typing keys are refused.</p>
   {#if message}<p class="msg">{message}</p>{/if}
 
-  {#each GROUPS as group}
+  {#each groups() as group}
     <h3>{group}</h3>
     <ul>
-      {#each ACTIONS.filter((action) => action.group === group) as action (action.id)}
+      {#each allActions().filter((action) => action.group === group) as action (action.id)}
         <li class:armed={armed === action.id}>
           <button type="button" class="row" aria-label={`Change ${action.label}`} onclick={() => arm(action.id)}>
             <span class="name">{action.label}</span>
             <span class="keys">
               {#if armed === action.id}
                 <span class="wait">Press keys</span>
+              {:else if shown(action.id).length === 0}
+                <span class="wait">Unbound</span>
               {:else}
                 {#each shown(action.id) as chip, i (`${action.id}-${i}`)}
                   <span class="chip">{chip}</span>

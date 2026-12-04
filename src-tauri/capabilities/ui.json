@@ -25,6 +25,11 @@
     "allow-account-usage",
     "allow-update-status",
     "allow-update-set-enabled",
-    "allow-update-install-when-convenient"
+    "allow-update-install-when-convenient",
+    "allow-themes-load",
+    "allow-plugins-load",
+    "allow-plugins-set-enabled",
+    "allow-themes-open-folder",
+    "allow-plugins-open-folder"
   ]
 }

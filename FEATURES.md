@@ -71,11 +71,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-03
 
 ## F-007 Plugin + theme system
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Support additional themes (token overrides) and simple plugins (extra panels/commands). Ayu-dark already built-in.
 - **Human**: Robust theming required.
 - **Architect**: Task: `tasks/F-007.md` (branch `f007-themes`). Token-driven theming per DESIGN.md: a `system` theme, user theme files validated in Rust, then declarative plugin manifests (themes and commands only, no plugin code). Acceptance: a dropped-in theme applies live and survives restart, hostile files are rejected quietly, built-in themes unchanged, no color literals outside `tokens.css`.
+  Worker: Themes are token files, system follows the OS, and plugins add themes and commands without running code.
 - **Updated**: 2026-12-03
 
 ## F-008 Scheduled tasks

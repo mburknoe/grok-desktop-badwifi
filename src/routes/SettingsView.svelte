@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import PluginSettings from "../components/PluginSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "../lib/usage/prefs";
@@ -77,9 +78,11 @@
 
   <div class="group">
     <h2>Appearance</h2>
-    <p class="hint">Grok Dark is the default. Your choice is saved on this device.</p>
+    <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
     <ThemePicker />
   </div>
+
+  <PluginSettings />
 
   <div class="group">
     <h2>Chat pane</h2>

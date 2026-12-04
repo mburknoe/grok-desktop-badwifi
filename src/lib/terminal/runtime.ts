@@ -345,6 +345,20 @@ function liveCount(): number {
   return sessions.filter((session) => session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy")).length;
 }
 
+/** Open a new Terminal session and send a fixed prompt. The text is not a shell command. */
+export async function runFixedPrompt(prompt: string): Promise<void> {
+  if (typeof prompt !== "string") return;
+  const text = prompt.trim();
+  if (!text || text.length > 400) return;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code < 32 || code === 127) return;
+  }
+  await newSession();
+  if (!activeId) return;
+  await sendPrompt(activeId, text);
+}
+
 export async function newSession(): Promise<void> {
   let cwd = "";
   try {

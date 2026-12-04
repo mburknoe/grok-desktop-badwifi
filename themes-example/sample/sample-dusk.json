@@ -1,0 +1,9 @@
+{
+  "id": "sample-dusk",
+  "name": "Sample dusk",
+  "base": "dark",
+  "tokens": {
+    "--accent": "#c4a574",
+    "--canvas": "#161410"
+  }
+}

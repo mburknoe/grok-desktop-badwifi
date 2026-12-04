@@ -2,8 +2,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  ACTIONS,
   actionById,
+  allActions,
   chips,
   chordFromKeyboard,
   conflictLabel,
@@ -11,11 +11,13 @@ import {
   nativeCapture,
   parseChord,
   resolve,
+  setPluginActions,
   type Action,
 } from "./shortcuts";
 
 type Listener = () => void;
 
+let rawOverrides: Record<string, string> = {};
 let saved: Record<string, string> = {};
 let effective: Record<string, string> = resolve(null).effective;
 const listeners = new Set<Listener>();
@@ -58,6 +60,26 @@ export function isRecording(): boolean {
   return recording !== null;
 }
 
+function recompute(): void {
+  const next = resolve(rawOverrides);
+  saved = next.saved;
+  effective = next.effective;
+}
+
+/** Bindings for actions that are not loaded right now stay on disk. Disabling a plugin does not forget its key. */
+function storedOverrides(): Record<string, string> {
+  const active = new Set(allActions().map((action) => action.id));
+  const clean = resolve(rawOverrides).saved;
+  const out: Record<string, string> = {};
+  for (const [id, chord] of Object.entries(rawOverrides)) {
+    if (active.has(id)) continue;
+    const parsed = parseChord(chord);
+    if (parsed) out[id] = parsed;
+  }
+  for (const [id, chord] of Object.entries(clean)) out[id] = chord;
+  return out;
+}
+
 function applyRaw(raw: string): void {
   let overrides: Record<string, string> = {};
   try {
@@ -66,9 +88,15 @@ function applyRaw(raw: string): void {
   } catch {
     overrides = {};
   }
-  const next = resolve(overrides);
-  saved = next.saved;
-  effective = next.effective;
+  rawOverrides = { ...overrides };
+  recompute();
+}
+
+export function syncPluginActions(actions: readonly Action[]): void {
+  setPluginActions(actions);
+  recompute();
+  void publish();
+  emit();
 }
 
 async function publish(): Promise<void> {
@@ -82,7 +110,7 @@ async function publish(): Promise<void> {
 async function persist(): Promise<void> {
   try {
     const raw = await invoke<string>("shortcuts_save", {
-      body: JSON.stringify({ version: 1, overrides: saved }),
+      body: JSON.stringify({ version: 1, overrides: storedOverrides() }),
     });
     applyRaw(raw);
   } catch {
@@ -115,7 +143,8 @@ export async function initShortcuts(): Promise<void> {
 }
 
 function actionFor(chord: string): Action | undefined {
-  return ACTIONS.find((action) => effective[action.id] === chord);
+  if (!chord) return undefined;
+  return allActions().find((action) => effective[action.id] === chord);
 }
 
 function sidebarChordRuns(action: Action, chord: string): boolean {
@@ -184,29 +213,27 @@ export async function tryRebind(id: string, chord: string): Promise<string | nul
   const parsed = parseChord(chord);
   const action = actionById(id);
   if (!parsed || !action) return "That key combination is not supported.";
-  const next = { ...saved };
+  const next = { ...rawOverrides };
   if (parsed === action.def) delete next[id];
   else next[id] = parsed;
-  const resolved = resolve(next);
-  saved = resolved.saved;
-  effective = resolved.effective;
+  rawOverrides = next;
+  recompute();
   await persist();
   return null;
 }
 
 export async function resetAction(id: string): Promise<void> {
-  if (!saved[id]) return;
-  const next = { ...saved };
+  if (!rawOverrides[id]) return;
+  const next = { ...rawOverrides };
   delete next[id];
-  const resolved = resolve(next);
-  saved = resolved.saved;
-  effective = resolved.effective;
+  rawOverrides = next;
+  recompute();
   await persist();
 }
 
 export async function resetAll(): Promise<void> {
-  if (Object.keys(saved).length === 0) return;
-  saved = {};
-  effective = resolve(null).effective;
+  if (Object.keys(rawOverrides).length === 0) return;
+  rawOverrides = {};
+  recompute();
   await persist();
 }

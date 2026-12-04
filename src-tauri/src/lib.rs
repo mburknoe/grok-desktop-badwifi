@@ -1,5 +1,6 @@
 mod chat_layout;
 mod commands;
+mod ext;
 mod keyhook;
 mod layout;
 mod nav;
@@ -38,6 +39,11 @@ pub fn run() {
             commands::updates::update_status,
             commands::updates::update_set_enabled,
             commands::updates::update_install_when_convenient,
+            ext::themes_load,
+            ext::plugins_load,
+            ext::plugins_set_enabled,
+            ext::themes_open_folder,
+            ext::plugins_open_folder,
         ])
         .setup(|app| {
             layout::build(app.handle())?;
