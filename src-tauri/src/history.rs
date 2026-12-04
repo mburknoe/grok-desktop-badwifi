@@ -752,8 +752,9 @@ fn dispatch_eval(platform: tauri::webview::PlatformWebview, script: String, tx: 
             return;
         }
     };
+    let done = tx.clone();
     let handler = ExecuteScriptCompletedHandler::create(Box::new(move |_error, result| {
-        let _ = tx.send(result);
+        let _ = done.send(result);
         Ok(())
     }));
     if unsafe { core.ExecuteScript(&HSTRING::from(script), &handler) }.is_err() {
