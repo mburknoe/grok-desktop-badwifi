@@ -59,6 +59,7 @@ pub fn run() {
             schedule::schedules_result,
         ])
         .setup(|app| {
+            history::note_main_thread();
             layout::build(app.handle())?;
             commands::updates::updates_start(app.handle().clone());
             app.manage(schedule::start(app.handle().clone()));

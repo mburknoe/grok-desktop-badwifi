@@ -7,7 +7,8 @@
 //! Nothing from the page is logged.
 
 use serde_json::{json, Value};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, Url};
 
@@ -71,6 +72,22 @@ static CACHE: Mutex<Cache> = Mutex::new(Cache {
 });
 
 static PULL: Mutex<()> = Mutex::new(());
+
+/// Thread that runs Tauri `setup`. `eval_chat` posts work with
+/// `run_on_main_thread` and then waits, so a call on this thread never runs.
+static MAIN_THREAD: OnceLock<ThreadId> = OnceLock::new();
+
+pub fn note_main_thread() {
+    let _ = MAIN_THREAD.set(std::thread::current().id());
+}
+
+fn caller_is_main_thread() -> bool {
+    thread_is_main(MAIN_THREAD.get().copied(), std::thread::current().id())
+}
+
+fn thread_is_main(recorded: Option<ThreadId>, current: ThreadId) -> bool {
+    recorded.is_some_and(|id| id == current)
+}
 
 fn cache() -> std::sync::MutexGuard<'static, Cache> {
     CACHE.lock().unwrap_or_else(|err| err.into_inner())
@@ -1268,6 +1285,11 @@ fn decode_eval(raw: String) -> String {
 }
 
 fn eval_chat(app: &AppHandle, script: String) -> String {
+    // A main-thread caller would block in recv_timeout while the eval waits
+    // for that same thread. Return empty at once instead of freezing the UI.
+    if caller_is_main_thread() {
+        return String::new();
+    }
     let (tx, rx) = std::sync::mpsc::channel();
     let app2 = app.clone();
     if app
@@ -1566,7 +1588,13 @@ fn title_filter_list(reason: Reason) -> String {
 }
 
 #[tauri::command]
-pub fn history_list(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
+pub async fn history_list(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_list_blocking(app, search, page_token))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_list_blocking(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
     let _pull = PULL.lock().unwrap_or_else(|err| err.into_inner());
     reset_diag();
     let _dump = DumpGuard { app: &app };
@@ -1684,7 +1712,13 @@ pub fn history_list(app: AppHandle, search: String, page_token: String) -> Resul
 }
 
 #[tauri::command]
-pub fn history_probe(app: AppHandle) -> Result<String, String> {
+pub async fn history_probe(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_probe_blocking(app))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_probe_blocking(app: AppHandle) -> Result<String, String> {
     let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
     if !chat_on_grok(&app) {
         return Ok(json!({"status":"off_host","paths":[],"conversations":false}).to_string());
@@ -1697,7 +1731,13 @@ pub fn history_probe(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn history_inventory(app: AppHandle) -> Result<String, String> {
+pub async fn history_inventory(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_inventory_blocking(app))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_inventory_blocking(app: AppHandle) -> Result<String, String> {
     let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
     if !chat_on_grok(&app) {
         return Ok(json!({"status":"off_host","entries":[]}).to_string());
@@ -1715,7 +1755,13 @@ pub fn history_inventory(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn history_click(app: AppHandle, index: u32) -> Result<(), String> {
+pub async fn history_click(app: AppHandle, index: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || history_click_blocking(app, index))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_click_blocking(app: AppHandle, index: u32) -> Result<(), String> {
     let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
     let Some(script) = click_script(index) else {
         return Err("missing sidebar entry".into());
@@ -2051,5 +2097,16 @@ mod tests {
         let (done, quiet) = watch_decision("grok.com/", "grok.com/", "complete", "complete", 0);
         assert!(!quiet);
         assert_eq!(done, 0);
+    }
+
+    #[test]
+    fn main_thread_guard_blocks_only_the_recorded_thread() {
+        let here = std::thread::current().id();
+        assert!(!thread_is_main(None, here));
+        assert!(thread_is_main(Some(here), here));
+        let other = std::thread::spawn(|| std::thread::current().id()).join().unwrap();
+        assert_ne!(here, other);
+        assert!(!thread_is_main(Some(here), other));
+        assert!(thread_is_main(Some(other), other));
     }
 }
