@@ -59,7 +59,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-006 Auto-updates
-- **Status**: review
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: Quiet updates from GitHub Releases. Background check/download. No modal popups. Status via bar or next-launch install.
 - **Human**: Non-pesky.
