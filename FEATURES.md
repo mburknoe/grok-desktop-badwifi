@@ -120,7 +120,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-03
 
 ## F-012 1.0 alpha hardening
-- **Status**: in progress
+- **Status**: review
 - **Owner**: grok-cli
 - **Desc**: Acceptance sweep and small fixes across the done features, the live F-008 approval badge, and release prep for 1.0.0-alpha.1 (no tag yet).
 - **Human**: 
