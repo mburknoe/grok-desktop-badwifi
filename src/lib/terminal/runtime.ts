@@ -368,13 +368,16 @@ export async function newSession(): Promise<void> {
   };
   sessions = [session, ...sessions];
   activeId = session.id;
+  setTerminalUsage(null);
   emit();
 }
 
 export function openSession(id: string): void {
   activeId = id;
-  emit();
   const session = get(id);
+  if (session?.usage) setTerminalUsage({ ...session.usage, sessionId: session.acpSessionId });
+  else setTerminalUsage(null);
+  emit();
   if (!session) return;
   if (session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy")) return;
   if (session.phase === "draft") return;

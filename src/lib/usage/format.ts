@@ -1,0 +1,99 @@
+/**
+ * Turn parsed usage numbers into one quiet line.
+ * Null means the figure was absent. This file never invents a zero.
+ */
+import type { TerminalUsage } from "../terminal/usage";
+
+export interface AccountUsage {
+  state: "ok" | "unavailable" | "not signed in";
+  used: number | null;
+  limit: number | null;
+  remaining: number | null;
+  resetAt: string | null;
+}
+
+export const EMPTY_ACCOUNT: AccountUsage = {
+  state: "unavailable",
+  used: null,
+  limit: null,
+  remaining: null,
+  resetAt: null,
+};
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function cleanReset(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 40) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) return null;
+  return value;
+}
+
+/** Keep only the fields Rust is allowed to send. Drop anything else. */
+export function normalizeAccount(raw: unknown): AccountUsage {
+  if (!raw || typeof raw !== "object") return { ...EMPTY_ACCOUNT };
+  const record = raw as Partial<AccountUsage>;
+  const state = record.state === "ok" || record.state === "not signed in" || record.state === "unavailable"
+    ? record.state
+    : "unavailable";
+  if (state !== "ok") return { ...EMPTY_ACCOUNT, state };
+  const used = num(record.used);
+  if (used === null) return { ...EMPTY_ACCOUNT };
+  return {
+    state,
+    used,
+    limit: num(record.limit),
+    remaining: num(record.remaining),
+    resetAt: cleanReset(record.resetAt),
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function finite(value: number | null): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function fmt(n: number): string {
+  const rounded = Math.round(n * 10) / 10;
+  const abs = Math.abs(rounded);
+  if (abs >= 10_000) {
+    const k = Math.round((rounded / 1000) * 10) / 10;
+    return `${Number.isInteger(k) ? k.toFixed(0) : k.toFixed(1)}k`;
+  }
+  return Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1);
+}
+
+export function formatReset(iso: string | null): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t);
+  return `resets ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+export function formatAccount(usage: AccountUsage): string {
+  if (usage.state === "not signed in") return "not signed in";
+  if (usage.state !== "ok" || !finite(usage.used)) return "unavailable";
+  let figure = fmt(usage.used);
+  if (finite(usage.limit) && usage.limit > 0) {
+    figure = `${figure} / ${fmt(usage.limit)}`;
+  }
+  const reset = formatReset(usage.resetAt);
+  return reset ? `${figure} · ${reset}` : figure;
+}
+
+/** Session token line. Null when the CLI did not report a count. */
+export function formatSession(usage: TerminalUsage | null): string | null {
+  if (!usage) return null;
+  const parts: string[] = [];
+  if (finite(usage.inputTokens)) parts.push(`${fmt(usage.inputTokens)} in`);
+  if (finite(usage.outputTokens)) parts.push(`${fmt(usage.outputTokens)} out`);
+  if (parts.length === 0 && finite(usage.totalTokens)) parts.push(`${fmt(usage.totalTokens)} tokens`);
+  if (finite(usage.used) && finite(usage.size) && usage.size > 0) {
+    parts.push(`${fmt(usage.used)} / ${fmt(usage.size)} context`);
+  }
+  if (parts.length === 0) return null;
+  return `session ${parts.join(" · ")}`;
+}

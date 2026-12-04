@@ -17,6 +17,7 @@ fn main() {
                 "shortcuts_save",
                 "shortcuts_set_capture",
                 "shortcuts_focus_ui",
+                "account_usage",
             ]),
         ),
     )

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
+  import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "../lib/usage/prefs";
   import {
     MAX_WIDTH_MAX,
     MAX_WIDTH_MIN,
@@ -12,19 +13,27 @@
   } from "../lib/chatLayout";
 
   let { onclose }: { onclose: () => void } = $props();
+  let usageVisible = $state(loadUsageVisible());
 
   const initialLayout = loadChatLayout();
   let layout = $state<ChatLayoutPrefs>(initialLayout);
   let maxDraft = $state(initialLayout.maxWidth === null ? "" : String(initialLayout.maxWidth));
   let maxInvalid = $state(false);
 
-  onMount(() =>
-    onChatLayout((prefs) => {
+  onMount(() => {
+    const stopLayout = onChatLayout((prefs) => {
       layout = prefs;
       maxDraft = prefs.maxWidth === null ? "" : String(prefs.maxWidth);
       maxInvalid = false;
-    }),
-  );
+    });
+    const stopUsage = onUsageVisible((visible) => {
+      usageVisible = visible;
+    });
+    return () => {
+      stopLayout();
+      stopUsage();
+    };
+  });
 
   function setLayout(next: ChatLayoutPrefs) {
     layout = commitChatLayout(next);
@@ -131,6 +140,30 @@
   </div>
 
   <ShortcutSettings />
+
+  <div class="group">
+    <h2>Usage</h2>
+    <p class="hint">On until you hide it. Chat and Terminal share the same bar.</p>
+    <div class="opt">
+      <div class="copy">
+        <div class="name" id="gd-usage-bar">Usage bar</div>
+        <p class="hint">A real figure when the CLI has one. Unavailable when it does not.</p>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        class:on={usageVisible}
+        role="switch"
+        aria-checked={usageVisible}
+        aria-labelledby="gd-usage-bar"
+        onclick={() => {
+          usageVisible = commitUsageVisible(!usageVisible);
+        }}
+      >
+        <span class="track"><span class="knob"></span></span>
+      </button>
+    </div>
+  </div>
 </section>
 
 <style>
