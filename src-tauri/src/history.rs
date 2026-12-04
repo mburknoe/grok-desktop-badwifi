@@ -164,7 +164,7 @@ const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={con
 
 const PHASE1_MID: &str = r####");var token=String.fromCodePoint("####;
 
-const PHASE1_TAIL: &str = r####");var params=new URLSearchParams();params.set("pageSize","60");if(search)params.set("searchQuery",search);if(token)params.set("pageToken",token);var slot={state:"pending",status:0,payload:null,errorName:"",errorMessage:""};root.gdHistoryPullV1=slot;fetch("/rest/app-chat/conversations?"+params.toString(),{method:"GET",credentials:"same-origin",cache:"no-store"}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(err){if(slot.state!=="pending")return;slot.state="error";slot.status=0;slot.errorName=(err&&typeof err.name==="string")?err.name.slice(0,40):"Error";slot.errorMessage=(err&&typeof err.message==="string")?err.message.slice(0,160):"";});return "started";}catch(e){var n=(e&&typeof e.name==="string")?e.name.slice(0,40):"Error";var m=(e&&typeof e.message==="string")?e.message.slice(0,160):"";return JSON.stringify({state:"script",errorName:n,errorMessage:m});}})()"####;
+const PHASE1_TAIL: &str = r####");var params=new URLSearchParams();params.set("pageSize","60");if(search)params.set("searchQuery",search);if(token)params.set("pageToken",token);var href="";try{href=String(location.href||"");}catch(e1){href="";}var origin="";try{origin=String(location.origin||"");}catch(e2){origin="";}var docReady="";try{docReady=String(document.readyState||"");}catch(e3){docReady="";}if(href.indexOf("@")>=0||(origin!=="https://grok.com"&&origin!=="https://www.grok.com")||(docReady!=="interactive"&&docReady!=="complete")){return JSON.stringify({state:"not-ready",errorName:"",errorMessage:""});}var slot={state:"pending",status:0,payload:null,errorName:"",errorMessage:""};root.gdHistoryPullV1=slot;fetch(origin+"/rest/app-chat/conversations?"+params.toString(),{method:"GET",credentials:"same-origin",cache:"no-store"}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(err){if(slot.state!=="pending")return;slot.state="error";slot.status=0;slot.errorName=(err&&typeof err.name==="string")?err.name.slice(0,40):"Error";slot.errorMessage=(err&&typeof err.message==="string")?err.message.slice(0,160):"";});return "started";}catch(e){var n=(e&&typeof e.name==="string")?e.name.slice(0,40):"Error";var m=(e&&typeof e.message==="string")?e.message.slice(0,160):"";return JSON.stringify({state:"script",errorName:n,errorMessage:m});}})()"####;
 
 const PHASE2: &str = r#"(function(){try{var root=document.documentElement;var slot=root&&root.gdHistoryPullV1;if(!slot)return "{\"state\":\"missing\",\"status\":0,\"payload\":null,\"errorName\":\"\",\"errorMessage\":\"\"}";if(slot.state==="pending")return "{\"state\":\"pending\",\"status\":0,\"payload\":null,\"errorName\":\"\",\"errorMessage\":\"\"}";var state=slot.state==="ok"||slot.state==="http"||slot.state==="error"?slot.state:"error";var status=slot.status|0;var payload=state==="ok"?slot.payload:null;var name=typeof slot.errorName==="string"?slot.errorName.slice(0,40):"";var msg=typeof slot.errorMessage==="string"?slot.errorMessage.slice(0,160):"";try{delete root.gdHistoryPullV1;}catch(e){}return JSON.stringify({state:state,status:status,payload:payload,errorName:name,errorMessage:msg});}catch(e){var n=(e&&e.name)?String(e.name).slice(0,40):"Error";var m=(e&&e.message)?String(e.message).slice(0,160):"";return JSON.stringify({state:"error",status:0,payload:null,errorName:n,errorMessage:m});}})()"#;
 
@@ -287,6 +287,7 @@ enum Fetch {
     Page(Vec<Conv>, String),
     Empty,
     Fail(Reason),
+    NotReady,
 }
 
 fn validate_pull(raw: &str) -> Fetch {
@@ -862,6 +863,8 @@ const BACKOFF_MS: [u64; 5] = [30_000, 60_000, 120_000, 300_000, 600_000];
 const NORMAL_MS: u64 = 60_000;
 const FOCUS_GAP_MS: u64 = 60_000;
 const ARM_MS: u64 = 20_000;
+const NOT_READY_MS: u64 = 1_000;
+const DOCUMENT_WAIT: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Hold {
@@ -924,6 +927,7 @@ enum AttemptClass {
     Auth,
     Fail,
     Away,
+    NotReady,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -940,6 +944,7 @@ struct RetryState {
     url: String,
     ready: String,
     pending: Option<PullKind>,
+    not_ready_used: bool,
 }
 
 fn fresh_retry() -> RetryState {
@@ -956,6 +961,7 @@ fn fresh_retry() -> RetryState {
         url: String::new(),
         ready: String::new(),
         pending: None,
+        not_ready_used: false,
     }
 }
 
@@ -991,6 +997,7 @@ fn clear_schedule(state: &mut RetryState) {
     state.step = 0;
     state.next_ms = u64::MAX;
     state.force_reset = false;
+    state.not_ready_used = false;
 }
 
 fn expire_arm(state: &mut RetryState, now: u64) {
@@ -1099,6 +1106,9 @@ fn begin_pull(mut state: RetryState, kind: PullKind, now: u64) -> (RetryState, b
             if kind == PullKind::Retry || (kind == PullKind::Route && state.force_reset) {
                 clear_schedule(&mut state);
             }
+            if kind == PullKind::Route {
+                state.not_ready_used = false;
+            }
             state.flight = Flight::Running(kind);
             (state, true)
         }
@@ -1118,6 +1128,7 @@ fn begin_pull(mut state: RetryState, kind: PullKind, now: u64) -> (RetryState, b
                     true
                 }
                 PullKind::Route => {
+                    state.not_ready_used = false;
                     if state.away || state.force_reset {
                         state.away = false;
                         clear_schedule(&mut state);
@@ -1138,7 +1149,42 @@ fn begin_pull(mut state: RetryState, kind: PullKind, now: u64) -> (RetryState, b
 }
 
 fn finish_attempt(mut state: RetryState, class: AttemptClass, now: u64) -> (RetryState, u64, Option<PullKind>) {
+    let ran = match state.flight {
+        Flight::Running(kind) => Some(kind),
+        _ => None,
+    };
     state.flight = Flight::Idle;
+    if class == AttemptClass::NotReady {
+        let pending = match state.pending.take() {
+            Some(PullKind::Retry) => Some(PullKind::Retry),
+            Some(PullKind::Route) => Some(PullKind::Route),
+            _ => None,
+        };
+        if let Some(kind) = pending {
+            if kind == PullKind::Retry || state.force_reset {
+                clear_schedule(&mut state);
+            } else {
+                state.force_reset = false;
+            }
+            if kind == PullKind::Route {
+                state.not_ready_used = false;
+            }
+            state.flight = Flight::Armed(kind);
+            state.armed_at = now;
+            return (state, 0, Some(kind));
+        }
+        if state.not_ready_used {
+            return (state, 0, None);
+        }
+        state.not_ready_used = true;
+        if let Some(kind) = ran {
+            state.flight = Flight::Armed(kind);
+            state.armed_at = now;
+            return (state, NOT_READY_MS, Some(kind));
+        }
+        return (state, 0, None);
+    }
+    state.not_ready_used = false;
     state.last_ms = now;
     let mut retry_in = match class {
         AttemptClass::Success => {
@@ -1169,6 +1215,7 @@ fn finish_attempt(mut state: RetryState, class: AttemptClass, now: u64) -> (Retr
             state.next_ms = u64::MAX;
             0
         }
+        AttemptClass::NotReady => 0,
     };
     let follow = match state.pending.take() {
         Some(PullKind::Retry) => Some(PullKind::Retry),
@@ -1198,7 +1245,11 @@ fn classify_body(body: &str) -> AttemptClass {
     match value.get("status").and_then(|entry| entry.as_str()).unwrap_or("") {
         "ok" => AttemptClass::Success,
         "off_host" => AttemptClass::Away,
+        "not_ready" => AttemptClass::NotReady,
         _ => {
+            if value.get("reason").and_then(|entry| entry.as_str()) == Some("not ready") {
+                return AttemptClass::NotReady;
+            }
             let reason = value.get("reason").and_then(|entry| entry.as_str()).unwrap_or("");
             let http = value.get("httpStatus").and_then(|entry| entry.as_u64()).unwrap_or(0);
             if reason == "http" && (http == 401 || http == 403) {
@@ -1584,6 +1635,125 @@ fn response(
     .to_string()
 }
 
+/// A list fetch is allowed only on a ready https://grok.com document.
+/// Userinfo in the URL is rejected. `about:blank` and a loading document are not ready.
+fn document_ready(url: &str, ready: &str) -> bool {
+    if ready != "interactive" && ready != "complete" {
+        return false;
+    }
+    let url = url.trim();
+    if url.is_empty() || url.len() > 300 || url.contains('@') || url.contains('\\') {
+        return false;
+    }
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    if rest.starts_with('/') || rest.starts_with('.') {
+        return false;
+    }
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if host.is_empty() || host.contains(':') {
+        return false;
+    }
+    let host = host.to_ascii_lowercase();
+    host == "grok.com" || host == "www.grok.com"
+}
+
+fn not_ready_body() -> String {
+    json!({
+        "status": "not_ready",
+        "source": "none",
+        "reason": "not ready",
+        "httpStatus": 0,
+        "conversations": [],
+        "nextPageToken": "",
+        "groups": [],
+    })
+    .to_string()
+}
+
+const PAGE_SCRIPT: &str = r#"(function(){try{var href="";try{href=String(location.href||"");}catch(e1){href="";}var ready="";try{ready=String(document.readyState||"");}catch(e2){ready="";}if(href.length>300)href=href.slice(0,300);if(ready!=="loading"&&ready!=="interactive"&&ready!=="complete")ready="missing";return JSON.stringify({href:href,readyState:ready});}catch(e){return "{\"href\":\"\",\"readyState\":\"missing\"}";}})()"#;
+
+fn pull_state(raw: &str) -> Option<&str> {
+    let value: Value = serde_json::from_str(raw).ok()?;
+    let state = value.get("state")?.as_str()?;
+    Some(match state {
+        "not-ready" => "not-ready",
+        "pending" => "pending",
+        "ok" => "ok",
+        "http" => "http",
+        "error" => "error",
+        "script" => "script",
+        "missing" => "missing",
+        _ => "",
+    })
+    .filter(|state| !state.is_empty())
+}
+
+enum ChatHost {
+    Blank,
+    Grok,
+    Other,
+}
+
+enum Gate {
+    Ready,
+    NotReady,
+    OffHost,
+}
+
+fn chat_host(app: &AppHandle) -> ChatHost {
+    let Some(webview) = app.get_webview(CHAT) else {
+        return ChatHost::Blank;
+    };
+    let Ok(url) = webview.url() else {
+        return ChatHost::Blank;
+    };
+    if url.scheme() != "https" {
+        return ChatHost::Blank;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return ChatHost::Other;
+    }
+    match url.host_str().map(|host| host.to_ascii_lowercase()).as_deref() {
+        Some("grok.com" | "www.grok.com") => ChatHost::Grok,
+        Some(_) => ChatHost::Other,
+        None => ChatHost::Blank,
+    }
+}
+
+fn in_page_ready(app: &AppHandle) -> bool {
+    let raw = eval_chat(app, PAGE_SCRIPT.to_string());
+    let Ok(value) = serde_json::from_str::<Value>(&raw) else {
+        return false;
+    };
+    let href = value.get("href").and_then(|entry| entry.as_str()).unwrap_or("");
+    let ready = normalize_ready(value.get("readyState").and_then(|entry| entry.as_str()).unwrap_or(""));
+    document_ready(href, &ready)
+}
+
+/// Wait until the chat document is https://grok.com and ready. A different
+/// https host is off-site immediately. A blank pane is not a failure yet.
+fn gate_document(app: &AppHandle) -> Gate {
+    let deadline = Instant::now() + DOCUMENT_WAIT;
+    loop {
+        match chat_host(app) {
+            ChatHost::Other => return Gate::OffHost,
+            ChatHost::Grok if in_page_ready(app) => return Gate::Ready,
+            ChatHost::Blank | ChatHost::Grok => {}
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    match chat_host(app) {
+        ChatHost::Other => Gate::OffHost,
+        ChatHost::Grok if in_page_ready(app) => Gate::Ready,
+        _ => Gate::NotReady,
+    }
+}
+
 fn chat_on_grok(app: &AppHandle) -> bool {
     let Some(webview) = app.get_webview(CHAT) else {
         return false;
@@ -1818,6 +1988,9 @@ pub fn validate_probe(raw: &str) -> String {
 fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
     let started = eval_chat(app, phase1_script(search, token));
     if started != "started" {
+        if pull_state(&started) == Some("not-ready") {
+            return Fetch::NotReady;
+        }
         let (name, message) = script_error_fields(&started);
         note_error(&name, &message);
         return Fetch::Fail(reason_phase("error"));
@@ -1971,6 +2144,13 @@ fn history_list_blocking(app: AppHandle, search: String, page_token: String, rea
         *slot = next;
         (retry_in, follow)
     };
+    if class == AttemptClass::NotReady {
+        if let Some(follow) = follow {
+            std::thread::sleep(Duration::from_millis(retry_in));
+            let _ = app.emit_to(crate::layout::UI, "gd-history-retry", follow.as_str());
+        }
+        return Ok(String::new());
+    }
     record_dump(&app, retry_in);
     if let Some(follow) = follow {
         let _ = app.emit_to(crate::layout::UI, "gd-history-retry", follow.as_str());
@@ -1981,15 +2161,19 @@ fn history_list_blocking(app: AppHandle, search: String, page_token: String, rea
 fn history_list_inner(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
     let _pull = PULL.lock().unwrap_or_else(|err| err.into_inner());
     reset_diag();
-    if !chat_on_grok(&app) {
-        set_diag_phase("not on grok.com", 0);
-        return Ok(finish(
-            "off_host",
-            "none",
-            &[],
-            "",
-            reason_phase("not on grok.com"),
-        ));
+    match gate_document(&app) {
+        Gate::OffHost => {
+            set_diag_phase("not on grok.com", 0);
+            return Ok(finish(
+                "off_host",
+                "none",
+                &[],
+                "",
+                reason_phase("not on grok.com"),
+            ));
+        }
+        Gate::NotReady => return Ok(not_ready_body()),
+        Gate::Ready => {}
     }
     wait_until_ready(&app);
     let search = clean_search(&search);
@@ -2058,6 +2242,7 @@ fn history_list_inner(app: AppHandle, search: String, page_token: String) -> Res
                 Ok(finish("ok", "api", &[], "", reason_ok()))
             }
         }
+        Fetch::NotReady => Ok(not_ready_body()),
         Fetch::Fail(reason) => {
             note_reason(reason);
             if !search.is_empty() {
@@ -2261,6 +2446,9 @@ mod tests {
     fn scripts_encode_parameters_as_code_points() {
         let script = phase1_script("hello\";alert(1)", "tok_1234");
         assert!(script.contains("/rest/app-chat/conversations"));
+        assert!(script.contains("not-ready"));
+        assert!(script.contains("https://grok.com"));
+        assert!(!script.contains("fetch(\"/rest/"));
         assert!(script.contains("pageSize"));
         assert!(script.contains("searchQuery"));
         assert!(script.contains("pageToken"));
@@ -2657,5 +2845,58 @@ mod tests {
         assert_ne!(here, other);
         assert!(!thread_is_main(Some(here), other));
         assert!(thread_is_main(Some(other), other));
+    }
+
+    #[test]
+    fn not_ready_is_not_a_backoff_failure() {
+        assert!(document_ready("https://grok.com/", "complete"));
+        assert!(document_ready("https://www.grok.com/c/abcd1234", "interactive"));
+        assert!(!document_ready("about:blank", "complete"));
+        assert!(!document_ready("https://user:pass@grok.com/", "complete"));
+        assert!(!document_ready("https://grok.com/", "loading"));
+        assert!(!document_ready("http://grok.com/", "complete"));
+        assert!(!document_ready("https://evilgrok.com/", "complete"));
+        assert!(!document_ready("https://grok.com.evil/", "complete"));
+        assert_eq!(
+            classify_body(r#"{"status":"not_ready","reason":"not ready","httpStatus":0}"#),
+            AttemptClass::NotReady
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"not ready","httpStatus":0}"#),
+            AttemptClass::NotReady
+        );
+        assert_eq!(
+            classify_body(r#"{"status":"unavailable","reason":"error","errorName":"TypeError"}"#),
+            AttemptClass::Fail
+        );
+
+        let (state, ok) = begin_pull(fresh_retry(), PullKind::Startup, 0);
+        assert!(ok);
+        let (once, retry_in, follow) = finish_attempt(state, AttemptClass::NotReady, 500);
+        assert_eq!(retry_in, NOT_READY_MS);
+        assert_eq!(follow, Some(PullKind::Startup));
+        assert_eq!(once.step, 0);
+        assert_eq!(once.hold, Hold::Ok);
+        assert_eq!(once.next_ms, u64::MAX);
+        assert!(once.not_ready_used);
+        assert!(matches!(once.flight, Flight::Armed(PullKind::Startup)));
+
+        let (again, ok) = begin_pull(once, PullKind::Startup, 1_500);
+        assert!(ok);
+        let (twice, retry_in, follow) = finish_attempt(again, AttemptClass::NotReady, 1_500);
+        assert_eq!(retry_in, 0);
+        assert!(follow.is_none());
+        assert_eq!(twice.step, 0);
+        assert_eq!(twice.hold, Hold::Ok);
+        assert_eq!(twice.next_ms, u64::MAX);
+        assert!(matches!(twice.flight, Flight::Idle));
+
+        let (running, ok) = begin_pull(twice, PullKind::Startup, 2_000);
+        assert!(ok);
+        let (failed, delay, follow) = finish_attempt(running, AttemptClass::Fail, 2_000);
+        assert_eq!(delay, 30_000);
+        assert!(follow.is_none());
+        assert_eq!(failed.step, 1);
+        assert!(!failed.not_ready_used);
     }
 }
