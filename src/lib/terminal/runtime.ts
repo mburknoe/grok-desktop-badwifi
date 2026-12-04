@@ -568,7 +568,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
       },
-      clientInfo: { name: "grok-desktop", title: "Grok Desktop", version: "0.1.0" },
+      clientInfo: { name: "grok-desktop", title: "Grok Desktop", version: "1.0.0-alpha.1" },
     }, 20_000);
     const loadSupported = canLoadSession(init);
     const current = get(id);

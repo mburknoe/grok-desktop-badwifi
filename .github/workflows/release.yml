@@ -64,5 +64,5 @@ jobs:
           releaseName: Grok Desktop ${{ github.ref_name }}
           releaseBody: Quiet update. Linux AppImage and Windows NSIS.
           releaseDraft: false
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
           args: ${{ matrix.args }}

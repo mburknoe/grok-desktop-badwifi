@@ -514,7 +514,7 @@
       {:else}
         <span class="title">{displayTitle(item)}</span>
         {#if row.starred}<span class="kind">Starred</span>{/if}
-        {#if item.kind === "terminal"}<span class="kind">Terminal</span>{/if}
+        {#if item.kind === "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
       {/if}

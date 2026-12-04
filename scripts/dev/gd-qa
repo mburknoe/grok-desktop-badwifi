@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Headless QA for one Grok Desktop build.
+# Starts Xvfb + openbox, launches the binary with throwaway XDG dirs, then
+# screenshots (import), clicks, and sends app chords (xdotool).
+#
+#   gd-qa start [--stock-repaint] <binary>
+#   gd-qa shot <png>
+#   gd-qa key <xdotool-key>     # modifier chord, or Esc/arrows/Return/Tab
+#   gd-qa click <x> <y>         # window-relative; native chrome only
+#   gd-qa type --native <text>  # a native field that already has focus
+# Keys and type use XTest after focusing the window. WebKit ignores
+# XSendEvent (--window), so text never lands if type targets the window id.
+#   gd-qa stop
+#   gd-qa status
+#
+# Never types into the grok.com composer. `type` requires --native and is for
+# the app's own fields (Settings). Do not aim it at the chat pane.
+# Repaint flags (on unless --stock-repaint): see docs/herdr.md.
+set -u
+ROOT=/tmp/gd-qa-f012
+PIDDIR=$ROOT/run
+mkdir -p "$PIDDIR"
+
+die() { echo "gd-qa: $*" >&2; exit 1; }
+
+display_of() { cat "$PIDDIR/display" 2>/dev/null || true; }
+wid_of() { cat "$PIDDIR/wid" 2>/dev/null || true; }
+
+with_display() {
+  local d; d=$(display_of)
+  [ -n "$d" ] || die "not started"
+  DISPLAY=":$d" GDK_BACKEND=x11 "$@"
+}
+
+pick_display() {
+  local n
+  for n in $(seq 40 90); do
+    [ -e "/tmp/.X11-unix/X$n" ] && continue
+    echo "$n"
+    return
+  done
+  die "no free X display"
+}
+
+nav_key() {
+  case "$1" in
+    Escape|esc|Tab|Return|KP_Enter|Up|Down|Left|Right) return 0 ;;
+  esac
+  return 1
+}
+
+# A chord must carry ctrl, alt, or super. Plain typing is refused.
+chord_ok() {
+  local key=$1 lower
+  lower=$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
+    *ctrl*|*alt*|*super*|*mod4*) return 0 ;;
+  esac
+  nav_key "$key"
+}
+
+cmd=${1:-}
+shift || true
+
+case "$cmd" in
+  start)
+    stock=0
+    if [ "${1:-}" = "--stock-repaint" ]; then stock=1; shift; fi
+    [ $# -eq 1 ] || die "usage: gd-qa start [--stock-repaint] <binary>"
+    bin=$(readlink -f "$1")
+    [ -x "$bin" ] || die "not an executable: $bin"
+    [ ! -f "$PIDDIR/app.pid" ] || die "already running (gd-qa stop)"
+    d=$(pick_display)
+    echo "$d" > "$PIDDIR/display"
+    echo "$stock" > "$PIDDIR/stock"
+    Xvfb ":$d" -screen 0 1400x900x24 -ac +extension GLX +render -noreset >"$PIDDIR/xvfb.log" 2>&1 &
+    echo $! > "$PIDDIR/xvfb.pid"
+    sleep 0.4
+    [ -e "/tmp/.X11-unix/X$d" ] || die "Xvfb did not start (see $PIDDIR/xvfb.log)"
+    DISPLAY=":$d" GDK_BACKEND=x11 openbox --sm-disable >"$PIDDIR/openbox.log" 2>&1 &
+    echo $! > "$PIDDIR/openbox.pid"
+    sleep 0.3
+    cfg=$ROOT/xdg/config data=$ROOT/xdg/data cache=$ROOT/xdg/cache
+    rm -rf "$cfg" "$data" "$cache"
+    mkdir -p "$cfg" "$data" "$cache"
+    export DISPLAY=":$d" GDK_BACKEND=x11
+    export XDG_CONFIG_HOME=$cfg XDG_DATA_HOME=$data XDG_CACHE_HOME=$cache
+    if [ "$stock" -eq 0 ]; then
+      export WEBKIT_DISABLE_DMABUF_RENDERER=1
+      export WEBKIT_DISABLE_COMPOSITING_MODE=1
+      export LIBGL_ALWAYS_SOFTWARE=1
+    fi
+    "$bin" >"$PIDDIR/app.log" 2>&1 &
+    echo $! > "$PIDDIR/app.pid"
+    wid=""
+    for _ in $(seq 1 40); do
+      sleep 0.5
+      wid=$(DISPLAY=":$d" xdotool search --name "Grok Desktop" 2>/dev/null | head -1 || true)
+      [ -n "$wid" ] && break
+    done
+    [ -n "$wid" ] || die "window did not appear (see $PIDDIR/app.log)"
+    echo "$wid" > "$PIDDIR/wid"
+    echo "started display :$d window $wid stock=$stock"
+    ;;
+  shot)
+    [ $# -eq 1 ] || die "usage: gd-qa shot <png>"
+    out=$1
+    mkdir -p "$(dirname "$out")"
+    with_display import -window root "$out"
+    echo "$out"
+    ;;
+  key)
+    [ $# -eq 1 ] || die "usage: gd-qa key <xdotool-key>"
+    chord_ok "$1" || die "refusing plain key '$1' (app chords and sidebar nav keys only)"
+    wid=$(wid_of)
+    [ -n "$wid" ] || die "no window"
+    with_display xdotool windowactivate --sync "$wid"
+    with_display xdotool key --clearmodifiers "$1"
+    ;;
+  click)
+    [ $# -eq 2 ] || die "usage: gd-qa click <x> <y>"
+    wid=$(wid_of)
+    [ -n "$wid" ] || die "no window"
+    with_display xdotool windowactivate --sync "$wid"
+    with_display xdotool mousemove --window "$wid" "$1" "$2" click 1
+    ;;
+  type)
+    [ "${1:-}" = "--native" ] || die "usage: gd-qa type --native <text>  (native fields only; never the grok.com composer)"
+    shift
+    [ $# -ge 1 ] || die "usage: gd-qa type --native <text>"
+    wid=$(wid_of)
+    [ -n "$wid" ] || die "no window"
+    with_display xdotool windowactivate --sync "$wid"
+    with_display xdotool type --delay 12 -- "$*"
+    ;;
+  status)
+    if [ -f "$PIDDIR/app.pid" ] && kill -0 "$(cat "$PIDDIR/app.pid")" 2>/dev/null; then
+      echo "running display :$(display_of) window $(wid_of) stock=$(cat "$PIDDIR/stock" 2>/dev/null)"
+    else
+      echo "stopped"
+    fi
+    ;;
+  stop)
+    for name in app openbox xvfb; do
+      if [ -f "$PIDDIR/$name.pid" ]; then
+        kill "$(cat "$PIDDIR/$name.pid")" 2>/dev/null || true
+        rm -f "$PIDDIR/$name.pid"
+      fi
+    done
+    if [ -f "$PIDDIR/display" ]; then
+      d=$(cat "$PIDDIR/display")
+      rm -f "$PIDDIR/display" "$PIDDIR/wid" "$PIDDIR/stock"
+    fi
+    sleep 0.3
+    echo "stopped"
+    ;;
+  *)
+    die "usage: gd-qa start|shot|key|click|type|status|stop"
+    ;;
+esac
