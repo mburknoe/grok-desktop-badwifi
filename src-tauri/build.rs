@@ -33,6 +33,12 @@ fn main() {
                 "history_inventory",
                 "history_click",
                 "history_open",
+                "schedules_load",
+                "schedules_arm",
+                "schedules_save",
+                "schedules_set_paused",
+                "schedules_run_now",
+                "schedules_result",
             ]),
         ),
     )

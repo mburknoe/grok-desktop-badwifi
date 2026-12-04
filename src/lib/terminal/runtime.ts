@@ -36,6 +36,8 @@ export interface Session {
   blocks: Block[];
   usage: UsageSnapshot | null;
   keys: number;
+  /** Started by a schedule. Permission prompts still wait for a person. */
+  scheduled: boolean;
 }
 
 interface TermEvent {
@@ -144,6 +146,7 @@ function revive(value: unknown): Session | null {
     blocks,
     usage: raw.usage && typeof raw.usage === "object" ? raw.usage : null,
     keys: blocks.length + 1,
+    scheduled: raw.scheduled === true,
   };
 }
 
@@ -259,14 +262,13 @@ function applySessionUpdate(conn: Conn, update: unknown): void {
   if (conn.replaying) {
     const reduced = reduceUpdate(conn.replay, update, conn.replayKeys);
     conn.replay = reduced.blocks;
-    if (reduced.title) patch(conn.sessionId, { title: reduced.title });
+    if (reduced.title && !session.scheduled) patch(conn.sessionId, { title: reduced.title });
     if (reduced.usage) publishUsage(conn.sessionId, reduced.usage);
     return;
   }
   const reduced = reduceUpdate(session.blocks, update, { n: session.keys });
   const partial: Partial<Session> = { blocks: reduced.blocks, keys: session.keys + countNew(session.blocks, reduced.blocks) };
-  if (reduced.title && session.title === "New session") partial.title = reduced.title;
-  else if (reduced.title) partial.title = reduced.title;
+  if (reduced.title && !session.scheduled) partial.title = reduced.title;
   patch(conn.sessionId, partial);
   if (reduced.usage) publishUsage(conn.sessionId, reduced.usage);
 }
@@ -379,6 +381,7 @@ export async function newSession(): Promise<void> {
     blocks: [],
     usage: null,
     keys: 1,
+    scheduled: false,
   };
   sessions = [session, ...sessions];
   activeId = session.id;
@@ -405,6 +408,10 @@ export function setCwd(id: string, cwd: string): void {
 }
 
 export async function sendPrompt(id: string, text: string): Promise<boolean> {
+  return deliverPrompt(id, text, true);
+}
+
+async function deliverPrompt(id: string, text: string, wait: boolean): Promise<boolean> {
   const trimmed = text.trim();
   if (!trimmed) return false;
   let session = get(id);
@@ -423,11 +430,10 @@ export async function sendPrompt(id: string, text: string): Promise<boolean> {
   const title = session.title === "New session" ? titleFrom(trimmed) : session.title;
   const blocks: Block[] = [...session.blocks, { key: `u${session.keys + 1}`, kind: "user", text: trimmed }];
   patch(id, { phase: "busy", title, blocks, keys: session.keys + 1, note: "" });
-  try {
-    const result = await request(conn, "session/prompt", {
-      sessionId: session.acpSessionId,
-      prompt: [{ type: "text", text: trimmed }],
-    });
+  const finished = request(conn, "session/prompt", {
+    sessionId: session.acpSessionId,
+    prompt: [{ type: "text", text: trimmed }],
+  }).then((result) => {
     const usage = usageFromValue(result);
     if (usage) publishUsage(id, usage);
     const stop = objStop(result);
@@ -439,7 +445,7 @@ export async function sendPrompt(id: string, text: string): Promise<boolean> {
       });
     }
     return true;
-  } catch (error) {
+  }).catch((error: unknown) => {
     const current = get(id);
     if (!current || current.phase === "ended") return true;
     patch(id, {
@@ -447,6 +453,66 @@ export async function sendPrompt(id: string, text: string): Promise<boolean> {
       note: isAuthError(error) ? LOGIN_HINT : errorMessage(error),
     });
     return true;
+  });
+  if (!wait) {
+    void finished;
+    return true;
+  }
+  return finished;
+}
+
+let scheduledStart = false;
+
+/** Start one scheduled Terminal session and send its prompt once. Never approves a permission. */
+export async function beginScheduled(input: { name: string; prompt: string; cwd: string }): Promise<"ran" | "too many" | "failed"> {
+  if (scheduledStart) return "too many";
+  const activeScheduled = sessions.filter(
+    (session) => session.scheduled && session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy"),
+  ).length;
+  if (activeScheduled >= 3 || liveCount() >= MAX_LIVE) return "too many";
+  scheduledStart = true;
+  try {
+    let cwd = input.cwd.trim();
+    if (!cwd) {
+      try {
+        cwd = await invoke<string>("terminal_default_cwd");
+      } catch {
+        cwd = "";
+      }
+    }
+    if (!cwd) return "failed";
+    const name = input.name.trim() || "task";
+    const session: Session = {
+      id: crypto.randomUUID(),
+      procId: null,
+      acpSessionId: null,
+      title: `Scheduled: ${name}`,
+      cwd,
+      createdAt: now(),
+      updatedAt: now(),
+      phase: "draft",
+      note: "",
+      blocks: [],
+      usage: null,
+      keys: 1,
+      scheduled: true,
+    };
+    sessions = [session, ...sessions];
+    emit();
+    await connect(session.id, "new");
+    const current = get(session.id);
+    if (!current || current.phase !== "ready") {
+      if (!current || current.phase === "draft") {
+        sessions = sessions.filter((item) => item.id !== session.id);
+        emit();
+        return "too many";
+      }
+      return "failed";
+    }
+    const sent = await deliverPrompt(session.id, input.prompt, false);
+    return sent ? "ran" : "failed";
+  } finally {
+    scheduledStart = false;
   }
 }
 

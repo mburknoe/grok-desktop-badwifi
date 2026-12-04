@@ -31,6 +31,7 @@ export const ACTIONS: readonly Action[] = [
   { id: "terminal.next", label: "Next Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageDown" },
   { id: "terminal.prev", label: "Previous Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageUp" },
   { id: "terminal.focus", label: "Focus Terminal composer", group: "Terminal", scope: "global", def: "Ctrl+Shift+L" },
+  { id: "schedule.pause", label: "Pause all scheduled tasks", group: "Terminal", scope: "global", def: "Ctrl+Shift+S" },
   { id: "theme.cycle", label: "Cycle theme", group: "Appearance", scope: "global", def: "Ctrl+Shift+Y" },
   { id: "usage.toggle", label: "Hide or show usage bar", group: "Appearance", scope: "global", def: "Ctrl+Shift+U" },
 ];

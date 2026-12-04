@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { formatAccount, formatSession, normalizeAccount, type AccountUsage } from "../src/lib/usage/format.ts";
+import { formatAccount, formatSession, limitUsedUp, normalizeAccount, type AccountUsage } from "../src/lib/usage/format.ts";
 import { usageVisibleFrom } from "../src/lib/usage/prefs.ts";
 import { presentTool } from "../src/lib/terminal/toolCard.ts";
 
@@ -15,6 +15,10 @@ assert.equal(formatAccount({ state: "ok", used: 0, limit: 100, remaining: 100, r
 assert.equal(formatAccount({ state: "unavailable", used: null, limit: null, remaining: null, resetAt: null }), "unavailable");
 assert.equal(formatAccount({ state: "not signed in", used: null, limit: null, remaining: null, resetAt: null }), "not signed in");
 assert.equal(formatAccount({ state: "ok", used: null, limit: null, remaining: null, resetAt: null }), "unavailable");
+assert.equal(limitUsedUp(week), false);
+assert.equal(limitUsedUp({ state: "ok", used: 100, limit: 100, remaining: 0, resetAt: null }), true);
+assert.equal(limitUsedUp({ state: "ok", used: 101, limit: 100, remaining: null, resetAt: null }), true);
+assert.equal(limitUsedUp({ state: "unavailable", used: null, limit: null, remaining: null, resetAt: null }), false);
 
 assert.equal(formatSession(null), null);
 assert.equal(
