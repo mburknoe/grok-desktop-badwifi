@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# gd-claude <id> <worktree> <branch> <promptfile> [title]
+#   Same as gd-worker, but starts Claude Code (claude --dangerously-skip-permissions) in the pane.
+GD_KIND=claude exec "$(dirname "$(readlink -f "$0")")/gd-worker" "$@"

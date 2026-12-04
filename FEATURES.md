@@ -81,12 +81,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-03
 
 ## F-008 Scheduled tasks
-- **Status**: review
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Schedule Terminal sessions or prompts (local cron-style).
 - **Human**: 
 - **Architect**: Task: `tasks/F-008.md` (branch `f008-scheduled`). v1 runs while the app is open: daily, weekly or every-N-minutes schedules start a normal Terminal session with a fixed prompt. Quiet, no popups; permission requests wait for the user and are never auto-approved. Acceptance: fires on time, missed runs run at most once, pause all, survives restart, bad files ignored.
   Worker: Scheduled tasks start a normal Terminal session on a timer, wait for permission, and stay quiet.
+  Architect review (Dec 3): Merged as da47ab7 (PR 10, CI green). Verified on gpu1: the Scheduled section in Settings lists schedules with switch and Pause all, in DESIGN tokens; commands are ui-only and nothing is auto-approved. The live "waiting for approval" badge moves to F-012.
 - **Updated**: 2026-12-03
 
 ## F-009 Cloud sync + remote terminal
@@ -109,10 +110,19 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 ## F-011 Native sidebar parity
 - **Status**: in progress
-- **Owner**: grok-cli
+- **Owner**: Claude Code
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
 - **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Started after F-005 merged; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path. Also carries one F-004 fix: Esc and the app chords must work from the Terminal composer (see task).
   Worker: Native sidebar shows grok.com history with search, paging, and the stock entries, plus local pins, colors, folders, and keyboard nav. Esc and the app chords work from the Terminal composer. A signed-in check of the live history and sidebar inventory is still open.
   Architect review (Dec 3): Merged as d8ac7be. Verified on gpu1: fixed entries, org rows and keyboard walk over them, fail-safe to the visited list, and Esc and Ctrl+1 from the Terminal composer all work. On the real signed-in profile the history list still says unavailable, so history is not done. Follow-up on branch f011b-history-fix: show the failure reason and find the real endpoint.
+  Architect review (Dec 3, PR 11): on the real signed-in profile it still says "History unavailable · error", so both the list request and the hidden-sidebar read fail. Not merged. Follow-up 2 in the task (Claude Code worker).
+- **Updated**: 2026-12-03
+
+## F-012 1.0 alpha hardening
+- **Status**: in progress
+- **Owner**: grok-cli
+- **Desc**: Acceptance sweep and small fixes across the done features, the live F-008 approval badge, and release prep for 1.0.0-alpha.1 (no tag yet).
+- **Human**: 
+- **Architect**: Task: `tasks/F-012.md` (branch `f012-alpha-hardening`). Acceptance: every done feature passes its acceptance on Linux in the three stock themes; a headless QA script exists; version and release notes ready; signing secret listed as Mike's step.
 - **Updated**: 2026-12-03
