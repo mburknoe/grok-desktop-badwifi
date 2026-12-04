@@ -19,7 +19,6 @@
     listenForHistoryRetry,
     loadMoreHistory,
     refreshHistory,
-    refreshInventory,
     watchHistory,
     type HistoryView,
   } from "../lib/history/runtime";
@@ -145,19 +144,13 @@
       history = historySnapshot();
     });
     listenForHistoryRetry();
-    void refreshHistory("");
-    void refreshInventory();
-    const refreshTimer = setInterval(() => {
-      void refreshHistory(liveQuery);
-      void refreshInventory();
-    }, 60_000);
+    void refreshHistory("", "", "startup");
     const unregister = registerSidebar({ focusCurrent: () => void focusCurrent(), command });
     return () => {
       unregister();
       stopOrg();
       stopTerm();
       stopHistory();
-      clearInterval(refreshTimer);
       if (searchTimer) clearTimeout(searchTimer);
       window.removeEventListener("mousedown", onDown);
     };
@@ -182,8 +175,14 @@
     liveQuery = value.trim();
     if (searchTimer) clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
-      void refreshHistory(liveQuery);
+      void refreshHistory(liveQuery, "", "search");
     }, 300);
+  }
+
+  function retryHistory(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    void refreshHistory(liveQuery, "", "retry");
   }
 
   function onKey(event: KeyboardEvent) {
@@ -423,7 +422,10 @@
         }}
       >{row.label}</div>
       {#if row.kind === "chats" && historyQuiet}
-        <p class="empty">History unavailable{historyNote ? ` ${historyNote}` : ""}</p>
+        <p class="empty">
+          <span>History unavailable{historyNote ? ` ${historyNote}` : ""}</span>
+          <button type="button" class="retry" onclick={retryHistory}>Retry</button>
+        </p>
       {/if}
       {#if row.kind === "chat"}
         <p class="empty">Recent chats will appear here.</p>
@@ -692,6 +694,19 @@
     font-weight: 425;
     color: var(--ink-tertiary);
   }
+  .retry {
+    margin: 0 0 0 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 425;
+    cursor: pointer;
+  }
+  .retry:hover { color: var(--ink); }
+  .retry:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .note { padding: 4px 8px 8px; }
   .row {
     display: flex;

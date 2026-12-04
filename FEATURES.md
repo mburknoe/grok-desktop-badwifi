@@ -136,4 +136,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: When history can't load, stop pulling grok.com every few seconds: back off on errors, and wait for a navigation, focus or Retry when signed out.
 - **Human**: 
 - **Architect**: Task: `tasks/F-013.md` (branch `f013-history-backoff`). Follow-up from the PR 11 review: a signed-out profile pulled 7 times in 70 s. Acceptance: at most 2 idle attempts in 2 minutes when signed out, then none until a navigation, focus or Retry; tests; CI green.
+  Worker: Failed history pulls back off, and a signed-out session waits for navigation, focus, or Retry.
 - **Updated**: 2026-12-04

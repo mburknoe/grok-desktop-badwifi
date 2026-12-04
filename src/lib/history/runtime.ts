@@ -19,15 +19,19 @@ export function historySnapshot(): HistoryView {
 
 export type { HistoryView };
 
-export function refreshHistory(nextSearch: string, pageToken = ""): Promise<void> {
+export function refreshHistory(nextSearch: string, pageToken = "", reason = "startup"): Promise<void> {
   search = nextSearch;
   return enqueue(async () => {
     try {
-      const raw = await invoke<string>("history_list", { search: nextSearch, pageToken });
+      const raw = await invoke<string>("history_list", { search: nextSearch, pageToken, reason });
+      if (!raw) return;
       if (nextSearch !== search) return;
       const parsed = parseHistoryPayload(raw);
       view = { ...view, ...parsed };
       emit();
+      if (reason === "startup" || reason === "route" || (parsed.status === "ok" && reason !== "page")) {
+        await pullInventory();
+      }
     } catch {
       if (nextSearch !== search) return;
       view = {
@@ -45,36 +49,34 @@ export function refreshHistory(nextSearch: string, pageToken = ""): Promise<void
   });
 }
 
-export function refreshInventory(): Promise<void> {
-  return enqueue(async () => {
-    try {
-      const raw = await invoke<string>("history_inventory");
-      view = { ...view, entries: parseInventory(raw) };
-      emit();
-    } catch {
-      // Fixed entries still show. A miss falls back to Show grok.com sidebar.
-    }
-  });
+async function pullInventory(): Promise<void> {
+  try {
+    const raw = await invoke<string>("history_inventory");
+    view = { ...view, entries: parseInventory(raw) };
+    emit();
+  } catch {
+    // Fixed entries still show. A miss falls back to Show grok.com sidebar.
+  }
 }
 
 export function loadMoreHistory(): Promise<void> {
   if (!view.nextPageToken) return Promise.resolve();
-  return refreshHistory(search, view.nextPageToken);
+  return refreshHistory(search, view.nextPageToken, "page");
 }
 
 export function reloadHistory(): Promise<void> {
-  return refreshHistory(search, "");
+  return refreshHistory(search, "", "retry");
 }
 
 let retryListening = false;
 
-/** Rust polls the chat page's load and route. This only refreshes our list. */
+/** Rust emits this only when the retry policy wants a pull. */
 export function listenForHistoryRetry(): void {
   if (retryListening) return;
   retryListening = true;
-  void listen("gd-history-retry", () => {
-    void refreshHistory(search, "");
-    void refreshInventory();
+  void listen("gd-history-retry", (event) => {
+    const reason = typeof event.payload === "string" ? event.payload : "ready";
+    void refreshHistory(search, "", reason);
   }).catch(() => {
     retryListening = false;
   });
