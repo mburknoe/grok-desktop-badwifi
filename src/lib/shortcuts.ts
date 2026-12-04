@@ -35,6 +35,26 @@ export const ACTIONS: readonly Action[] = [
   { id: "usage.toggle", label: "Hide or show usage bar", group: "Appearance", scope: "global", def: "Ctrl+Shift+U" },
 ];
 
+let pluginActions: Action[] = [];
+
+/** Enabled plugin commands. Ids that collide with a built-in, or that are not dotted, are dropped. */
+export function setPluginActions(actions: readonly Action[]): void {
+  const ids = new Set(ACTIONS.map((action) => action.id));
+  const seen = new Set<string>();
+  const next: Action[] = [];
+  for (const action of actions) {
+    if (!action.id || ids.has(action.id) || seen.has(action.id)) continue;
+    if (action.id.length > 64 || !/^[a-z][a-z0-9]{0,31}(?:\.[a-z0-9]{1,32})+$/.test(action.id)) continue;
+    seen.add(action.id);
+    next.push({ id: action.id, label: action.label, group: "Plugins", scope: "global", def: "" });
+  }
+  pluginActions = next;
+}
+
+export function allActions(): readonly Action[] {
+  return pluginActions.length === 0 ? ACTIONS : [...ACTIONS, ...pluginActions];
+}
+
 const NAV_KEYS = new Set(["Escape", "Tab", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const TYPING_EXTRA = new Set([",", "Space", "Backspace", "Delete"]);
 const CLIP: Record<string, string> = {
@@ -85,7 +105,7 @@ export interface Parts {
 }
 
 export function actionById(id: string): Action | undefined {
-  return ACTIONS.find((action) => action.id === id);
+  return allActions().find((action) => action.id === id);
 }
 
 function knownKey(token: string): string | null {
@@ -179,10 +199,13 @@ export interface Resolved {
  * reserved, unknown, or already owned by another action (including that action's default).
  */
 export function resolve(overrides: Record<string, string> | null | undefined): Resolved {
+  const actions = allActions();
   const claimed = new Map<string, string>();
-  for (const action of ACTIONS) claimed.set(action.def, action.id);
+  for (const action of actions) {
+    if (action.def) claimed.set(action.def, action.id);
+  }
   const saved: Record<string, string> = {};
-  const ids = ACTIONS.map((action) => action.id).sort();
+  const ids = actions.map((action) => action.id).sort();
   for (const id of ids) {
     const action = actionById(id);
     if (!action) continue;
@@ -192,12 +215,12 @@ export function resolve(overrides: Record<string, string> | null | undefined): R
     if (!parsed || parsed === action.def || !isAllowedFor(action, parsed)) continue;
     const owner = claimed.get(parsed);
     if (owner && owner !== id) continue;
-    if (claimed.get(action.def) === id) claimed.delete(action.def);
+    if (action.def && claimed.get(action.def) === id) claimed.delete(action.def);
     claimed.set(parsed, id);
     saved[id] = parsed;
   }
   const effective: Record<string, string> = {};
-  for (const action of ACTIONS) effective[action.id] = saved[action.id] ?? action.def;
+  for (const action of actions) effective[action.id] = saved[action.id] ?? action.def;
   return { effective, saved };
 }
 
@@ -213,7 +236,7 @@ export function conflictLabel(id: string, chord: string, overrides: Record<strin
   else next[id] = parsed;
   const { effective } = resolve(next);
   if (effective[id] === parsed) return null;
-  for (const other of ACTIONS) {
+  for (const other of allActions()) {
     if (other.id !== id && effective[other.id] === parsed) return `Already used by ${other.label}.`;
   }
   return "Already used.";
@@ -248,7 +271,7 @@ export function chordFromKeyboard(event: {
 /** Chords the chat-webview hook may consume. Plain Enter is never included. */
 export function nativeCapture(effective: Record<string, string>): string[] {
   const out: string[] = [];
-  for (const action of ACTIONS) {
+  for (const action of allActions()) {
     const chord = effective[action.id];
     if (!chord || isReservedTyping(chord)) continue;
     const { mods, key } = splitChord(chord);

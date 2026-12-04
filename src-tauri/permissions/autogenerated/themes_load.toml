@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-themes-load"
+description = "Enables the themes_load command without any pre-configured scope."
+commands.allow = ["themes_load"]
+
+[[permission]]
+identifier = "deny-themes-load"
+description = "Denies the themes_load command without any pre-configured scope."
+commands.deny = ["themes_load"]

@@ -1,0 +1,13 @@
+{
+  "id": "sample",
+  "name": "Sample",
+  "version": "1.0.0",
+  "themes": ["sample-dusk.json"],
+  "commands": [
+    {
+      "id": "sample.hello",
+      "label": "Say hello",
+      "action": { "type": "terminal.prompt", "prompt": "Say hello in one sentence." }
+    }
+  ]
+}

@@ -10,6 +10,7 @@
   import { openChat } from "./lib/org/runtime";
   import type { Target } from "./lib/sidebarNav";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
+  import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "./lib/usage/prefs";
@@ -20,6 +21,7 @@
     initTerminal,
     newSession,
     openSession,
+    runFixedPrompt,
     sendPrompt,
     setCwd,
     snapshot,
@@ -41,7 +43,11 @@
     setShortcutHandler((id) => {
       void run(id);
     });
+    setCommandRunner((id) => {
+      void run(id);
+    });
     void initShortcuts();
+    void initExtensions();
     const stopUsage = onUsageVisible((visible) => {
       showUsage = visible;
     });
@@ -191,7 +197,18 @@
       cycleTheme();
       return;
     }
-    if (id === "usage.toggle") commitUsageVisible(!showUsage);
+    if (id === "usage.toggle") {
+      commitUsageVisible(!showUsage);
+      return;
+    }
+    const extra = pluginCommand(id);
+    if (!extra) return;
+    if (extra.kind === "registry") {
+      if (extra.actionId && extra.actionId !== id) await run(extra.actionId);
+      return;
+    }
+    view = "terminal";
+    await runFixedPrompt(extra.prompt);
   }
 
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);

@@ -24,6 +24,11 @@ fn main() {
                 "update_status",
                 "update_set_enabled",
                 "update_install_when_convenient",
+                "themes_load",
+                "plugins_load",
+                "plugins_set_enabled",
+                "themes_open_folder",
+                "plugins_open_folder",
             ]),
         ),
     )
