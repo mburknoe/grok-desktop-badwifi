@@ -16,6 +16,7 @@
   import { composeSidebar, historyPhase } from "../lib/history/model";
   import {
     historySnapshot,
+    listenForHistoryRetry,
     loadMoreHistory,
     refreshHistory,
     refreshInventory,
@@ -143,6 +144,7 @@
     const stopHistory = watchHistory(() => {
       history = historySnapshot();
     });
+    listenForHistoryRetry();
     void refreshHistory("");
     void refreshInventory();
     const refreshTimer = setInterval(() => {

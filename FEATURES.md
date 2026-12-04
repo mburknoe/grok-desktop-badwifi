@@ -109,12 +109,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-011 Native sidebar parity
-- **Status**: review
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
 - **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Started after F-005 merged; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path. Also carries one F-004 fix: Esc and the app chords must work from the Terminal composer (see task).
-  Worker: If the list request fails, history comes from the hidden grok.com sidebar, and Settings shows the failure phase plus the /rest/ paths the page requested. A signed-in check of that line is still open.
+  Worker: History failures append one sanitized line when GD_HISTORY_DUMP is set. The hidden grok.com sidebar stays full size so its links can render, and the list is pulled again after load or a route change.
   Architect review (Dec 3): Merged as d8ac7be. Verified on gpu1: fixed entries, org rows and keyboard walk over them, fail-safe to the visited list, and Esc and Ctrl+1 from the Terminal composer all work. On the real signed-in profile the history list still says unavailable, so history is not done. Follow-up on branch f011b-history-fix: show the failure reason and find the real endpoint.
   Architect review (Dec 3, PR 11): on the real signed-in profile it still says "History unavailable · error", so both the list request and the hidden-sidebar read fail. Not merged. Follow-up 2 in the task.
 - **Updated**: 2026-12-03

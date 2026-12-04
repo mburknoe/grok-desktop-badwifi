@@ -1,6 +1,8 @@
 /* Chat-pane layout. Injected at document start on the main frame only.
    CSS variables first, then a structural sidebar mark. If nothing matches, the
-   rules do nothing and grok.com stays stock. No IPC, no network, no Tauri. */
+   rules do nothing and grok.com stays stock. No IPC, no network, no Tauri.
+   The hidden sidebar stays a full-size box with visibility hidden.
+   A zero-size box never mounts grok.com's history rows. */
 (function () {
   "use strict";
   try {
@@ -31,18 +33,19 @@
       'html[data-gd-hide-sidebar="1"] [data-gd-grok-sidebar],',
       'html[data-gd-hide-sidebar="1"] [style*="--x-width"]:has([data-sidebar-item-label]),',
       'html[data-gd-hide-sidebar="1"] [style*="--collapsible-panel-width"]:has([data-sidebar-item-label]) {',
-      "  --x-width: 0px !important;",
-      "  --x-minWidth: 0px !important;",
-      "  --collapsible-panel-width: 0px !important;",
-      "  width: 0 !important;",
-      "  min-width: 0 !important;",
-      "  max-width: 0 !important;",
-      "  flex: 0 0 0px !important;",
-      "  overflow: hidden !important;",
+      "  position: fixed !important;",
+      "  left: 0 !important;",
+      "  top: 0 !important;",
+      "  width: 280px !important;",
+      "  min-width: 280px !important;",
+      "  max-width: 320px !important;",
+      "  height: 100vh !important;",
+      "  min-height: 100vh !important;",
+      "  transform: none !important;",
       "  visibility: hidden !important;",
       "  pointer-events: none !important;",
-      "  padding: 0 !important;",
-      "  border: 0 !important;",
+      "  overflow: auto !important;",
+      "  z-index: 0 !important;",
       "  margin: 0 !important;",
       "}"
     ].join("\n");

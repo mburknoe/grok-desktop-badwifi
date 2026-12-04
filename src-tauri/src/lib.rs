@@ -62,6 +62,7 @@ pub fn run() {
             layout::build(app.handle())?;
             commands::updates::updates_start(app.handle().clone());
             app.manage(schedule::start(app.handle().clone()));
+            history::start_watch(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

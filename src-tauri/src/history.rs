@@ -9,7 +9,7 @@
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Emitter, Manager, Url};
 
 const CHAT: &str = "chat";
 const MAX_EVAL: usize = 200_000;
@@ -147,13 +147,15 @@ const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={con
 
 const PHASE1_MID: &str = r####");var token=String.fromCodePoint("####;
 
-const PHASE1_TAIL: &str = r####");var params=new URLSearchParams();params.set("pageSize","60");if(search)params.set("searchQuery",search);if(token)params.set("pageToken",token);var slot={state:"pending",status:0,payload:null};root.gdHistoryPullV1=slot;fetch("/rest/app-chat/conversations?"+params.toString(),{method:"GET",credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(){if(slot.state==="pending"){slot.state="error";slot.status=0;}});return "started";}catch(e){return "error";}})()"####;
+const PHASE1_TAIL: &str = r####");var params=new URLSearchParams();params.set("pageSize","60");if(search)params.set("searchQuery",search);if(token)params.set("pageToken",token);var slot={state:"pending",status:0,payload:null,errorName:"",errorMessage:""};root.gdHistoryPullV1=slot;fetch("/rest/app-chat/conversations?"+params.toString(),{method:"GET",credentials:"same-origin",cache:"no-store"}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(err){if(slot.state!=="pending")return;slot.state="error";slot.status=0;slot.errorName=(err&&typeof err.name==="string")?err.name.slice(0,40):"Error";slot.errorMessage=(err&&typeof err.message==="string")?err.message.slice(0,160):"";});return "started";}catch(e){var n=(e&&typeof e.name==="string")?e.name.slice(0,40):"Error";var m=(e&&typeof e.message==="string")?e.message.slice(0,160):"";return JSON.stringify({state:"script",errorName:n,errorMessage:m});}})()"####;
 
-const PHASE2: &str = r#"(function(){try{var root=document.documentElement;var slot=root&&root.gdHistoryPullV1;if(!slot)return "{\"state\":\"missing\"}";if(slot.state==="pending")return "{\"state\":\"pending\"}";var state=slot.state==="ok"||slot.state==="http"||slot.state==="error"?slot.state:"error";var status=slot.status|0;var payload=state==="ok"?slot.payload:null;try{delete root.gdHistoryPullV1;}catch(e){}return JSON.stringify({state:state,status:status,payload:payload});}catch(e){return "{\"state\":\"error\",\"status\":0,\"payload\":null}";}})()"#;
+const PHASE2: &str = r#"(function(){try{var root=document.documentElement;var slot=root&&root.gdHistoryPullV1;if(!slot)return "{\"state\":\"missing\",\"status\":0,\"payload\":null,\"errorName\":\"\",\"errorMessage\":\"\"}";if(slot.state==="pending")return "{\"state\":\"pending\",\"status\":0,\"payload\":null,\"errorName\":\"\",\"errorMessage\":\"\"}";var state=slot.state==="ok"||slot.state==="http"||slot.state==="error"?slot.state:"error";var status=slot.status|0;var payload=state==="ok"?slot.payload:null;var name=typeof slot.errorName==="string"?slot.errorName.slice(0,40):"";var msg=typeof slot.errorMessage==="string"?slot.errorMessage.slice(0,160):"";try{delete root.gdHistoryPullV1;}catch(e){}return JSON.stringify({state:state,status:status,payload:payload,errorName:name,errorMessage:msg});}catch(e){var n=(e&&e.name)?String(e.name).slice(0,40):"Error";var m=(e&&e.message)?String(e.message).slice(0,160):"";return JSON.stringify({state:"error",status:0,payload:null,errorName:n,errorMessage:m});}})()"#;
 
-const DOM_SCRIPT: &str = r#"(function(){try{var out=[];var seen={};var cap=80;function add(id,title){if(!id||seen[id]||out.length>=cap)return;if(!/^[A-Za-z0-9_-]{8,80}$/.test(id))return;seen[id]=1;var text=(title||"").replace(/\s+/g," ").trim();if(text.length>300)text=text.slice(0,300);out.push({conversationId:id,title:text});}function fromHref(href){var match=(href||"").match(/^(?:https?:\/\/(?:www\.)?grok\.com)?\/(?:c|chat)\/([A-Za-z0-9_-]{8,80})\/?(?:[?#].*)?$/);return match?match[1]:"";}var labels=document.querySelectorAll("[data-sidebar-item-label]");for(var i=0;i<labels.length&&out.length<cap;i++){var el=labels[i];var link=el.closest("a[href]")||el.querySelector("a[href]");var href=link?(link.getAttribute("href")||""):"";var title=el.getAttribute("data-sidebar-item-label")||(el.textContent||"");add(fromHref(href),title);}var anchors=document.querySelectorAll("a[href]");for(var j=0;j<anchors.length&&out.length<cap;j++){var a=anchors[j];var title2=a.getAttribute("data-sidebar-item-label")||(a.textContent||"");add(fromHref(a.getAttribute("href")||""),title2);}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const READY_SCRIPT: &str = r#"(function(){try{var s=document.readyState||"";if(s==="loading"||s==="interactive"||s==="complete")return s;return "missing";}catch(e){return "missing";}})()"#;
 
-const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[data-sidebar]");if(!root)return "missing";var best=root;var nodes=root.querySelectorAll("*");var n=nodes.length;if(n>2000)n=2000;for(var i=0;i<n;i++){var el=nodes[i];if(el.scrollHeight>el.clientHeight+8&&el.scrollHeight>=best.scrollHeight)best=el;}if(best.scrollHeight<=best.clientHeight+8)return "end";var before=best.scrollTop|0;var step=best.clientHeight>0?Math.floor(best.clientHeight*0.85):160;if(step<80)step=80;best.scrollTop=before+step;if((best.scrollTop|0)===before)return "end";return "moved";}catch(e){return "error";}})()"#;
+const DOM_SCRIPT: &str = r#"(function(){try{var ready="missing";try{var rs=document.readyState||"";if(rs==="loading"||rs==="interactive"||rs==="complete")ready=rs;}catch(e0){}function fromHref(href){var match=(href||"").match(/^(?:https?:\/\/(?:www\.)?grok\.com)?\/(?:c|chat)\/([A-Za-z0-9_-]{8,80})\/?(?:[?#].*)?$/);return match?match[1]:"";}function loose(href){return /\/(?:c|chat)\//.test(href||"");}var root=document.querySelector("[data-sidebar]")||document.querySelector("[data-gd-grok-sidebar]");if(!root){var label=document.querySelector("[data-sidebar-item-label]");if(label)root=label.closest("nav,aside,[role='navigation']")||label.parentElement;}var scope=root||document;var out=[];var seen={};var cap=80;var candidates=0;function add(id,title){if(!id||seen[id]||out.length>=cap)return;if(!/^[A-Za-z0-9_-]{8,80}$/.test(id))return;seen[id]=1;var text=(title||"").replace(/\s+/g," ").trim();if(text.length>300)text=text.slice(0,300);out.push({conversationId:id,title:text});}function scan(node){if(!node||!node.querySelectorAll)return;var anchors=node.querySelectorAll("a[href]");for(var j=0;j<anchors.length;j++){var href=anchors[j].getAttribute("href")||"";if(!loose(href))continue;candidates++;add(fromHref(href),anchors[j].getAttribute("data-sidebar-item-label")||(anchors[j].textContent||""));}}scan(scope);if(root&&candidates===0)scan(document);var step="ok";if(out.length===0){if(!root)step="root";else if(candidates===0)step="links";else step="filtered";}return JSON.stringify({items:out,candidates:candidates,step:step,readyState:ready});}catch(e){return "{\"items\":[],\"candidates\":0,\"step\":\"root\",\"readyState\":\"missing\"}";}})()"#;
+
+const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[data-sidebar]")||document.querySelector("[data-gd-grok-sidebar]");if(!root){var link=document.querySelector("a[href*='/c/'],a[href*='/chat/']");if(link)root=link.closest("nav,aside,[role='navigation']")||link.parentElement;}if(!root)return "missing";var best=root;var nodes=root.querySelectorAll("*");var n=nodes.length;if(n>2000)n=2000;for(var i=0;i<n;i++){var el=nodes[i];if(el.scrollHeight>el.clientHeight+8&&el.scrollHeight>=best.scrollHeight)best=el;}if(best.scrollHeight<=best.clientHeight+8)return "end";var before=best.scrollTop|0;var step=best.clientHeight>0?Math.floor(best.clientHeight*0.85):160;if(step<80)step=80;best.scrollTop=before+step;if((best.scrollTop|0)===before)return "end";return "moved";}catch(e){return "error";}})()"#;
 
 const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
@@ -371,17 +373,24 @@ fn clean_conv(row: &Value) -> Option<Conv> {
     })
 }
 
-pub fn validate_dom(raw: &str) -> Vec<Conv> {
-    if raw.len() > MAX_EVAL {
-        return Vec::new();
+#[derive(Clone, Debug)]
+struct DomReport {
+    items: Vec<Conv>,
+    candidates: u32,
+    step: String,
+    ready: String,
+}
+
+fn dom_fail() -> DomReport {
+    DomReport {
+        items: Vec::new(),
+        candidates: 0,
+        step: "root".into(),
+        ready: "missing".into(),
     }
-    let value: Value = match serde_json::from_str(raw) {
-        Ok(value) => value,
-        Err(_) => return Vec::new(),
-    };
-    let Some(rows) = value.as_array() else {
-        return Vec::new();
-    };
+}
+
+fn items_from_rows(rows: &[Value]) -> Vec<Conv> {
     let mut items: Vec<Conv> = Vec::new();
     for row in rows {
         if items.len() >= MAX_PAGE {
@@ -394,6 +403,520 @@ pub fn validate_dom(raw: &str) -> Vec<Conv> {
         items.push(item);
     }
     items
+}
+
+fn normalize_ready(raw: &str) -> String {
+    match raw.trim().trim_matches('"') {
+        "loading" | "interactive" | "complete" => raw.trim().trim_matches('"').to_string(),
+        _ => "missing".into(),
+    }
+}
+
+fn normalize_step(raw: &str) -> String {
+    match raw {
+        "ok" | "links" | "filtered" | "root" => raw.to_string(),
+        _ => "root".into(),
+    }
+}
+
+/// Hidden-sidebar read. An array is the older shape. An object also carries
+/// the candidate count and which step found nothing. Ids stay in `items` only.
+fn parse_dom(raw: &str) -> DomReport {
+    if raw.is_empty() || raw.len() > MAX_EVAL {
+        return dom_fail();
+    }
+    let Ok(value) = serde_json::from_str::<Value>(raw) else {
+        return dom_fail();
+    };
+    if let Some(rows) = value.as_array() {
+        let items = items_from_rows(rows);
+        let candidates = rows.len().min(10_000) as u32;
+        let step = if !items.is_empty() {
+            "ok"
+        } else if candidates == 0 {
+            "links"
+        } else {
+            "filtered"
+        };
+        return DomReport {
+            items,
+            candidates,
+            step: step.into(),
+            ready: "missing".into(),
+        };
+    }
+    let Some(obj) = value.as_object() else {
+        return dom_fail();
+    };
+    let rows = obj.get("items").and_then(|entry| entry.as_array()).cloned().unwrap_or_default();
+    let items = items_from_rows(&rows);
+    let candidates = obj.get("candidates").and_then(|entry| entry.as_u64()).unwrap_or(0).min(10_000) as u32;
+    let mut step = normalize_step(obj.get("step").and_then(|entry| entry.as_str()).unwrap_or("root"));
+    if !items.is_empty() {
+        step = "ok".into();
+    } else if step == "ok" {
+        step = if candidates == 0 { "links".into() } else { "filtered".into() };
+    }
+    DomReport {
+        items,
+        candidates,
+        step,
+        ready: normalize_ready(obj.get("readyState").and_then(|entry| entry.as_str()).unwrap_or("")),
+    }
+}
+
+pub fn validate_dom(raw: &str) -> Vec<Conv> {
+    parse_dom(raw).items
+}
+
+#[derive(Clone, Debug)]
+struct Diag {
+    phase: String,
+    http: u16,
+    phase_set: bool,
+    ready: String,
+    error_name: String,
+    error_message: String,
+    dom_candidates: u32,
+    dom_step: String,
+    dom_ready: String,
+    saw_dom: bool,
+}
+
+impl Default for Diag {
+    fn default() -> Self {
+        Self {
+            phase: String::new(),
+            http: 0,
+            phase_set: false,
+            ready: String::new(),
+            error_name: String::new(),
+            error_message: String::new(),
+            dom_candidates: 0,
+            dom_step: "root".into(),
+            dom_ready: "missing".into(),
+            saw_dom: false,
+        }
+    }
+}
+
+static DIAG: Mutex<Diag> = Mutex::new(Diag {
+    phase: String::new(),
+    http: 0,
+    phase_set: false,
+    ready: String::new(),
+    error_name: String::new(),
+    error_message: String::new(),
+    dom_candidates: 0,
+    dom_step: String::new(),
+    dom_ready: String::new(),
+    saw_dom: false,
+});
+
+fn diag() -> std::sync::MutexGuard<'static, Diag> {
+    DIAG.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+fn reset_diag() {
+    *diag() = Diag::default();
+}
+
+fn set_diag_phase(phase: &str, http: u16) {
+    let mut slot = diag();
+    slot.phase = match phase {
+        "not on grok.com" | "request pending" | "http" | "error" | "bad shape" | "" => phase.to_string(),
+        _ => "error".into(),
+    };
+    slot.http = if slot.phase == "http" && (100..=599).contains(&http) {
+        http
+    } else {
+        0
+    };
+    slot.phase_set = true;
+}
+
+fn note_error(name: &str, message: &str) {
+    let name = clean_error_name(name);
+    let message = clip_error_message(message);
+    if name.is_empty() && message.is_empty() {
+        return;
+    }
+    let mut slot = diag();
+    if slot.error_name.is_empty() {
+        slot.error_name = name;
+    }
+    if slot.error_message.is_empty() {
+        slot.error_message = message;
+    }
+}
+
+fn note_dom(report: &DomReport) {
+    let mut slot = diag();
+    if !slot.saw_dom || report.candidates > slot.dom_candidates {
+        slot.dom_candidates = report.candidates;
+    }
+    let better = !slot.saw_dom || step_rank(&report.step) > step_rank(&slot.dom_step);
+    if better {
+        slot.dom_step = report.step.clone();
+    }
+    if report.ready != "missing" {
+        slot.dom_ready = report.ready.clone();
+    }
+    slot.saw_dom = true;
+}
+
+fn step_rank(step: &str) -> u8 {
+    match step {
+        "ok" => 3,
+        "filtered" => 2,
+        "links" => 1,
+        _ => 0,
+    }
+}
+
+fn clean_error_name(raw: &str) -> String {
+    let text = raw.trim();
+    if text.is_empty() || text.len() > 40 {
+        return String::new();
+    }
+    let mut chars = text.chars();
+    if !chars.next().is_some_and(|ch| ch.is_ascii_alphabetic()) {
+        return String::new();
+    }
+    if text.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+        text.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// Keep a thrown error's text short. Drop URLs and long digit-runs so a
+/// message cannot carry a conversation id, a header, or a token.
+fn clip_error_message(raw: &str) -> String {
+    let clipped = clip_chars(&strip_controls(raw), 120);
+    let chars: Vec<char> = clipped.chars().collect();
+    let mut out = String::new();
+    let mut index = 0;
+    while index < chars.len() {
+        if starts_with_ignore_ascii(&chars[index..], "https://") || starts_with_ignore_ascii(&chars[index..], "http://") {
+            while index < chars.len() && !chars[index].is_whitespace() {
+                index += 1;
+            }
+            continue;
+        }
+        if starts_with_ignore_ascii(&chars[index..], "bearer ") {
+            index += "bearer ".len();
+            while index < chars.len() && !chars[index].is_whitespace() {
+                index += 1;
+            }
+            continue;
+        }
+        let start = index;
+        while index < chars.len() && (chars[index].is_ascii_alphanumeric() || chars[index] == '_' || chars[index] == '-') {
+            index += 1;
+        }
+        let run = index - start;
+        if run == 0 {
+            out.push(chars[index]);
+            index += 1;
+            continue;
+        }
+        let has_digit = chars[start..index].iter().any(|ch| ch.is_ascii_digit());
+        if run >= 24 || (run >= 8 && has_digit) {
+            continue;
+        }
+        for ch in &chars[start..index] {
+            out.push(*ch);
+        }
+    }
+    let out = out.trim().to_string();
+    let lower = out.to_ascii_lowercase();
+    if lower.contains("cookie") || lower.contains("authorization") || lower.contains("set-cookie") {
+        String::new()
+    } else {
+        out
+    }
+}
+
+fn starts_with_ignore_ascii(chars: &[char], prefix: &str) -> bool {
+    let prefix: Vec<char> = prefix.chars().collect();
+    if chars.len() < prefix.len() {
+        return false;
+    }
+    chars[..prefix.len()]
+        .iter()
+        .zip(prefix.iter())
+        .all(|(have, want)| have.to_ascii_lowercase() == *want)
+}
+
+fn script_error_fields(raw: &str) -> (String, String) {
+    let Ok(value) = serde_json::from_str::<Value>(raw) else {
+        return (String::new(), String::new());
+    };
+    let name = value.get("errorName").and_then(|entry| entry.as_str()).unwrap_or("");
+    let message = value.get("errorMessage").and_then(|entry| entry.as_str()).unwrap_or("");
+    (clean_error_name(name), clip_error_message(message))
+}
+
+struct DumpFields<'a> {
+    phase: &'a str,
+    http: u16,
+    probe: &'a str,
+    paths: &'a [String],
+    conversations: &'a str,
+    dom_candidates: u32,
+    dom_step: &'a str,
+    ready: &'a str,
+    error_name: &'a str,
+    error_message: &'a str,
+}
+
+fn dump_line(fields: &DumpFields<'_>) -> String {
+    let paths: Vec<&str> = fields
+        .paths
+        .iter()
+        .filter_map(|path| clean_rest_path(path).map(|_| path.as_str()))
+        .take(40)
+        .collect();
+    let probe = match fields.probe {
+        "ok" | "not on grok.com" | "error" => fields.probe,
+        _ => "error",
+    };
+    let conversations = if fields.conversations == "seen" { "seen" } else { "not seen" };
+    let step = match fields.dom_step {
+        "ok" | "links" | "filtered" | "root" => fields.dom_step,
+        _ => "root",
+    };
+    let ready = match fields.ready {
+        "loading" | "interactive" | "complete" => fields.ready,
+        _ => "missing",
+    };
+    json!({
+        "phase": fields.phase,
+        "http": fields.http,
+        "probe": probe,
+        "paths": paths,
+        "conversations": conversations,
+        "domCandidates": fields.dom_candidates,
+        "domStep": step,
+        "readyState": ready,
+        "errorName": fields.error_name,
+        "errorMessage": fields.error_message,
+    })
+    .to_string()
+}
+
+fn history_dump_path() -> Option<std::path::PathBuf> {
+    let raw = std::env::var("GD_HISTORY_DUMP").ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let path = std::path::PathBuf::from(trimmed);
+    if !path.is_absolute() {
+        return None;
+    }
+    if path.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
+        return None;
+    }
+    if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+        if name == "auth.json" {
+            return None;
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let grok = std::path::PathBuf::from(home).join(".grok");
+        if path.starts_with(&grok) {
+            return None;
+        }
+    }
+    Some(path)
+}
+
+fn append_dump_line(path: &std::path::Path, line: &str) {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() && std::fs::create_dir_all(parent).is_err() {
+            return;
+        }
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let Ok(mut file) = options.open(path) else {
+        return;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    let mut body = line.to_string();
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    let _ = std::io::Write::write_all(&mut file, body.as_bytes());
+}
+
+fn probe_dump(app: &AppHandle) -> (String, Vec<String>, String) {
+    let raw = eval_chat(app, PROBE_SCRIPT.to_string());
+    if raw.is_empty() {
+        return ("error".into(), Vec::new(), "not seen".into());
+    }
+    let validated = validate_probe(&raw);
+    let Ok(value) = serde_json::from_str::<Value>(&validated) else {
+        return ("error".into(), Vec::new(), "not seen".into());
+    };
+    let probe = if value.get("status").and_then(|entry| entry.as_str()) == Some("ok") {
+        "ok"
+    } else {
+        "error"
+    };
+    let mut paths = Vec::new();
+    if let Some(list) = value.get("paths").and_then(|entry| entry.as_array()) {
+        for entry in list {
+            if paths.len() >= 40 {
+                break;
+            }
+            let Some(text) = entry.as_str() else { continue };
+            if let Some(path) = clean_rest_path(text) {
+                paths.push(path);
+            }
+        }
+    }
+    let seen = if value.get("conversations").and_then(|entry| entry.as_bool()) == Some(true) {
+        "seen"
+    } else {
+        "not seen"
+    };
+    (probe.into(), paths, seen.into())
+}
+
+fn record_dump(app: &AppHandle) {
+    let Some(path) = history_dump_path() else {
+        return;
+    };
+    let on_grok = chat_on_grok(app);
+    let need_dom = on_grok && !diag().saw_dom;
+    if need_dom {
+        let _ = read_dom(app);
+    }
+    let snap = diag().clone();
+    let (probe, paths, conversations) = if on_grok {
+        probe_dump(app)
+    } else {
+        ("not on grok.com".into(), Vec::new(), "not seen".into())
+    };
+    let (phase, http) = if snap.phase_set {
+        (snap.phase.clone(), snap.http)
+    } else {
+        let cached = noted_reason();
+        (cached.phase.to_string(), cached.http)
+    };
+    let ready = if snap.dom_ready != "missing" {
+        snap.dom_ready.clone()
+    } else if matches!(snap.ready.as_str(), "loading" | "interactive" | "complete") {
+        snap.ready.clone()
+    } else {
+        "missing".into()
+    };
+    let line = dump_line(&DumpFields {
+        phase: &phase,
+        http,
+        probe: &probe,
+        paths: &paths,
+        conversations: &conversations,
+        dom_candidates: snap.dom_candidates,
+        dom_step: &snap.dom_step,
+        ready: &ready,
+        error_name: &snap.error_name,
+        error_message: &snap.error_message,
+    });
+    append_dump_line(&path, &line);
+}
+
+struct DumpGuard<'a> {
+    app: &'a AppHandle,
+}
+
+impl Drop for DumpGuard<'_> {
+    fn drop(&mut self) {
+        record_dump(self.app);
+    }
+}
+
+/// Poll the chat URL and document.readyState. A load or a route change asks
+/// the ui webview to pull again. Nothing is installed in the grok.com page.
+pub fn start_watch(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut prev_key = String::new();
+        let mut prev_ready = String::new();
+        let mut burst = 0u8;
+        loop {
+            std::thread::sleep(Duration::from_millis(1500));
+            let Some(key) = chat_location(&app) else {
+                prev_key.clear();
+                prev_ready.clear();
+                burst = 0;
+                continue;
+            };
+            let ready = read_ready(&app);
+            let (next, fire) = watch_decision(&prev_key, &key, &prev_ready, &ready, burst);
+            prev_key = key;
+            prev_ready = ready;
+            burst = next;
+            if fire {
+                let _ = app.emit_to(crate::layout::UI, "gd-history-retry", ());
+            }
+        }
+    });
+}
+
+fn chat_location(app: &AppHandle) -> Option<String> {
+    let webview = app.get_webview(CHAT)?;
+    let url = webview.url().ok()?;
+    if url.scheme() != "https" {
+        return None;
+    }
+    let host = url.host_str()?.to_ascii_lowercase();
+    if host != "grok.com" && host != "www.grok.com" {
+        return None;
+    }
+    Some(format!("{host}{}", url.path()))
+}
+
+fn watch_decision(prev_key: &str, key: &str, prev_ready: &str, ready: &str, burst: u8) -> (u8, bool) {
+    let navigated = !key.is_empty() && key != prev_key;
+    let loaded = ready != prev_ready && (ready == "complete" || ready == "interactive");
+    let mut next = if navigated || loaded { 4 } else { burst };
+    let fire = next > 0 && (ready == "complete" || ready == "interactive");
+    if fire {
+        next = next.saturating_sub(1);
+    }
+    (next, fire)
+}
+
+fn read_ready(app: &AppHandle) -> String {
+    normalize_ready(&eval_chat(app, READY_SCRIPT.to_string()))
+}
+
+fn wait_until_ready(app: &AppHandle) -> String {
+    let mut state = read_ready(app);
+    for _ in 0..8 {
+        if state == "interactive" || state == "complete" {
+            let mut slot = diag();
+            slot.ready = state.clone();
+            return state;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        state = read_ready(app);
+    }
+    let mut slot = diag();
+    slot.ready = state.clone();
+    state
 }
 
 pub fn validate_inventory(raw: &str) -> Vec<InventoryEntry> {
@@ -832,10 +1355,17 @@ fn note_reason(reason: Reason) {
     if reason.phase.is_empty() {
         slot.last_phase.clear();
         slot.last_http = 0;
-        return;
+    } else {
+        slot.last_phase = reason.phase.to_string();
+        slot.last_http = reason.http;
     }
-    slot.last_phase = reason.phase.to_string();
-    slot.last_http = reason.http;
+    drop(slot);
+    set_diag_phase(reason.phase, reason.http);
+    if reason.phase.is_empty() {
+        let mut diag_slot = diag();
+        diag_slot.error_name.clear();
+        diag_slot.error_message.clear();
+    }
 }
 
 fn noted_reason() -> Reason {
@@ -914,6 +1444,8 @@ pub fn validate_probe(raw: &str) -> String {
 fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
     let started = eval_chat(app, phase1_script(search, token));
     if started != "started" {
+        let (name, message) = script_error_fields(&started);
+        note_error(&name, &message);
         return Fetch::Fail(reason_phase("error"));
     }
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -921,6 +1453,7 @@ fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
     while Instant::now() < deadline {
         let body = eval_chat(app, PHASE2.to_string());
         if body.is_empty() {
+            note_error("Error", "");
             return Fetch::Fail(reason_phase("error"));
         }
         let pending = serde_json::from_str::<Value>(&body).ok().and_then(|value| {
@@ -930,13 +1463,17 @@ fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
             std::thread::sleep(Duration::from_millis(80));
             continue;
         }
+        let (name, message) = script_error_fields(&body);
+        note_error(&name, &message);
         return validate_pull(&body);
     }
     Fetch::Fail(reason_phase("request pending"))
 }
 
 fn read_dom(app: &AppHandle) -> Vec<Conv> {
-    validate_dom(&eval_chat(app, DOM_SCRIPT.to_string()))
+    let report = parse_dom(&eval_chat(app, DOM_SCRIPT.to_string()));
+    note_dom(&report);
+    report.items
 }
 
 fn scroll_dom(app: &AppHandle) -> &'static str {
@@ -1030,8 +1567,11 @@ fn title_filter_list(reason: Reason) -> String {
 
 #[tauri::command]
 pub fn history_list(app: AppHandle, search: String, page_token: String) -> Result<String, String> {
-    let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+    let _pull = PULL.lock().unwrap_or_else(|err| err.into_inner());
+    reset_diag();
+    let _dump = DumpGuard { app: &app };
     if !chat_on_grok(&app) {
+        set_diag_phase("not on grok.com", 0);
         return Ok(finish(
             "off_host",
             "none",
@@ -1040,13 +1580,23 @@ pub fn history_list(app: AppHandle, search: String, page_token: String) -> Resul
             reason_phase("not on grok.com"),
         ));
     }
+    wait_until_ready(&app);
     let search = clean_search(&search);
     let token = clean_token(&page_token);
     // "dom" is our paging word. It is never sent to the list endpoint.
     if token == "dom" {
         return Ok(adopt_dom(&app, 1, false, noted_reason()));
     }
-    let fetched = fetch_api(&app, &search, &token);
+    let mut fetched = fetch_api(&app, &search, &token);
+    if matches!(fetched, Fetch::Fail(Reason { phase: "error", .. })) {
+        let ready = diag().ready.clone();
+        if ready == "loading" || ready == "missing" {
+            let again = wait_until_ready(&app);
+            if again == "interactive" || again == "complete" {
+                fetched = fetch_api(&app, &search, &token);
+            }
+        }
+    }
     match fetched {
         Fetch::Page(items, next) => {
             let next = if next == token || next == "dom" { String::new() } else { next };
@@ -1416,7 +1966,90 @@ mod tests {
         assert!(PROBE_SCRIPT.contains("/rest/"));
         assert!(DOM_SCROLL.contains("[data-sidebar]"));
         assert!(DOM_SCRIPT.contains("data-sidebar-item-label"));
+        assert!(DOM_SCRIPT.contains("candidates"));
+        assert!(DOM_SCRIPT.contains("readyState"));
+        assert!(READY_SCRIPT.contains("readyState"));
+        assert!(!DOM_SCRIPT.contains("addEventListener"));
+        assert!(!READY_SCRIPT.contains("addEventListener"));
+        assert!(!DOM_SCROLL.contains("addEventListener"));
+        assert!(!PHASE1_TAIL.contains("addEventListener"));
+        assert!(!PHASE1_TAIL.contains("headers"));
+        assert!(!PHASE1_TAIL.contains("authorization"));
+        assert!(!PHASE1_TAIL.contains("document.cookie"));
         assert!(!DOM_SCROLL.contains("statsig"));
         assert!(!PROBE_SCRIPT.contains("statsig"));
+    }
+
+    #[test]
+    fn dom_report_names_the_step_and_keeps_ids_out_of_the_count() {
+        let root = parse_dom(r#"{"items":[],"candidates":0,"step":"root","readyState":"loading"}"#);
+        assert!(root.items.is_empty());
+        assert_eq!(root.step, "root");
+        assert_eq!(root.candidates, 0);
+        assert_eq!(root.ready, "loading");
+        let filtered = parse_dom(
+            r#"{"items":[{"conversationId":"short","title":"Secret chat"}],"candidates":4,"step":"ok","readyState":"complete","cookie":"nope"}"#,
+        );
+        assert!(filtered.items.is_empty());
+        assert_eq!(filtered.step, "filtered");
+        assert_eq!(filtered.candidates, 4);
+        let kept = parse_dom(
+            r#"{"items":[{"conversationId":"abcd1234","title":"Plans"}],"candidates":1,"step":"links","readyState":"complete"}"#,
+        );
+        assert_eq!(kept.items.len(), 1);
+        assert_eq!(kept.step, "ok");
+        let legacy = validate_dom(r#"[{"conversationId":"abcd1234","title":"Plans"}]"#);
+        assert_eq!(legacy.len(), 1);
+    }
+
+    #[test]
+    fn dump_line_is_counts_and_phases_only() {
+        let message = clip_error_message("Failed to fetch https://grok.com/c/abcd1234efgh?token=secret bearer abcdefghijklmnop");
+        assert!(message.contains("Failed to fetch"));
+        assert!(!message.contains("abcd1234"));
+        assert!(!message.contains("secret"));
+        assert!(!message.contains("https://"));
+        assert!(!message.contains("bearer"));
+        assert_eq!(clip_error_message("cookie=session"), "");
+        assert_eq!(clean_error_name("TypeError"), "TypeError");
+        assert_eq!(clean_error_name("Bad Name"), "");
+        let paths = vec!["/rest/app-chat/conversations".to_string(), "/rest/../secret".to_string()];
+        let line = dump_line(&DumpFields {
+            phase: "error",
+            http: 0,
+            probe: "ok",
+            paths: &paths,
+            conversations: "seen",
+            dom_candidates: 3,
+            dom_step: "links",
+            ready: "complete",
+            error_name: "TypeError",
+            error_message: &message,
+        });
+        let value: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(value["phase"], "error");
+        assert_eq!(value["http"], 0);
+        assert_eq!(value["probe"], "ok");
+        assert_eq!(value["paths"][0], "/rest/app-chat/conversations");
+        assert_eq!(value["paths"].as_array().unwrap().len(), 1);
+        assert_eq!(value["conversations"], "seen");
+        assert_eq!(value["domCandidates"], 3);
+        assert_eq!(value["domStep"], "links");
+        assert_eq!(value["readyState"], "complete");
+        assert_eq!(value["errorName"], "TypeError");
+        assert!(value.get("title").is_none());
+        assert!(value.get("conversationId").is_none());
+        assert!(value.get("cookie").is_none());
+        assert!(!line.contains("abcd1234"));
+        assert!(!line.contains("secret"));
+        let (burst, fire) = watch_decision("", "grok.com/", "", "complete", 0);
+        assert!(fire);
+        assert_eq!(burst, 3);
+        let (held, still) = watch_decision("grok.com/", "grok.com/", "loading", "loading", 4);
+        assert!(!still);
+        assert_eq!(held, 4);
+        let (done, quiet) = watch_decision("grok.com/", "grok.com/", "complete", "complete", 0);
+        assert!(!quiet);
+        assert_eq!(done, 0);
     }
 }
