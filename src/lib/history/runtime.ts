@@ -1,5 +1,6 @@
 // Asks Rust to pull history. The grok.com page is never given a way to call us.
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { emptyHistory, parseHistoryPayload, parseInventory, type HistoryView } from "./model";
 
 const listeners = new Set<() => void>();
@@ -33,6 +34,8 @@ export function refreshHistory(nextSearch: string, pageToken = ""): Promise<void
         ...view,
         status: "unavailable",
         source: "none",
+        reason: "error",
+        httpStatus: 0,
         items: pageToken ? view.items : [],
         groups: pageToken ? view.groups : [],
         nextPageToken: "",
@@ -57,6 +60,24 @@ export function refreshInventory(): Promise<void> {
 export function loadMoreHistory(): Promise<void> {
   if (!view.nextPageToken) return Promise.resolve();
   return refreshHistory(search, view.nextPageToken);
+}
+
+export function reloadHistory(): Promise<void> {
+  return refreshHistory(search, "");
+}
+
+let retryListening = false;
+
+/** Rust polls the chat page's load and route. This only refreshes our list. */
+export function listenForHistoryRetry(): void {
+  if (retryListening) return;
+  retryListening = true;
+  void listen("gd-history-retry", () => {
+    void refreshHistory(search, "");
+    void refreshInventory();
+  }).catch(() => {
+    retryListening = false;
+  });
 }
 
 function enqueue(task: () => Promise<void>): Promise<void> {

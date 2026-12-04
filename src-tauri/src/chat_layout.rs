@@ -197,6 +197,13 @@ mod tests {
         assert!(js.contains("--grok-table-max-width"));
         assert!(js.contains("MutationObserver"));
         assert!(js.contains("data-sidebar-item-label"));
+        assert!(js.contains("visibility: hidden"));
+        assert!(js.contains("width: 280px"));
+        assert!(js.contains("height: 100vh"));
+        assert!(!js.contains("display: none"));
+        assert!(!js.contains("display:none"));
+        assert!(!js.contains("width: 0"));
+        assert!(!js.contains("--x-width: 0"));
         assert!(!js.contains("__TAURI"));
         assert!(!js.contains("invoke("));
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
@@ -170,6 +171,8 @@
       </button>
     </div>
   </div>
+
+  <HistoryDiagnostics />
 
   <ShortcutSettings />
 

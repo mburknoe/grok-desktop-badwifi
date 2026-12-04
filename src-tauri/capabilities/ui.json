@@ -32,6 +32,7 @@
     "allow-themes-open-folder",
     "allow-plugins-open-folder",
     "allow-history-list",
+    "allow-history-probe",
     "allow-history-inventory",
     "allow-history-click",
     "allow-history-open",

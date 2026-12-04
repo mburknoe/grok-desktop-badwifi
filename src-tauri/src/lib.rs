@@ -47,6 +47,7 @@ pub fn run() {
             ext::themes_open_folder,
             ext::plugins_open_folder,
             history::history_list,
+            history::history_probe,
             history::history_inventory,
             history::history_click,
             history::history_open,
@@ -58,9 +59,11 @@ pub fn run() {
             schedule::schedules_result,
         ])
         .setup(|app| {
+            history::note_main_thread();
             layout::build(app.handle())?;
             commands::updates::updates_start(app.handle().clone());
             app.manage(schedule::start(app.handle().clone()));
+            history::start_watch(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
