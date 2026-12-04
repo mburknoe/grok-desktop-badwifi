@@ -51,14 +51,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-005 Local organization
-- **Status**: review
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: Pin, colorize, rename, and folder/container chats and terminal sessions. Local store only at first.
 - **Human**: Colored chat won’t show on official web or other PCs until sync exists.
 - **Architect**: Task: `tasks/F-005.md` (branch `f005-local-org`). No known grok.com chat-list source, so visited conversations (URL + title) are tracked locally and shown beside Terminal sessions. Acceptance: pin, rename, color, and folders work for both kinds and survive restart; removing a folder never deletes items. F-011 extends this with the full grok.com history.
-  Architect review (Dec 2): Feature passed on gpu1. Rebase onto main (F-004) and include org rows in the sidebar keyboard tree.
   Worker: Pins, folders, and colors stay on this device, and those rows are in the sidebar keyboard list.
-- **Updated**: 2026-12-02
+  Architect review (Dec 3): Verified on gpu1 after rebase onto F-003, CI green on Linux and Windows. Pin, color, rename, folders and folder collapse work for Terminal and visited chats and survive restart; Esc, arrows, Enter and Tab walk the pinned, folder and recent rows; no keystrokes reached the grok.com composer. Merged as edcc3f8.
+- **Updated**: 2026-12-03
 
 ## F-006 Auto-updates
 - **Status**: in progress
@@ -69,12 +69,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-007 Plugin + theme system
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: grok-cli
 - **Desc**: Support additional themes (token overrides) and simple plugins (extra panels/commands). Ayu-dark already built-in.
 - **Human**: Robust theming required.
-- **Architect**: 
-- **Updated**: 2026-12-02
+- **Architect**: Task: `tasks/F-007.md` (branch `f007-themes`). Token-driven theming per DESIGN.md: a `system` theme, user theme files validated in Rust, then declarative plugin manifests (themes and commands only, no plugin code). Acceptance: a dropped-in theme applies live and survives restart, hostile files are rejected quietly, built-in themes unchanged, no color literals outside `tokens.css`.
+- **Updated**: 2026-12-03
 
 ## F-008 Scheduled tasks
 - **Status**: todo
@@ -103,9 +103,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-011 Native sidebar parity
-- **Status**: todo
+- **Status**: in progress
 - **Owner**: grok-cli
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
-- **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Starts after F-005 merges; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path.
-- **Updated**: 2026-12-02
+- **Architect**: Task: `tasks/F-011.md` (branch `f011-sidebar-parity`). Started after F-005 merged; it extends F-005's store and sidebar. Design: `ARCHITECTURE.md` (Native sidebar parity). Acceptance: (1) the full history appears, with paging and search; (2) every grok.com sidebar element is reachable natively; (3) pins, colors, folders and keyboard nav apply to history items; (4) no features are removed; (5) it fails safe to the visited list or the "Show grok.com sidebar" path. Also carries one F-004 fix: Esc and the app chords must work from the Terminal composer (see task).
+- **Updated**: 2026-12-03
