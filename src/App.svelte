@@ -289,7 +289,7 @@
       <ChatView />
     {/if}
     <StatusLine
-      sessionId={usageMode !== "off" && view === "terminal" ? active?.acpSessionId ?? null : null}
+      sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
       tip={collapsed ? usageTip : ""}
     />
   </main>
