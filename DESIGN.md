@@ -119,10 +119,10 @@ The current design target is [`docs/design/target/00-overview.png`](docs/design/
 
 Default usage is the sidebar bar, which becomes a ring when the sidebar is collapsed. The title-bar pill remains an option.
 
+Adopted in F-018: the collapsed-sidebar icon rail, and the two-column View settings section (formerly Appearance).
+
 Open proposals in these mockups:
 
-- A collapsed-sidebar icon rail
-- A two-column View settings section (rename Appearance to View)
 - grok.com's own user message bubble is allowed in the themed chat pane
 - Sidebar rows at about 32–34px, tighter than the current 44px rows
 

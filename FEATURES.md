@@ -174,3 +174,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Medium difficulty, so it's scheduled after alpha. It builds on the F-010 CSS-only injection: map our theme tokens onto grok.com's CSS variables, re-apply on theme change without an IPC bridge, and fail safe to the stock look if grok.com's markup changes. The main risk is grok.com UI changes breaking selectors, so keep the overrides variable-based and small.
 - **Updated**: 2026-12-04
 
+
+## F-018 North-star chrome polish
+- **Status**: review
+- **Owner**: Claude Code
+- **Desc**: Native chrome matches the target mockups: sidebar rows, icons, chevrons, New chat, pins, account footer, collapsed icon rail, and Settings "View".
+- **Human**: 
+- **Architect**: Task: `tasks/F-018.md`.
+  Worker: Chrome matches the mockups; the account row shows only signed-in/out state because the app has no name or plan source.
+- **Updated**: 2026-12-05

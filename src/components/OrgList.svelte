@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import Icon from "./Icon.svelte";
   import { registerSidebar } from "../lib/sidebarBridge";
   import { setSidebarActive } from "../lib/shortcutStore";
   import {
@@ -77,6 +78,8 @@
   let newFolderEl = $state<HTMLInputElement | null>(null);
   let history = $state<HistoryView>(historySnapshot());
   let query = $state("");
+  // The box stays out of the way until the header or rail search button asks for it.
+  let searchOpen = $state(false);
   let sentinel = $state<HTMLElement | null>(null);
   let liveQuery = "";
 
@@ -86,7 +89,10 @@
   let root = $state<HTMLElement | null>(null);
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
 
-  let tree = $derived<TreeModel>(composeSidebar(store, history, query));
+  let tree = $derived.by<TreeModel>(() => {
+    const full = composeSidebar(store, history, query);
+    return searchOpen ? full : { ...full, top: full.top?.filter((link) => link.kind !== "search") };
+  });
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
@@ -186,6 +192,21 @@
     }, 300);
   }
 
+  async function openSearch() {
+    searchOpen = true;
+    await tick();
+    document.getElementById("gd-history-search")?.focus();
+  }
+
+  function closeSearch() {
+    searchOpen = false;
+    if (searchTimer) clearTimeout(searchTimer);
+    const searched = liveQuery !== "";
+    query = "";
+    liveQuery = "";
+    if (searched) void refreshHistory("", "", "search");
+  }
+
   function retryHistory(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
@@ -235,11 +256,8 @@
     void focusCurrent();
   }
 
-  function initials(label: string): string {
-    const parts = label.trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
-    if (parts.length === 0) return "";
-    if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-    return (parts[0].slice(0, 1) + parts[1].slice(0, 1)).toUpperCase();
+  function initial(label: string): string {
+    return label.match(/[A-Za-z0-9]/)?.[0].toUpperCase() ?? "";
   }
 
   function slot(value: number | undefined): string {
@@ -274,7 +292,8 @@
   }
 
   function command(id: string) {
-    if (id === "sidebar.up") go("up");
+    if (id === "sidebar.search") void openSearch();
+    else if (id === "sidebar.up") go("up");
     else if (id === "sidebar.down") go("down");
     else if (id === "sidebar.left") go("left");
     else if (id === "sidebar.right") go("right");
@@ -432,6 +451,15 @@
           bind:value={query}
           onclick={(event) => event.stopPropagation()}
           oninput={scheduleSearch}
+          onkeydown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeSearch();
+          }}
+          onblur={() => {
+            if (!query.trim()) closeSearch();
+          }}
         />
       </div>
     {:else if row.key === "link:new-chat"}
@@ -447,11 +475,23 @@
           if (event.key === "Enter") event.preventDefault();
         }}
       >
-        <span class="plus" aria-hidden="true">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M6 2.5v7M2.5 6h7" />
-          </svg>
-        </span>
+        <span class="label">{row.label}</span>
+        <span class="plus" aria-hidden="true"><Icon name="plus" size={14} /></span>
+      </div>
+    {:else if row.key === "link:imagine" || row.key === "link:library"}
+      <div
+        class="navrow primary"
+        role="treeitem"
+        aria-selected={i === index}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
+        <Icon name={row.key === "link:imagine" ? "imagine" : "library"} size={17} />
         <span class="label">{row.label}</span>
       </div>
     {:else if row.kind === "bot" || row.kind === "project"}
@@ -468,19 +508,19 @@
         }}
       >
         {#if row.kind === "bot"}
-          <span class="avatar" data-slot={slot(row.avatar)} aria-hidden="true">{initials(row.label)}</span>
+          <span class="avatar" data-slot={slot(row.avatar)} aria-hidden="true">{initial(row.label)}</span>
         {:else}
-          <span class="folder" data-slot={slot(row.avatar)} aria-hidden="true">{@render folderIcon()}</span>
+          <span class="folder" data-slot={slot(row.avatar)} aria-hidden="true"><Icon name="folder" /></span>
         {/if}
         <span class="label">{row.label}</span>
       </div>
     {:else}
       <div
         class="navrow"
-        class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "pinned" || row.kind === "recent"}
+        class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "recent"}
+        class:sub={row.kind === "hgroup" || row.kind === "recent"}
         class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "new" || row.kind === "more"}
-        class:header={row.depth === 0 && row.kind !== "link"}
-        class:child={row.depth === 1}
+        class:more-row={row.kind === "more"}
         class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
         role="treeitem"
         aria-selected={i === index}
@@ -493,12 +533,14 @@
           if (event.key === "Enter") event.preventDefault();
         }}
       >
+        <span class="label">{row.label}</span>
         {#if row.kind === "bots" || row.kind === "projects" || row.kind === "chats"}
           {@render chevron(!!row.expanded)}
+        {:else if row.kind === "more"}
+          {@render chevron(row.label === "Show less", "up")}
         {/if}
-        <span class="label">{row.label}</span>
       </div>
-      {#if row.kind === "chats" && historyQuiet}
+      {#if row.kind === "chats" && row.expanded && historyQuiet}
         <p class="empty">
           <span>History unavailable{historyNote ? ` ${historyNote}` : ""}</span>
           <button type="button" class="retry" onclick={retryHistory}>Retry</button>
@@ -557,7 +599,7 @@
   {@const item = itemById(row.itemId)}
   {#if item}
     <div
-      class="row hitrow nest"
+      class="row hitrow"
       class:on={rowActive(item)}
       role="treeitem"
       aria-selected={i === index}
@@ -592,7 +634,7 @@
         />
       {:else}
         <span class="title">{displayTitle(item)}</span>
-        {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned">{@render pinIcon()}</span>{/if}
+        {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
         {#if item.kind === "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
@@ -612,7 +654,7 @@
     </div>
   {:else if (row.group === "history" || row.group === "pinned") && row.itemId}
     <div
-      class="row hitrow nest"
+      class="row hitrow"
       class:on={view === "chat" && !!row.url && row.url === chatUrl}
       role="treeitem"
       aria-selected={i === index}
@@ -630,7 +672,7 @@
     >
       <span class="bar" style:background={labelVar(undefined)}></span>
       <span class="title">{row.label}</span>
-      {#if row.starred}<span class="pin" aria-label="Pinned">{@render pinIcon()}</span>{/if}
+      {#if row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
       <button
         type="button"
         class="more"
@@ -719,23 +761,10 @@
   <p class="note">Colors stay on this device. They will not show on grok.com or other computers.</p>
 {/snippet}
 
-{#snippet chevron(open: boolean)}
-  <svg class="chevron" class:open width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-    <path d="M4 2.5 8 6 4 9.5" />
-  </svg>
-{/snippet}
-
-{#snippet pinIcon()}
-  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-    <path d="M7 8.2V12.5" />
-    <path d="M4.2 2.2h5.6L9.2 5.2a2.6 2.6 0 0 1-4.4 0L4.2 2.2Z" />
-  </svg>
-{/snippet}
-
-{#snippet folderIcon()}
-  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
-    <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3l1.5 1.5H14A1.5 1.5 0 0 1 15.5 7v6.5A1.5 1.5 0 0 1 14 15H4a1.5 1.5 0 0 1-1.5-1.5v-8Z" />
-  </svg>
+{#snippet chevron(open: boolean, closed: "side" | "up" = "side")}
+  <span class="chevron" class:side={!open && closed === "side"} class:up={open && closed === "up"} aria-hidden="true">
+    <Icon name="chevron" size={14} />
+  </span>
 {/snippet}
 
 {#snippet kebab()}
@@ -766,7 +795,7 @@
     line-height: 20px;
     font-weight: 425;
   }
-  .navrow.tall { min-height: 32px; flex: none; }
+  .navrow.tall { min-height: 32px; flex: none; gap: 10px; padding: 0 10px; }
   .navrow .label {
     flex: 1;
     min-width: 0;
@@ -775,36 +804,48 @@
     white-space: nowrap;
   }
   .navrow.section {
-    min-height: 24px;
-    margin: 10px 0 2px;
-    padding: 0 8px;
-    font-size: 12px;
+    min-height: 28px;
+    flex: none;
+    margin: 12px 0 0;
+    padding: 0 10px;
+    font-size: 13px;
     line-height: 16px;
     font-weight: 650;
+  }
+  /* Date groups are quieter than section headers. */
+  .navrow.section.sub {
+    min-height: 24px;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 425;
     color: var(--ink-tertiary);
   }
-  .navrow.header { font-weight: 650; }
-  .navrow.child { padding-left: 12px; }
+  .navrow.primary { min-height: 34px; flex: none; gap: 10px; padding: 0 10px; color: var(--ink); font-weight: 525; }
+  .navrow.primary :global(svg) { color: var(--ink-secondary); }
+  .navrow.more-row { font-size: 13px; color: var(--ink-tertiary); }
   .navrow.cta {
+    min-height: 38px;
+    margin: 2px 0 8px;
+    padding: 0 5px 0 12px;
     border: 1px solid var(--border);
     border-radius: 999px;
+    background: var(--pane);
     color: var(--ink);
     font-weight: 525;
-    margin: 4px 0;
   }
   .plus {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     flex: none;
     display: grid;
     place-items: center;
     border-radius: 99px;
-    background: var(--accent);
+    background: var(--ink);
     color: var(--canvas);
   }
   .avatar, .folder {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     flex: none;
   }
   .avatar {
@@ -813,7 +854,7 @@
     border-radius: 99px;
     background: var(--avatar-1);
     color: var(--canvas);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 12px;
     font-weight: 650;
   }
@@ -823,6 +864,7 @@
   .avatar[data-slot="5"], .folder[data-slot="5"] { background: var(--avatar-5); color: var(--canvas); }
   .avatar[data-slot="6"], .folder[data-slot="6"] { background: var(--avatar-6); color: var(--canvas); }
   .folder {
+    width: 18px;
     display: grid;
     place-items: center;
     color: var(--avatar-1);
@@ -837,8 +879,6 @@
   .navrow:hover, .navrow.on { color: var(--ink); }
   .navrow.on { font-weight: 525; }
   .navrow:focus, .hitrow:focus { outline: 1px solid var(--border-strong); outline-offset: 2px; }
-  .hitrow.child { padding-left: 12px; }
-  .hitrow.nest { padding-left: 24px; }
   .folder-draft { margin: 8px 0 4px; }
   .menu p.label {
     margin: 0;
@@ -875,18 +915,22 @@
     gap: 8px;
     min-width: 0;
     min-height: 32px;
+    position: relative;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 10px;
+    border-radius: var(--radius-control);
     color: var(--ink-secondary);
     cursor: pointer;
   }
+  .row.on { background: var(--pane); }
   .pin {
     flex: none;
     display: grid;
     place-items: center;
     color: var(--ink-tertiary);
   }
-  .bar { width: 2px; height: 14px; flex: none; }
+  /* The color label sits in the gutter, so titles line up with the section headers. */
+  .bar { position: absolute; left: 4px; width: 2px; height: 14px; }
   .folder-name, .add, .more, .texty {
     background: none;
     border: 0;
@@ -923,9 +967,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chevron { flex: none; transition: transform 120ms ease; }
-  .chevron.open { transform: rotate(90deg); }
+  .chevron { flex: none; display: grid; color: var(--ink-tertiary); transition: transform 120ms ease; }
+  .chevron.side { transform: rotate(-90deg); }
+  .chevron.up { transform: rotate(180deg); }
+  /* Item actions overlay the right edge, leaving pins and tags flush until hover. */
   .more {
+    position: absolute;
+    right: 6px;
     flex: none;
     display: grid;
     place-items: center;
@@ -934,6 +982,8 @@
     opacity: 0;
   }
   .row:hover .more, .more:focus-visible { opacity: 1; }
+  .row:hover .pin, .row:hover .kind, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind { visibility: hidden; }
+  .row:hover .title { padding-right: 14px; }
   .add {
     margin: 10px 0 4px;
     font-size: 13px;

@@ -109,8 +109,10 @@
     <h1>Settings</h1>
   </header>
 
+  <div class="cols">
+  <div class="col">
   <div class="group">
-    <h2>Appearance</h2>
+    <h2>View</h2>
     <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
     <ThemePicker />
     <fieldset class="opt usage">
@@ -132,10 +134,6 @@
       </div>
     </fieldset>
   </div>
-
-  <PluginSettings />
-
-  <ScheduleSettings />
 
   <div class="group">
     <h2>Chat pane</h2>
@@ -199,6 +197,9 @@
     </div>
   </div>
 
+  </div>
+
+  <div class="col">
   <div class="group">
     <h2>Updates</h2>
     <p class="hint">New builds come from GitHub Releases for Windows and Linux.</p>
@@ -262,6 +263,13 @@
     </div>
   </div>
 
+  </div>
+  </div>
+
+  <PluginSettings />
+
+  <ScheduleSettings />
+
   <HistoryDiagnostics />
 
   <ShortcutSettings />
@@ -281,6 +289,9 @@
   }
   .back:hover { background: var(--pane); color: var(--ink); }
   .group { max-width: 460px; margin-bottom: 28px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 56px; max-width: 1140px; }
+  .col { min-width: 0; }
+  .cols .group { max-width: none; }
   h2 {
     margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
   }

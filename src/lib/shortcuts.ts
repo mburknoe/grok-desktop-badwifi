@@ -12,7 +12,7 @@ export interface Action {
   def: string;
 }
 
-export const GROUPS = ["Navigation", "Sidebar", "Terminal", "Appearance"] as const;
+export const GROUPS = ["Navigation", "Sidebar", "Terminal", "View"] as const;
 
 export const ACTIONS: readonly Action[] = [
   { id: "view.chat", label: "Open Chat", group: "Navigation", scope: "global", def: "Ctrl+1" },
@@ -32,8 +32,8 @@ export const ACTIONS: readonly Action[] = [
   { id: "terminal.prev", label: "Previous Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageUp" },
   { id: "terminal.focus", label: "Focus Terminal composer", group: "Terminal", scope: "global", def: "Ctrl+Shift+L" },
   { id: "schedule.pause", label: "Pause all scheduled tasks", group: "Terminal", scope: "global", def: "Ctrl+Shift+S" },
-  { id: "theme.cycle", label: "Cycle theme", group: "Appearance", scope: "global", def: "Ctrl+Shift+Y" },
-  { id: "usage.toggle", label: "Hide or show usage", group: "Appearance", scope: "global", def: "Ctrl+Shift+U" },
+  { id: "theme.cycle", label: "Cycle theme", group: "View", scope: "global", def: "Ctrl+Shift+Y" },
+  { id: "usage.toggle", label: "Hide or show usage", group: "View", scope: "global", def: "Ctrl+Shift+U" },
 ];
 
 let pluginActions: Action[] = [];

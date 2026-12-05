@@ -311,6 +311,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
       .filter((item): item is TreeItem => item !== null),
   }));
   const bots = botLinks(store, history, byId, query);
+  const fixed = fixedLinks(history.entries);
   const projects = projectLinks(history, query);
   return {
     pinned,
@@ -321,12 +322,9 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
       items: entry.items.filter(keep).map((item) => toTree(item, byId)),
     })),
     recent: grouped.recent.filter(keep).map((item) => toTree(item, byId)),
-    top: [
-      { id: "search", label: "Search", kind: "search" },
-      resolve("new-chat", "New chat", "https://grok.com/", history.entries),
-    ],
-    imagine: fixedLink("imagine", "Imagine", "https://grok.com/imagine", history.entries),
-    library: fixedLink("library", "Library", "https://grok.com/library", history.entries),
+    top: [fixed.newChat, { id: "search", label: "Search", kind: "search" }],
+    imagine: fixed.imagine,
+    library: fixed.library,
     bots,
     projects,
     history: historyGroups,
@@ -338,6 +336,15 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
       resolve("upgrade", "Upgrade", undefined, history.entries),
       resolve("sign-out", "Sign out", undefined, history.entries),
     ],
+  };
+}
+
+/** The entries the full sidebar and the collapsed rail both show. */
+export function fixedLinks(entries: InventoryEntry[]): { newChat: SideLink; imagine: SideLink; library: SideLink } {
+  return {
+    newChat: resolve("new-chat", "New chat", "https://grok.com/", entries),
+    imagine: fixedLink("imagine", "Imagine", "https://grok.com/imagine", entries),
+    library: fixedLink("library", "Library", "https://grok.com/library", entries),
   };
 }
 

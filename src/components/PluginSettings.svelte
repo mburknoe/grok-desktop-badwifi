@@ -54,7 +54,7 @@
           </div>
         {/each}
         {#if plugin.commands.length === 0}
-          <p class="hint">No commands. Themes from this plugin show under Appearance when it is on.</p>
+          <p class="hint">No commands. Themes from this plugin show under View when it is on.</p>
         {/if}
       </div>
       <button

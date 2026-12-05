@@ -1,5 +1,5 @@
 // Teams-style sidebar movement. Pure: the component applies the result and focuses the row.
-// Organization rows (pinned, folders, recent) sit in the Chats section.
+// Organization rows (pins, folders, recent) sit in the Chats section. Pins lead it, with no header.
 // A stub Chat row is only present when nothing has been organized yet.
 
 export interface TreeItem {
@@ -56,7 +56,6 @@ export interface TreeModel {
 export type RowKind =
   | "chats"
   | "chat"
-  | "pinned"
   | "folder"
   | "recent"
   | "item"
@@ -104,7 +103,6 @@ export interface Row {
 export interface Flags {
   chatsOpen: boolean;
   terminalOpen: boolean;
-  pinnedOpen: boolean;
   recentOpen: boolean;
   accountOpen?: boolean;
   otherOpen?: boolean;
@@ -146,19 +144,19 @@ export type Target =
   | { type: "show-grok" };
 
 export function defaultFlags(): Flags {
-  return { chatsOpen: true, terminalOpen: true, pinnedOpen: true, recentOpen: true };
+  return { chatsOpen: true, terminalOpen: true, recentOpen: true };
 }
 
 export function hasOrg(model: TreeModel): boolean {
   return model.pinned.length > 0 || model.folders.length > 0 || model.recent.length > 0;
 }
 
-function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?: string): Row {
+function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?: string, depth: 1 | 2 = 2): Row {
   return {
     key: `i:${item.id}`,
     kind: "item",
     section: "chats",
-    depth: 2,
+    depth,
     label: item.title || (item.kind === "terminal" ? "New session" : "Chat"),
     parentKey,
     itemId: item.id,
@@ -282,21 +280,7 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
         parentKey: "chats",
       });
     } else {
-      if (model.pinned.length > 0) {
-        rows.push({
-          key: "pinned",
-          kind: "pinned",
-          section: "chats",
-          depth: 1,
-          label: "Pinned",
-          parentKey: "chats",
-          collapsible: true,
-          expanded: flags.pinnedOpen,
-        });
-        if (flags.pinnedOpen) {
-          for (const item of model.pinned) rows.push(itemRow(item, "pinned", "pinned"));
-        }
-      }
+      for (const item of model.pinned) rows.push(itemRow(item, "chats", "pinned", undefined, 1));
       for (const folder of model.folders) {
         const key = `f:${folder.id}`;
         rows.push({
@@ -489,12 +473,11 @@ function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveR
     const child = firstChild(rebuilt, row.key);
     return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
   }
-  if (row.kind === "chats" || row.kind === "terminal" || row.kind === "pinned" || row.kind === "recent") {
+  if (row.kind === "chats" || row.kind === "terminal" || row.kind === "recent") {
     const next: Flags = {
       ...flags,
       chatsOpen: row.kind === "chats" ? true : flags.chatsOpen,
       terminalOpen: row.kind === "terminal" ? true : flags.terminalOpen,
-      pinnedOpen: row.kind === "pinned" ? true : flags.pinnedOpen,
       recentOpen: row.kind === "recent" ? true : flags.recentOpen,
     };
     const rebuilt = buildRows(model, next);
@@ -525,10 +508,7 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     const next = setSection(flags, which, false);
     return { flags: next, index: indexForKey(buildRows(model, next), which, index) };
   }
-  if (row.kind === "item" && row.group === "pinned") {
-    const next = { ...flags, pinnedOpen: false };
-    return { flags: next, index: indexForKey(buildRows(model, next), "pinned", index) };
-  }
+  if (row.kind === "item" && row.group === "pinned") return collapseChats(model, flags);
   if (row.kind === "item" && row.group === "recent") {
     const next = { ...flags, recentOpen: false };
     return { flags: next, index: indexForKey(buildRows(model, next), "recent", index) };
@@ -559,13 +539,9 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     }
     return collapseChats(model, flags);
   }
-  if (row.kind === "pinned" || row.kind === "recent") {
+  if (row.kind === "recent") {
     if (row.expanded) {
-      const next = {
-        ...flags,
-        pinnedOpen: row.kind === "pinned" ? false : flags.pinnedOpen,
-        recentOpen: row.kind === "recent" ? false : flags.recentOpen,
-      };
+      const next = { ...flags, recentOpen: false };
       return { flags: next, index: indexForKey(buildRows(model, next), row.key, index) };
     }
     return collapseChats(model, flags);
