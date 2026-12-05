@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { avatarSlot, composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
+import { parseSections } from "../src/lib/sidebarSections.ts";
 import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
 
 const hostile = JSON.stringify({
@@ -269,4 +270,30 @@ const moreIndex = shortRows.findIndex((row) => row.key === "chats:more");
 const moved = move(longModel, { flags: defaultFlags(), index: moreIndex }, "right");
 assert.equal(moved.flags.chatsMore, true);
 
+// Bots, Projects and Chats collapse on their own.
+{
+  const start = buildRows(longModel, defaultFlags());
+  for (const key of ["bots", "projects", "chats"] as const) {
+    const index = start.findIndex((row) => row.key === key);
+    assert.equal(start[index]?.collapsible, true, key);
+    assert.equal(start[index]?.expanded, true, key);
+    const closed = move(longModel, { flags: defaultFlags(), index }, "left");
+    const rows = buildRows(longModel, closed.flags);
+    assert.equal(rows[closed.index]?.key, key);
+    assert.equal(rows[closed.index]?.expanded, false, key);
+    assert.equal(rows.some((row) => row.parentKey === key), false, key);
+    const reopened = move(longModel, closed, "right");
+    assert.equal(buildRows(longModel, reopened.flags).some((row) => row.parentKey === key), true, key);
+    // Persisted state round-trips.
+    assert.equal(parseSections(JSON.stringify(closed.flags))[`${key}Open`], false, key);
+  }
+  const bot = start.findIndex((row) => row.kind === "bot");
+  const fromChild = move(longModel, { flags: defaultFlags(), index: bot }, "left");
+  assert.equal(fromChild.flags.botsOpen, false);
+  assert.equal(buildRows(longModel, fromChild.flags)[fromChild.index]?.key, "bots");
+  const allOpen = { botsOpen: true, projectsOpen: true, chatsOpen: true };
+  assert.deepEqual(parseSections(null), allOpen);
+  assert.deepEqual(parseSections("not json"), allOpen);
+  assert.deepEqual(parseSections("null"), allOpen);
+}
 console.log("check-history: ok");

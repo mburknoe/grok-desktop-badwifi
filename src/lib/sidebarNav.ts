@@ -110,6 +110,9 @@ export interface Flags {
   otherOpen?: boolean;
   /** History group ids that are collapsed. */
   historyClosed?: readonly string[];
+  /** Absent means open. */
+  botsOpen?: boolean;
+  projectsOpen?: boolean;
   chatsMore?: boolean;
   botsMore?: boolean;
   projectsMore?: boolean;
@@ -206,7 +209,11 @@ function setMore(flags: Flags, which: string, open: boolean): Flags {
   return flags;
 }
 
-function sectionBlock(which: "bots" | "projects", label: string, items: readonly SideLink[], open: boolean): Row[] {
+function setSection(flags: Flags, which: "bots" | "projects", open: boolean): Flags {
+  return which === "bots" ? { ...flags, botsOpen: open } : { ...flags, projectsOpen: open };
+}
+
+function sectionBlock(which: "bots" | "projects", label: string, items: readonly SideLink[], open: boolean, expanded: boolean): Row[] {
   const rows: Row[] = [
     {
       key: which,
@@ -214,8 +221,11 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
       section: "chats",
       depth: 0,
       label,
+      collapsible: true,
+      expanded,
     },
   ];
+  if (!expanded) return rows;
   const visible = open || items.length <= SECTION_LIMIT ? items : items.slice(0, SECTION_LIMIT);
   for (const item of visible) {
     rows.push({
@@ -249,8 +259,8 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
   for (const link of model.top ?? []) rows.push(linkRow(link));
   if (model.imagine) rows.push(linkRow(model.imagine));
   if (model.library) rows.push(linkRow(model.library));
-  if (model.bots) rows.push(...sectionBlock("bots", "Bots", model.bots, sectionOpen(flags, "bots")));
-  if (model.projects) rows.push(...sectionBlock("projects", "Projects", model.projects, sectionOpen(flags, "projects")));
+  if (model.bots) rows.push(...sectionBlock("bots", "Bots", model.bots, sectionOpen(flags, "bots"), flags.botsOpen !== false));
+  if (model.projects) rows.push(...sectionBlock("projects", "Projects", model.projects, sectionOpen(flags, "projects"), flags.projectsOpen !== false));
   rows.push({
     key: "chats",
     kind: "chats",
@@ -463,6 +473,12 @@ function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveR
     const child = firstChild(rebuilt, row.key);
     return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
   }
+  if (row.kind === "bots" || row.kind === "projects") {
+    const next = setSection(flags, row.kind, true);
+    const rebuilt = buildRows(model, next);
+    const child = firstChild(rebuilt, row.key);
+    return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
+  }
   if (row.kind === "account" || row.kind === "other") {
     const next: Flags = {
       ...flags,
@@ -503,6 +519,11 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     const next = setMore(flags, row.groupId, false);
     const rebuilt = buildRows(model, next);
     return { flags: next, index: indexForKey(rebuilt, row.key, index) };
+  }
+  if (row.kind === "bots" || row.kind === "projects" || row.kind === "bot" || row.kind === "project") {
+    const which = row.kind === "bots" || row.kind === "bot" ? "bots" : "projects";
+    const next = setSection(flags, which, false);
+    return { flags: next, index: indexForKey(buildRows(model, next), which, index) };
   }
   if (row.kind === "item" && row.group === "pinned") {
     const next = { ...flags, pinnedOpen: false };

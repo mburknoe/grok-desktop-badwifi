@@ -139,7 +139,7 @@
   }
   .sidebar.collapsed { width: var(--sidebar-width-collapsed); }
   .head { padding: 10px; display: flex; gap: 4px; }
-  .footbtn, .settings { min-height: 44px; }
+  .footbtn, .settings { min-height: 32px; }
   .icon {
     background: none; border: 0; border-radius: var(--radius-control);
     padding: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ink-secondary);

@@ -12,6 +12,7 @@
     type Target,
     type TreeModel,
   } from "../lib/sidebarNav";
+  import { loadSections, saveSections } from "../lib/sidebarSections";
   import { snapshot, watch } from "../lib/terminal/runtime";
   import { composeSidebar, historyPhase } from "../lib/history/model";
   import {
@@ -79,7 +80,7 @@
   let sentinel = $state<HTMLElement | null>(null);
   let liveQuery = "";
 
-  let flags = $state<Flags>(defaultFlags());
+  let flags = $state<Flags>({ ...defaultFlags(), ...loadSections() });
   let index = $state(0);
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
@@ -89,7 +90,13 @@
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
+  // Do not page in older chats while Chats is collapsed or cut short by Show more.
+  let wantsMore = $derived(
+    flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
+  );
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  $effect(() => saveSections(flags));
 
   $effect(() => {
     const found = rows.findIndex((row) => row.key === currentKey);
@@ -293,7 +300,7 @@
     const id = row.itemId;
     if (!id) return;
     let orgId = store.items.some((item) => item.id === id) ? id : null;
-    if (!orgId && row.group === "history") {
+    if (!orgId && (row.group === "history" || row.group === "pinned")) {
       orgId = ensureConversation(id, row.label);
       if (orgId) store = orgSnapshot();
     }
@@ -472,7 +479,7 @@
         class="navrow"
         class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "pinned" || row.kind === "recent"}
         class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "new" || row.kind === "more"}
-        class:header={row.depth === 0}
+        class:header={row.depth === 0 && row.kind !== "link"}
         class:child={row.depth === 1}
         class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
         role="treeitem"
@@ -485,7 +492,12 @@
         onkeydown={(event) => {
           if (event.key === "Enter") event.preventDefault();
         }}
-      ><span class="label">{row.label}</span></div>
+      >
+        {#if row.kind === "bots" || row.kind === "projects" || row.kind === "chats"}
+          {@render chevron(!!row.expanded)}
+        {/if}
+        <span class="label">{row.label}</span>
+      </div>
       {#if row.kind === "chats" && historyQuiet}
         <p class="empty">
           <span>History unavailable{historyNote ? ` ${historyNote}` : ""}</span>
@@ -500,7 +512,7 @@
       {/if}
     {/if}
   {/each}
-  {#if history.nextPageToken}
+  {#if history.nextPageToken && wantsMore}
     <div class="sentinel" bind:this={sentinel}></div>
   {/if}
 </div>
@@ -598,7 +610,7 @@
         {@render kebab()}
       </button>
     </div>
-  {:else if row.group === "history" && row.itemId}
+  {:else if (row.group === "history" || row.group === "pinned") && row.itemId}
     <div
       class="row hitrow nest"
       class:on={view === "chat" && !!row.url && row.url === chatUrl}
@@ -670,9 +682,7 @@
         />
       {:else}
         <span class="folder-name">
-          <svg class="chevron" class:open={!folder.collapsed} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M4 2.5 8 6 4 9.5" />
-          </svg>
+          {@render chevron(!folder.collapsed)}
           {folder.name}
         </span>
       {/if}
@@ -707,6 +717,12 @@
     <button type="button" class="texty" onclick={() => pick(null)}>None</button>
   </div>
   <p class="note">Colors stay on this device. They will not show on grok.com or other computers.</p>
+{/snippet}
+
+{#snippet chevron(open: boolean)}
+  <svg class="chevron" class:open width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path d="M4 2.5 8 6 4 9.5" />
+  </svg>
 {/snippet}
 
 {#snippet pinIcon()}
@@ -750,7 +766,7 @@
     line-height: 20px;
     font-weight: 425;
   }
-  .navrow.tall { min-height: 44px; }
+  .navrow.tall { min-height: 32px; flex: none; }
   .navrow .label {
     flex: 1;
     min-width: 0;
@@ -759,8 +775,8 @@
     white-space: nowrap;
   }
   .navrow.section {
-    min-height: 0;
-    margin: 14px 0 2px;
+    min-height: 24px;
+    margin: 10px 0 2px;
     padding: 0 8px;
     font-size: 12px;
     line-height: 16px;
@@ -774,7 +790,7 @@
     border-radius: 999px;
     color: var(--ink);
     font-weight: 525;
-    margin: 4px 0 8px;
+    margin: 4px 0;
   }
   .plus {
     width: 22px;
@@ -787,8 +803,8 @@
     color: var(--canvas);
   }
   .avatar, .folder {
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
     flex: none;
   }
   .avatar {
@@ -797,8 +813,8 @@
     border-radius: 99px;
     background: var(--avatar-1);
     color: var(--canvas);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 10px;
+    line-height: 12px;
     font-weight: 650;
   }
   .avatar[data-slot="2"], .folder[data-slot="2"] { background: var(--avatar-2); color: var(--canvas); }
@@ -824,8 +840,9 @@
   .hitrow.child { padding-left: 12px; }
   .hitrow.nest { padding-left: 24px; }
   .folder-draft { margin: 8px 0 4px; }
-  .label {
-    margin: 14px 0 4px;
+  .menu p.label {
+    margin: 0;
+    padding: 8px 8px 2px;
     font-size: 13px;
     line-height: 16px;
     font-weight: 650;
@@ -857,7 +874,7 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 44px;
+    min-height: 32px;
     margin: 0;
     padding: 0 8px;
     color: var(--ink-secondary);
@@ -971,7 +988,6 @@
     color: var(--ink);
   }
   .menu > button:hover, .texty:hover { background: var(--pane); }
-  .menu .label { padding: 8px 8px 2px; }
   .swatches { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
   .swatch {
     width: 14px;
