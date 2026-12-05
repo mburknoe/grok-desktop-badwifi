@@ -109,7 +109,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-02
 
 ## F-011 Native sidebar parity
-- **Status**: in progress
+- **Status**: done
 - **Owner**: grok-cli
 - **Desc**: The native sidebar reaches parity with grok.com's own: full conversation history and every element grok.com's sidebar has. Our pins, colors, folders and keyboard nav apply on top. Nothing is removed.
 - **Human**: "Yes, we want it to include the elements from the existing sidebar - the goal is not to remove features, we want to enhance the overall experience, while still being true to what's existing."
@@ -118,6 +118,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
   Architect review (Dec 3): Merged as d8ac7be. Verified on gpu1: fixed entries, org rows and keyboard walk over them, fail-safe to the visited list, and Esc and Ctrl+1 from the Terminal composer all work. On the real signed-in profile the history list still says unavailable, so history is not done. Follow-up on branch f011b-history-fix: show the failure reason and find the real endpoint.
   Architect review (Dec 3, PR 11): on the real signed-in profile it still says "History unavailable · error", so both the list request and the hidden-sidebar read fail. Not merged. Follow-up 2 in the task.
   Architect review (Dec 4, PR 11): Merged as 751f3e0. The real cause of "error" was a main-thread deadlock in the history evals; they now run off the main thread. Verified on gpu1 (throwaway profile): the window paints within 15s, same as main; signed out, the sidebar shows "History unavailable · http 401" and the page itself calls /rest/app-chat/conversations. Still open: history on a real signed-in session (check after Mike logs in).
+  Architect review (Dec 4, evening): Verified on Mike's real signed-in gpu1 session. The native sidebar shows full grok.com history (pinned, previous 7 days, previous 30 days), plus search, new chat, and the "Show grok.com sidebar" fail-safe. No "History unavailable".
 - **Updated**: 2026-12-04
 
 ## F-012 1.0 alpha hardening
