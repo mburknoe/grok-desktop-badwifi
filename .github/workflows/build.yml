@@ -1,46 +1,33 @@
 name: build
 
+# CI runs on gpu1 (self-hosted runner, labels self-hosted + linux + gpu1) so it uses no GitHub-hosted
+# minutes. The Windows code is compiled there too, by cross-compiling to x86_64-pc-windows-msvc
+# (cargo-xwin). The GitHub-hosted native Windows job below only runs when started by hand.
+
 on:
   push:
     branches: [main, f001-scaffold]
   pull_request:
   workflow_dispatch:
+    inputs:
+      native_windows:
+        description: "Also build on a GitHub-hosted Windows runner (uses billed minutes)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            name: linux
-          - os: windows-latest
-            name: windows
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: "8"
+      CARGO_TARGET_DIR: /data/cargo-target-gd-ci
     steps:
       - uses: actions/checkout@v4
-
-      # libfuse2 + file: AppImage packaging. rpm is intentionally not built (needs rpmbuild
-      # and is not the artifact we hand to Mike). WebView2 Evergreen is already on
-      # windows-latest; the NSIS installer still carries the download bootstrapper.
-      - name: Linux dependencies
-        if: matrix.name == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
-            libayatana-appindicator3-dev libxdo-dev libssl-dev build-essential pkg-config \
-            patchelf libfuse2 file wget
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       # postinstall generates src-tauri/icons from assets/app-icon.svg
       - run: npm ci
@@ -51,27 +38,56 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
-      # Windows: NSIS only. MSI needs WiX, which windows-latest does not ship, and a
-      # failed MSI bundle fails the job before the exe artifact is uploaded.
-      # Linux: deb + AppImage. rpm is skipped for the same reason (no rpmbuild).
-      # The Windows exe is the WebView2 sign-in check for F-001 (needs human check).
-      # Pull requests do not have the release signing key. Skip updater artifacts here.
-      # tauri.conf.json still creates them, and the tag workflow still requires the key.
-      - name: Build app (Linux)
-        if: matrix.name == 'linux'
-        run: npm run tauri build -- --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      # Windows-only code (cfg(windows)) is never compiled by the Linux build above.
+      # This catches errors like the F-011 WebView2 compile failure without a Windows runner.
+      - name: Windows compile check (cross)
+        working-directory: src-tauri
+        env:
+          CARGO_TARGET_DIR: /data/cargo-target-gd-ci-win
+          XWIN_CACHE_DIR: /data/xwin-cache
+          XWIN_ACCEPT_LICENSE: "1"
+        run: cargo xwin check --lib --target x86_64-pc-windows-msvc
 
-      - name: Build app (Windows)
-        if: matrix.name == 'windows'
-        shell: bash
-        run: npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      # Linux: deb + AppImage. rpm is not built (no rpmbuild, not what we hand to Mike).
+      # tauri.conf.json turns updater packages on; they need the signing key, so skip them here.
+      - name: Build app
+        run: npm run tauri build -- --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - uses: actions/upload-artifact@v4
         with:
-          name: grok-desktop-${{ matrix.name }}
+          name: grok-desktop-linux
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
           path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/appimage/*.AppImage
-            src-tauri/target/release/bundle/nsis/*.exe
+            ${{ env.CARGO_TARGET_DIR }}/release/bundle/deb/*.deb
+            ${{ env.CARGO_TARGET_DIR }}/release/bundle/appimage/*.AppImage
+
+  # Billed GitHub minutes. Manual only, for a real-Windows check of the NSIS installer and the exe.
+  windows-native:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run check
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+      # NSIS only. MSI needs WiX, which windows-latest does not ship.
+      - name: Build app
+        shell: bash
+        run: npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grok-desktop-windows
+          if-no-files-found: error
+          retention-days: 7
+          path: src-tauri/target/release/bundle/nsis/*.exe
