@@ -176,10 +176,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 
 ## F-018 North-star chrome polish
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: Native chrome matches the target mockups: sidebar rows, icons, chevrons, New chat, pins, account footer, collapsed icon rail, and Settings "View".
 - **Human**: 
-- **Architect**: Task: `tasks/F-018.md`.
-  Worker: Chrome matches the mockups; the account row shows only signed-in/out state because the app has no name or plan source.
+- **Architect**: Merged after review. Icons, chevrons, New chat, collapsed rail, and Settings View match the target; theme/usage preview cards stay a proposal. Account row shows signed-in/out only (no name/plan API). Signed-in check of pins, bots, and the named account still needed.
 - **Updated**: 2026-12-05
