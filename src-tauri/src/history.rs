@@ -33,6 +33,8 @@ pub struct Conv {
     pub create_time: String,
     pub modify_time: String,
     pub workspace_ids: Vec<String>,
+    /// "bot" when the wire kind is the allowlisted bot enum. Anything else is empty.
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +49,8 @@ pub struct InventoryEntry {
     pub index: u32,
     pub label: String,
     pub href: String,
+    /// "bots", "projects", "chats", or empty. Taken from the nearest section header.
+    pub section: String,
 }
 
 struct Cache {
@@ -160,7 +164,7 @@ pub fn click_script(index: u32) -> Option<String> {
     Some(script)
 }
 
-const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={conversations:[],nextPageToken:"",known:false};if(!body||typeof body!=="object")return out;out.known=Array.isArray(body.conversations)||Array.isArray(body.textSearchMatches);var list=Array.isArray(body.conversations)?body.conversations:[];var matches=Array.isArray(body.textSearchMatches)?body.textSearchMatches:[];var rows=list;if(!rows.length){rows=[];for(var m=0;m<matches.length;m++){var hit=matches[m];if(hit&&hit.conversation)rows.push(hit.conversation);}}var cap=60;for(var i=0;i<rows.length&&out.conversations.length<cap;i++){var row=rows[i];if(!row||typeof row!=="object")continue;var workspaces=[];if(Array.isArray(row.workspaces)){for(var w=0;w<row.workspaces.length&&workspaces.length<8;w++){var ws=row.workspaces[w];if(ws&&typeof ws.workspaceId==="string")workspaces.push(ws.workspaceId);}}out.conversations.push({conversationId:typeof row.conversationId==="string"?row.conversationId:"",title:typeof row.title==="string"?row.title:"",starred:row.starred===true,createTime:typeof row.createTime==="string"?row.createTime:"",modifyTime:typeof row.modifyTime==="string"?row.modifyTime:"",workspaceIds:workspaces});}if(typeof body.nextPageToken==="string")out.nextPageToken=body.nextPageToken;return out;};try{var root=document.documentElement;if(!root)return "no-root";var search=String.fromCodePoint("####;
+const PHASE1_HEAD: &str = r####"(function(){var pick=function(body){var out={conversations:[],nextPageToken:"",known:false};if(!body||typeof body!=="object")return out;out.known=Array.isArray(body.conversations)||Array.isArray(body.textSearchMatches);var list=Array.isArray(body.conversations)?body.conversations:[];var matches=Array.isArray(body.textSearchMatches)?body.textSearchMatches:[];var rows=list;if(!rows.length){rows=[];for(var m=0;m<matches.length;m++){var hit=matches[m];if(hit&&hit.conversation)rows.push(hit.conversation);}}var cap=60;for(var i=0;i<rows.length&&out.conversations.length<cap;i++){var row=rows[i];if(!row||typeof row!=="object")continue;var workspaces=[];if(Array.isArray(row.workspaces)){for(var w=0;w<row.workspaces.length&&workspaces.length<8;w++){var ws=row.workspaces[w];if(ws&&typeof ws.workspaceId==="string")workspaces.push(ws.workspaceId);}}out.conversations.push({conversationId:typeof row.conversationId==="string"?row.conversationId:"",title:typeof row.title==="string"?row.title:"",starred:row.starred===true,createTime:typeof row.createTime==="string"?row.createTime:"",modifyTime:typeof row.modifyTime==="string"?row.modifyTime:"",workspaceIds:workspaces,kind:typeof row.kind==="string"?row.kind:""});}if(typeof body.nextPageToken==="string")out.nextPageToken=body.nextPageToken;return out;};try{var root=document.documentElement;if(!root)return "no-root";var search=String.fromCodePoint("####;
 
 const PHASE1_MID: &str = r####");var token=String.fromCodePoint("####;
 
@@ -176,11 +180,35 @@ const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[da
 
 const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
-const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=(el.getAttribute("data-sidebar-item-label")||"").slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);out.push({index:i,label:label,href:href});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button[data-panel-open]")){var direct=headerText(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button[data-panel-open]");for(var b=buttons.length-1;b>=0;b--){var hit=headerText(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=(el.getAttribute("data-sidebar-item-label")||"").slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);out.push({index:i,label:label,href:href,section:sectionOf(el)});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
 
 const CLICK_HEAD: &str = r#"(function(n){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var el=nodes[n];if(!el||typeof el.click!=="function")return "missing";el.click();return "ok";}catch(e){return "error";}})("#;
 
 const CLICK_TAIL: &str = ")";
+
+const PIN_PAGES: usize = 3;
+const MAX_PROJECTS: usize = 50;
+
+/// Starred-list fetch. The page token is code points, never a JS string literal.
+/// `filterIsStarred=true` is a fixed enum, not caller input.
+const PINNED_HEAD: &str = r####"(function(){var pick=function(body){var out={conversations:[],nextPageToken:"",known:false};if(!body||typeof body!=="object")return out;out.known=Array.isArray(body.conversations)||Array.isArray(body.textSearchMatches);var list=Array.isArray(body.conversations)?body.conversations:[];var matches=Array.isArray(body.textSearchMatches)?body.textSearchMatches:[];var rows=list;if(!rows.length){rows=[];for(var m=0;m<matches.length;m++){var hit=matches[m];if(hit&&hit.conversation)rows.push(hit.conversation);}}var cap=60;for(var i=0;i<rows.length&&out.conversations.length<cap;i++){var row=rows[i];if(!row||typeof row!=="object")continue;var workspaces=[];if(Array.isArray(row.workspaces)){for(var w=0;w<row.workspaces.length&&workspaces.length<8;w++){var ws=row.workspaces[w];if(ws&&typeof ws.workspaceId==="string")workspaces.push(ws.workspaceId);}}out.conversations.push({conversationId:typeof row.conversationId==="string"?row.conversationId:"",title:typeof row.title==="string"?row.title:"",starred:row.starred===true,createTime:typeof row.createTime==="string"?row.createTime:"",modifyTime:typeof row.modifyTime==="string"?row.modifyTime:"",workspaceIds:workspaces,kind:typeof row.kind==="string"?row.kind:""});}if(typeof body.nextPageToken==="string")out.nextPageToken=body.nextPageToken;return out;};try{var root=document.documentElement;if(!root)return "no-root";var token=String.fromCodePoint("####;
+
+const PINNED_TAIL: &str = r####");var params=new URLSearchParams();params.set("pageSize","60");params.set("filterIsStarred","true");if(token)params.set("pageToken",token);var href="";try{href=String(location.href||"");}catch(e1){href="";}var origin="";try{origin=String(location.origin||"");}catch(e2){origin="";}var docReady="";try{docReady=String(document.readyState||"");}catch(e3){docReady="";}if(href.indexOf("@")>=0||(origin!=="https://grok.com"&&origin!=="https://www.grok.com")||(docReady!=="interactive"&&docReady!=="complete")){return JSON.stringify({state:"not-ready",errorName:"",errorMessage:""});}var slot={state:"pending",status:0,payload:null,errorName:"",errorMessage:""};root.gdHistoryStarV1=slot;fetch(origin+"/rest/app-chat/conversations?"+params.toString(),{method:"GET",credentials:"same-origin",cache:"no-store"}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(err){if(slot.state!=="pending")return;slot.state="error";slot.status=0;slot.errorName=(err&&typeof err.name==="string")?err.name.slice(0,40):"Error";slot.errorMessage=(err&&typeof err.message==="string")?err.message.slice(0,160):"";});return "started";}catch(e){var n=(e&&typeof e.name==="string")?e.name.slice(0,40):"Error";var m=(e&&typeof e.message==="string")?e.message.slice(0,160):"";return JSON.stringify({state:"script",errorName:n,errorMessage:m});}})()"####;
+
+/// Projects list. The query is a fixed path. Nothing from the caller is interpolated.
+const PROJECT_PHASE1: &str = r#"(function(){var pick=function(body){var out={workspaces:[],known:false};if(!body||typeof body!=="object")return out;out.known=Array.isArray(body.workspaces);var list=out.known?body.workspaces:[];var cap=50;for(var i=0;i<list.length&&out.workspaces.length<cap;i++){var row=list[i];if(!row||typeof row!=="object")continue;out.workspaces.push({workspaceId:typeof row.workspaceId==="string"?row.workspaceId:"",name:typeof row.name==="string"?row.name:"",kind:typeof row.kind==="string"?row.kind:"",lastUseTime:typeof row.lastUseTime==="string"?row.lastUseTime:"",icon:typeof row.icon==="string"?row.icon:""});}return out;};try{var root=document.documentElement;if(!root)return "no-root";var href="";try{href=String(location.href||"");}catch(e1){href="";}var origin="";try{origin=String(location.origin||"");}catch(e2){origin="";}var docReady="";try{docReady=String(document.readyState||"");}catch(e3){docReady="";}if(href.indexOf("@")>=0||(origin!=="https://grok.com"&&origin!=="https://www.grok.com")||(docReady!=="interactive"&&docReady!=="complete")){return JSON.stringify({state:"not-ready",errorName:"",errorMessage:""});}var slot={state:"pending",status:0,payload:null,errorName:"",errorMessage:""};root.gdHistoryWorkV1=slot;fetch(origin+"/rest/workspaces?kind=WORKSPACE_KIND_ALL&pageSize=50&orderBy=ORDER_BY_LAST_USE_TIME",{method:"GET",credentials:"same-origin",cache:"no-store"}).then(function(res){slot.status=res.status|0;if(!res.ok){slot.state="http";return null;}return res.json();}).then(function(body){if(slot.state==="http")return;slot.state="ok";slot.payload=pick(body);}).catch(function(err){if(slot.state!=="pending")return;slot.state="error";slot.status=0;slot.errorName=(err&&typeof err.name==="string")?err.name.slice(0,40):"Error";slot.errorMessage=(err&&typeof err.message==="string")?err.message.slice(0,160):"";});return "started";}catch(e){var n=(e&&typeof e.name==="string")?e.name.slice(0,40):"Error";var m=(e&&typeof e.message==="string")?e.message.slice(0,160):"";return JSON.stringify({state:"script",errorName:n,errorMessage:m});}})()"#;
+
+pub fn pinned_script(token: &str) -> String {
+    let token = clean_token(token);
+    let mut script = String::from(PINNED_HEAD);
+    script.push_str(&js_points(&token));
+    script.push_str(PINNED_TAIL);
+    script
+}
+
+fn phase2_script(slot: &str) -> String {
+    PHASE2.replace("gdHistoryPullV1", slot)
+}
 
 pub fn safe_grok_url(raw: &str) -> Option<String> {
     let raw = raw.trim();
@@ -388,7 +416,17 @@ fn clean_conv(row: &Value) -> Option<Conv> {
             .map(clean_iso)
             .unwrap_or_default(),
         workspace_ids: workspaces,
+        kind: clean_conv_kind(row.get("kind").and_then(|entry| entry.as_str()).unwrap_or("")),
     })
+}
+
+/// Only the bot enum is kept. Every other kind, including unknown strings, is dropped.
+fn clean_conv_kind(raw: &str) -> String {
+    if raw == "CONVERSATION_KIND_BOT" {
+        "bot".to_string()
+    } else {
+        String::new()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1375,13 +1413,24 @@ pub fn validate_inventory(raw: &str) -> Vec<InventoryEntry> {
         if href_is_conversation(&href) {
             continue;
         }
+        let section = clean_section(row.get("section").and_then(|entry| entry.as_str()).unwrap_or(""));
         items.push(InventoryEntry {
             index: index as u32,
             label,
             href,
+            section,
         });
     }
     items
+}
+
+fn clean_section(raw: &str) -> String {
+    match raw.trim() {
+        "Bots" => "bots".to_string(),
+        "Projects" => "projects".to_string(),
+        "Chats" => "chats".to_string(),
+        _ => String::new(),
+    }
 }
 
 fn href_is_conversation(href: &str) -> bool {
@@ -1420,6 +1469,9 @@ pub fn group_conversations(items: &[Conv], now_unix: i64, offset_secs: i32) -> V
     let mut indexed = items.iter().collect::<Vec<_>>();
     indexed.sort_by(|a, b| stamp(b).cmp(&stamp(a)).then_with(|| a.id.cmp(&b.id)));
     for item in indexed {
+        if item.kind == "bot" {
+            continue;
+        }
         let when = parse_unix(&item.modify_time).or_else(|| parse_unix(&item.create_time));
         let key = match when {
             Some(unix) => {
@@ -1605,6 +1657,7 @@ fn conv_json(item: &Conv) -> Value {
         "createTime": item.create_time,
         "modifyTime": item.modify_time,
         "workspaceIds": item.workspace_ids,
+        "kind": item.kind,
     })
 }
 
@@ -1985,23 +2038,34 @@ pub fn validate_probe(raw: &str) -> String {
     json!({"status":"ok","paths":paths,"conversations":conversations}).to_string()
 }
 
-fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
-    let started = eval_chat(app, phase1_script(search, token));
+enum Polled {
+    Body(String),
+    NotReady,
+    Fail(Reason),
+}
+
+/// One fixed-script pull. `record` writes the list diagnostic. Extra fetches leave it alone.
+fn poll_raw(app: &AppHandle, start: String, phase2: &str, record: bool) -> Polled {
+    let started = eval_chat(app, start);
     if started != "started" {
         if pull_state(&started) == Some("not-ready") {
-            return Fetch::NotReady;
+            return Polled::NotReady;
         }
-        let (name, message) = script_error_fields(&started);
-        note_error(&name, &message);
-        return Fetch::Fail(reason_phase("error"));
+        if record {
+            let (name, message) = script_error_fields(&started);
+            note_error(&name, &message);
+        }
+        return Polled::Fail(reason_phase("error"));
     }
     let deadline = Instant::now() + Duration::from_secs(5);
     std::thread::sleep(Duration::from_millis(50));
     while Instant::now() < deadline {
-        let body = eval_chat(app, PHASE2.to_string());
+        let body = eval_chat(app, phase2.to_string());
         if body.is_empty() {
-            note_error("Error", "");
-            return Fetch::Fail(reason_phase("error"));
+            if record {
+                note_error("Error", "");
+            }
+            return Polled::Fail(reason_phase("error"));
         }
         let pending = serde_json::from_str::<Value>(&body).ok().and_then(|value| {
             value.get("state").and_then(|entry| entry.as_str()).map(|state| state == "pending")
@@ -2010,11 +2074,21 @@ fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
             std::thread::sleep(Duration::from_millis(80));
             continue;
         }
-        let (name, message) = script_error_fields(&body);
-        note_error(&name, &message);
-        return validate_pull(&body);
+        if record {
+            let (name, message) = script_error_fields(&body);
+            note_error(&name, &message);
+        }
+        return Polled::Body(body);
     }
-    Fetch::Fail(reason_phase("request pending"))
+    Polled::Fail(reason_phase("request pending"))
+}
+
+fn fetch_api(app: &AppHandle, search: &str, token: &str) -> Fetch {
+    match poll_raw(app, phase1_script(search, token), PHASE2, true) {
+        Polled::Body(body) => validate_pull(&body),
+        Polled::NotReady => Fetch::NotReady,
+        Polled::Fail(reason) => Fetch::Fail(reason),
+    }
 }
 
 fn read_dom(app: &AppHandle) -> Vec<Conv> {
@@ -2317,6 +2391,7 @@ fn history_inventory_blocking(app: AppHandle) -> Result<String, String> {
             "index": entry.index,
             "label": entry.label,
             "href": entry.href,
+            "section": entry.section,
         })).collect::<Vec<_>>(),
     })
     .to_string())
@@ -2356,6 +2431,247 @@ pub fn history_open(app: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Workspace {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub last_use: String,
+    pub icon: String,
+    pub color: String,
+}
+
+const ICON_COLORS: &[&str] = &[
+    "orange", "green", "blue", "red", "yellow", "purple", "pink", "gray", "grey", "slate", "amber", "sand",
+];
+
+fn clean_project_kind(raw: &str) -> String {
+    if raw == "WORKSPACE_KIND_IMAGINE" {
+        "imagine".to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// `l:<lucide-name>:<colour>`. The name and colour are allowlisted. Anything else is dropped.
+fn clean_icon(raw: &str) -> (String, String) {
+    let mut parts = raw.split(':');
+    let Some(tag) = parts.next() else {
+        return (String::new(), String::new());
+    };
+    let Some(name) = parts.next() else {
+        return (String::new(), String::new());
+    };
+    let color = parts.next().unwrap_or("");
+    if parts.next().is_some() || tag != "l" {
+        return (String::new(), String::new());
+    }
+    let name_ok = !name.is_empty()
+        && name.len() <= 40
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    if !name_ok {
+        return (String::new(), String::new());
+    }
+    let color = if ICON_COLORS.contains(&color) { color } else { "" };
+    (name.to_string(), color.to_string())
+}
+
+fn clean_workspace_row(row: &Value) -> Option<Workspace> {
+    let id = row.get("workspaceId").and_then(|entry| entry.as_str())?;
+    let id = clean_workspace(id)?;
+    let (icon, color) = row
+        .get("icon")
+        .and_then(|entry| entry.as_str())
+        .map(clean_icon)
+        .unwrap_or_else(|| (String::new(), String::new()));
+    Some(Workspace {
+        id,
+        name: row.get("name").and_then(|entry| entry.as_str()).map(clean_title).unwrap_or_default(),
+        kind: clean_project_kind(row.get("kind").and_then(|entry| entry.as_str()).unwrap_or("")),
+        last_use: row
+            .get("lastUseTime")
+            .and_then(|entry| entry.as_str())
+            .map(clean_iso)
+            .unwrap_or_default(),
+        icon,
+        color,
+    })
+}
+
+fn pull_reason(value: &Value) -> Result<&Value, Reason> {
+    let state = value.get("state").and_then(|entry| entry.as_str()).unwrap_or("");
+    let status = value.get("status").and_then(|entry| entry.as_u64()).unwrap_or(0);
+    if state == "http" {
+        return Err(reason_http(status));
+    }
+    if state == "pending" {
+        return Err(reason_phase("request pending"));
+    }
+    if state == "error" || state == "missing" {
+        return Err(reason_phase("error"));
+    }
+    if state != "ok" || status > 599 {
+        return Err(reason_phase("bad shape"));
+    }
+    value
+        .get("payload")
+        .filter(|entry| entry.is_object())
+        .ok_or_else(|| reason_phase("bad shape"))
+}
+
+fn validate_workspaces(raw: &str) -> Result<Vec<Workspace>, Reason> {
+    if raw.len() > MAX_EVAL {
+        return Err(reason_phase("bad shape"));
+    }
+    let value: Value = serde_json::from_str(raw).map_err(|_| reason_phase("bad shape"))?;
+    let payload = pull_reason(&value)?;
+    let known = payload.get("known").and_then(|entry| entry.as_bool()).unwrap_or(false);
+    if !known {
+        return Err(reason_phase("bad shape"));
+    }
+    let rows = match payload.get("workspaces") {
+        None => Vec::new(),
+        Some(entry) if entry.is_array() => entry.as_array().cloned().unwrap_or_default(),
+        Some(_) => return Err(reason_phase("bad shape")),
+    };
+    let mut items = Vec::new();
+    for row in rows {
+        if items.len() >= MAX_PROJECTS {
+            break;
+        }
+        let Some(item) = clean_workspace_row(&row) else { continue };
+        if items.iter().any(|seen: &Workspace| seen.id == item.id) {
+            continue;
+        }
+        items.push(item);
+    }
+    Ok(items)
+}
+
+fn workspace_json(item: &Workspace) -> Value {
+    json!({
+        "id": item.id,
+        "name": item.name,
+        "kind": item.kind,
+        "lastUseTime": item.last_use,
+        "icon": item.icon,
+        "color": item.color,
+    })
+}
+
+fn pinned_body(status: &str, reason: Reason, items: &[Conv]) -> String {
+    let http = if reason.phase == "http" { reason.http } else { 0 };
+    json!({
+        "status": status,
+        "reason": reason.phase,
+        "httpStatus": http,
+        "conversations": items.iter().map(conv_json).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+fn projects_body(status: &str, reason: Reason, items: &[Workspace]) -> String {
+    let http = if reason.phase == "http" { reason.http } else { 0 };
+    json!({
+        "status": status,
+        "reason": reason.phase,
+        "httpStatus": http,
+        "projects": items.iter().map(workspace_json).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+fn gate_extra(app: &AppHandle) -> Result<(), String> {
+    match gate_document(app) {
+        Gate::OffHost => Err("off_host".into()),
+        Gate::NotReady => Err("not_ready".into()),
+        Gate::Ready => Ok(()),
+    }
+}
+
+#[tauri::command]
+pub async fn history_pinned(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_pinned_blocking(app))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_pinned_blocking(app: AppHandle) -> Result<String, String> {
+    let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+    if let Err(kind) = gate_extra(&app) {
+        let status = if kind == "off_host" { "off_host" } else { "unavailable" };
+        return Ok(pinned_body(status, reason_ok(), &[]));
+    }
+    let mut token = String::new();
+    let mut all = Vec::new();
+    let mut last_fail: Option<Reason> = None;
+    for _ in 0..PIN_PAGES {
+        if all.len() >= PIN_PAGES * MAX_PAGE {
+            break;
+        }
+        let fetched = match poll_raw(&app, pinned_script(&token), &phase2_script("gdHistoryStarV1"), false) {
+            Polled::Body(body) => validate_pull(&body),
+            Polled::NotReady => return Ok(pinned_body("unavailable", reason_ok(), &[])),
+            Polled::Fail(reason) => Fetch::Fail(reason),
+        };
+        match fetched {
+            Fetch::Page(items, next) => {
+                for item in items {
+                    if all.len() >= PIN_PAGES * MAX_PAGE {
+                        break;
+                    }
+                    if all.iter().any(|seen: &Conv| seen.id == item.id) {
+                        continue;
+                    }
+                    all.push(item);
+                }
+                let next = clean_token(&next);
+                if next.is_empty() || next == token {
+                    break;
+                }
+                token = next;
+            }
+            Fetch::Empty => break,
+            Fetch::NotReady => return Ok(pinned_body("unavailable", reason_ok(), &[])),
+            Fetch::Fail(reason) => {
+                last_fail = Some(reason);
+                break;
+            }
+        }
+    }
+    if all.is_empty() {
+        if let Some(reason) = last_fail {
+            return Ok(pinned_body("unavailable", reason, &[]));
+        }
+    }
+    Ok(pinned_body("ok", reason_ok(), &all))
+}
+
+#[tauri::command]
+pub async fn history_projects(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || history_projects_blocking(app))
+        .await
+        .unwrap_or_else(|_| Err("history pull failed".into()))
+}
+
+fn history_projects_blocking(app: AppHandle) -> Result<String, String> {
+    let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+    if let Err(kind) = gate_extra(&app) {
+        let status = if kind == "off_host" { "off_host" } else { "unavailable" };
+        return Ok(projects_body(status, reason_ok(), &[]));
+    }
+    match poll_raw(&app, PROJECT_PHASE1.to_string(), &phase2_script("gdHistoryWorkV1"), false) {
+        Polled::Body(body) => match validate_workspaces(&body) {
+            Ok(items) => Ok(projects_body("ok", reason_ok(), &items)),
+            Err(reason) => Ok(projects_body("unavailable", reason, &[])),
+        },
+        Polled::NotReady => Ok(projects_body("unavailable", reason_ok(), &[])),
+        Polled::Fail(reason) => Ok(projects_body("unavailable", reason, &[])),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2368,6 +2684,7 @@ mod tests {
             create_time: modify.into(),
             modify_time: modify.into(),
             workspace_ids: vec![],
+            kind: String::new(),
         }
     }
 
@@ -2440,6 +2757,7 @@ mod tests {
         assert_eq!(entries[1].label, "Help");
         assert_eq!(entries[1].href, "");
         assert_eq!(entries[2].href, "https://grok.com/imagine");
+        assert_eq!(entries[0].section, "");
     }
 
     #[test]
@@ -2459,6 +2777,7 @@ mod tests {
         assert!(script.contains("starred"));
         assert!(script.contains("createTime"));
         assert!(script.contains("modifyTime"));
+        assert!(script.contains("kind"));
         assert!(script.contains("104,101,108,108,111"));
         assert!(!script.contains("alert(1)"));
         assert_eq!(PAGE_SIZE, 60);
@@ -2898,5 +3217,104 @@ mod tests {
         assert!(follow.is_none());
         assert_eq!(failed.step, 1);
         assert!(!failed.not_ready_used);
+    }
+
+    #[test]
+    fn bot_kind_is_allowlisted_and_left_out_of_chat_groups() {
+        let raw = r#"{"state":"ok","status":200,"payload":{"known":true,"conversations":[{"conversationId":"bot123456","title":"James","kind":"CONVERSATION_KIND_BOT","starred":true,"cookie":"secret"},{"conversationId":"chat12345","title":"Hello","kind":"CONVERSATION_KIND_OTHER","authorization":"nope"}]}}"#;
+        let Fetch::Page(items, _) = validate_pull(raw) else {
+            panic!("expected a page");
+        };
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].kind, "bot");
+        assert_eq!(items[1].kind, "");
+        let encoded = serde_json::to_string(&items.iter().map(conv_json).collect::<Vec<_>>()).unwrap();
+        assert!(!encoded.contains("secret"));
+        assert!(!encoded.contains("nope"));
+        assert!(!encoded.contains("CONVERSATION_KIND"));
+        let now = parse_unix("2026-12-03T12:00:00Z").unwrap();
+        let groups = group_conversations(&items, now, 0);
+        let ids: Vec<_> = groups.iter().flat_map(|group| group.ids.iter().cloned()).collect();
+        assert_eq!(ids, vec!["chat12345".to_string()]);
+    }
+
+    #[test]
+    fn pinned_and_project_scripts_are_fixed_and_responses_drop_secrets() {
+        let script = pinned_script("tok_1234");
+        assert!(script.contains("/rest/app-chat/conversations"));
+        assert!(script.contains("filterIsStarred"));
+        assert!(script.contains("\"true\""));
+        assert!(script.contains("gdHistoryStarV1"));
+        assert!(script.contains("pageSize"));
+        assert!(!script.contains("tok_1234"));
+        assert!(script.contains(&js_points("tok_1234")));
+        assert!(!script.contains("authorization"));
+        assert!(!script.contains("document.cookie"));
+        assert!(!script.contains("addEventListener"));
+        assert_eq!(PIN_PAGES, 3);
+
+        assert!(PROJECT_PHASE1.contains("/rest/workspaces"));
+        assert!(PROJECT_PHASE1.contains("WORKSPACE_KIND_ALL"));
+        assert!(PROJECT_PHASE1.contains("ORDER_BY_LAST_USE_TIME"));
+        assert!(PROJECT_PHASE1.contains("pageSize=50") || PROJECT_PHASE1.contains("pageSize\",\"50\"") || PROJECT_PHASE1.contains("pageSize=50"));
+        assert!(PROJECT_PHASE1.contains("gdHistoryWorkV1"));
+        assert!(!PROJECT_PHASE1.contains("authorization"));
+        assert!(!PROJECT_PHASE1.contains("document.cookie"));
+        assert!(!PROJECT_PHASE1.contains("addEventListener"));
+        let phase2 = phase2_script("gdHistoryWorkV1");
+        assert!(phase2.contains("gdHistoryWorkV1"));
+        assert!(!phase2.contains("gdHistoryPullV1"));
+
+        let raw = r#"{"state":"ok","status":200,"payload":{"known":true,"workspaces":[{"workspaceId":"ws_12345678","name":"Coding","kind":"WORKSPACE_KIND_UNSPECIFIED","lastUseTime":"2026-12-03T00:00:00Z","icon":"l:scale:orange","cookie":"secret"},{"workspaceId":"bad id","name":"Nope"},{"workspaceId":"im_12345678","name":"Art","kind":"WORKSPACE_KIND_IMAGINE","icon":"l:not ok:blue","token":"abc"},{"workspaceId":"ws_12345678","name":"Dup"}]}}"#;
+        let items = validate_workspaces(raw).expect("projects");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].id, "ws_12345678");
+        assert_eq!(items[0].name, "Coding");
+        assert_eq!(items[0].kind, "");
+        assert_eq!(items[0].icon, "scale");
+        assert_eq!(items[0].color, "orange");
+        assert_eq!(items[0].last_use, "2026-12-03T00:00:00Z");
+        assert_eq!(items[1].kind, "imagine");
+        assert_eq!(items[1].icon, "");
+        assert_eq!(items[1].color, "");
+        let encoded = projects_body("ok", reason_ok(), &items);
+        assert!(!encoded.contains("secret"));
+        assert!(!encoded.contains("token"));
+        assert!(!encoded.contains("WORKSPACE_KIND"));
+        assert!(matches!(
+            validate_workspaces(r#"{"state":"http","status":401,"payload":null}"#),
+            Err(Reason { phase: "http", http: 401 })
+        ));
+        assert!(matches!(
+            validate_workspaces(r#"{"state":"ok","status":200,"payload":{"known":false,"name":"Secret project"}}"#),
+            Err(Reason { phase: "bad shape", .. })
+        ));
+        let mut rows = String::from(r#"{"state":"ok","status":200,"payload":{"known":true,"workspaces":["#);
+        for i in 0..60 {
+            if i > 0 {
+                rows.push(',');
+            }
+            rows.push_str(&format!(r#"{{"workspaceId":"ws{i:04}xxxx","name":"P"}}"#));
+        }
+        rows.push_str("]}}");
+        assert_eq!(validate_workspaces(&rows).expect("cap").len(), MAX_PROJECTS);
+
+        let entries = validate_inventory(
+            r#"[
+                {"index":0,"label":"James","href":"","section":"Bots"},
+                {"index":1,"label":"Coding","href":"/project/ws_12345678","section":"Projects"},
+                {"index":2,"label":"Show more","href":"","section":"Chats"},
+                {"index":3,"label":"Evil","href":"","section":"Bots<script>"}
+            ]"#,
+        );
+        assert_eq!(entries.len(), 4);
+        assert_eq!(entries[0].section, "bots");
+        assert_eq!(entries[1].section, "projects");
+        assert_eq!(entries[1].href, "https://grok.com/project/ws_12345678");
+        assert_eq!(entries[2].section, "chats");
+        assert_eq!(entries[3].section, "");
+        assert!(INVENTORY_SCRIPT.contains("data-panel-open"));
+        assert!(INVENTORY_SCRIPT.contains("Bots"));
+        assert!(!INVENTORY_SCRIPT.contains("addEventListener"));
     }
 }

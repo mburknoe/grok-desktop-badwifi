@@ -29,6 +29,8 @@ export interface SideLink {
   url?: string;
   clickIndex?: number;
   kind?: "search" | "link";
+  /** Avatar token slot, 1 through 6. */
+  avatar?: number;
 }
 
 export interface TreeModel {
@@ -37,9 +39,15 @@ export interface TreeModel {
   recent: readonly TreeItem[];
   /** Rendered above Chats. Absent keeps the original tree. */
   top?: readonly SideLink[];
+  imagine?: SideLink;
+  library?: SideLink;
+  /** Bots section. Absent hides the section. An empty list still shows the header. */
+  bots?: readonly SideLink[];
+  /** Projects section. Same presence rule as bots. */
+  projects?: readonly SideLink[];
   /** Date groups inside Chats, after folders. */
   history?: readonly HistoryGroup[];
-  /** Projects, Library, Files. Rendered after Chats. */
+  /** Files and any other fixed links. Rendered after Chats. */
   nav?: readonly SideLink[];
   others?: readonly SideLink[];
   account?: readonly SideLink[];
@@ -59,7 +67,17 @@ export type RowKind =
   | "hgroup"
   | "account"
   | "other"
-  | "entry";
+  | "entry"
+  | "bots"
+  | "bot"
+  | "projects"
+  | "project"
+  | "more";
+
+/** Chats keeps every pin and this many recents until Show more. */
+export const RECENT_LIMIT = 8;
+/** Bots and Projects stay this short until Show more. */
+export const SECTION_LIMIT = 5;
 
 export type ItemGroup = "pinned" | "folder" | "recent" | "history";
 
@@ -80,6 +98,7 @@ export interface Row {
   collapsible?: boolean;
   expanded?: boolean;
   starred?: boolean;
+  avatar?: number;
 }
 
 export interface Flags {
@@ -91,6 +110,9 @@ export interface Flags {
   otherOpen?: boolean;
   /** History group ids that are collapsed. */
   historyClosed?: readonly string[];
+  chatsMore?: boolean;
+  botsMore?: boolean;
+  projectsMore?: boolean;
 }
 
 export interface NavPlace {
@@ -171,9 +193,64 @@ function setHistory(flags: Flags, id: string, collapsed: boolean): Flags {
   return { ...flags, historyClosed: [...closed] };
 }
 
+function sectionOpen(flags: Flags, which: "bots" | "projects" | "chats"): boolean {
+  if (which === "bots") return flags.botsMore === true;
+  if (which === "projects") return flags.projectsMore === true;
+  return flags.chatsMore === true;
+}
+
+function setMore(flags: Flags, which: string, open: boolean): Flags {
+  if (which === "bots") return { ...flags, botsMore: open };
+  if (which === "projects") return { ...flags, projectsMore: open };
+  if (which === "chats") return { ...flags, chatsMore: open };
+  return flags;
+}
+
+function sectionBlock(which: "bots" | "projects", label: string, items: readonly SideLink[], open: boolean): Row[] {
+  const rows: Row[] = [
+    {
+      key: which,
+      kind: which,
+      section: "chats",
+      depth: 0,
+      label,
+    },
+  ];
+  const visible = open || items.length <= SECTION_LIMIT ? items : items.slice(0, SECTION_LIMIT);
+  for (const item of visible) {
+    rows.push({
+      key: `${which}:${item.id}`,
+      kind: which === "bots" ? "bot" : "project",
+      section: "chats",
+      depth: 1,
+      label: item.label,
+      parentKey: which,
+      url: item.url,
+      clickIndex: item.clickIndex,
+      avatar: item.avatar,
+    });
+  }
+  if (items.length > SECTION_LIMIT) {
+    rows.push({
+      key: `${which}:more`,
+      kind: "more",
+      section: "chats",
+      depth: 1,
+      label: open ? "Show less" : "Show more",
+      parentKey: which,
+      groupId: which,
+    });
+  }
+  return rows;
+}
+
 export function buildRows(model: TreeModel, flags: Flags): Row[] {
   const rows: Row[] = [];
   for (const link of model.top ?? []) rows.push(linkRow(link));
+  if (model.imagine) rows.push(linkRow(model.imagine));
+  if (model.library) rows.push(linkRow(model.library));
+  if (model.bots) rows.push(...sectionBlock("bots", "Bots", model.bots, sectionOpen(flags, "bots")));
+  if (model.projects) rows.push(...sectionBlock("projects", "Projects", model.projects, sectionOpen(flags, "projects")));
   rows.push({
     key: "chats",
     kind: "chats",
@@ -227,7 +304,19 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
         }
       }
+      const recentTotal = history.reduce((sum, group) => sum + group.items.length, 0) + model.recent.length;
+      const showAllRecents = flags.chatsMore === true;
+      let used = 0;
+      const take = <T>(items: readonly T[]): T[] => {
+        if (showAllRecents) return [...items];
+        const room = Math.max(0, RECENT_LIMIT - used);
+        const visible = items.slice(0, room);
+        used += visible.length;
+        return [...visible];
+      };
       for (const group of history) {
+        const visible = take(group.items);
+        if (visible.length === 0) continue;
         const key = `h:${group.id}`;
         const open = historyOpen(flags, group.id);
         rows.push({
@@ -242,10 +331,11 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           expanded: open,
         });
         if (open) {
-          for (const item of group.items) rows.push(itemRow(item, key, "history"));
+          for (const item of visible) rows.push(itemRow(item, key, "history"));
         }
       }
-      if (model.recent.length > 0) {
+      const visibleRecent = take(model.recent);
+      if (visibleRecent.length > 0) {
         rows.push({
           key: "recent",
           kind: "recent",
@@ -257,8 +347,19 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           expanded: flags.recentOpen,
         });
         if (flags.recentOpen) {
-          for (const item of model.recent) rows.push(itemRow(item, "recent", "recent"));
+          for (const item of visibleRecent) rows.push(itemRow(item, "recent", "recent"));
         }
+      }
+      if (recentTotal > RECENT_LIMIT) {
+        rows.push({
+          key: "chats:more",
+          kind: "more",
+          section: "chats",
+          depth: 1,
+          label: showAllRecents ? "Show less" : "Show more",
+          parentKey: "chats",
+          groupId: "chats",
+        });
       }
     }
   }
@@ -351,6 +452,11 @@ function collapseTerminal(model: TreeModel, flags: Flags): MoveResult {
 }
 
 function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
+  if (row.kind === "more" && row.groupId) {
+    const next = setMore(flags, row.groupId, true);
+    const rebuilt = buildRows(model, next);
+    return { flags: next, index: indexForKey(rebuilt, row.key, index) };
+  }
   if (row.kind === "hgroup" && row.groupId) {
     const next = setHistory(flags, row.groupId, false);
     const rebuilt = buildRows(model, next);
@@ -393,6 +499,11 @@ function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveR
 }
 
 function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
+  if (row.kind === "more" && row.groupId) {
+    const next = setMore(flags, row.groupId, false);
+    const rebuilt = buildRows(model, next);
+    return { flags: next, index: indexForKey(rebuilt, row.key, index) };
+  }
   if (row.kind === "item" && row.group === "pinned") {
     const next = { ...flags, pinnedOpen: false };
     return { flags: next, index: indexForKey(buildRows(model, next), "pinned", index) };
@@ -491,7 +602,7 @@ export function targetOf(row: Row): Target | null {
   if (row.kind === "terminal") return { type: "terminal" };
   if (row.kind === "chat" || row.kind === "chats") return { type: "chat" };
   if (row.kind === "search") return { type: "search" };
-  if (row.kind === "link" || row.kind === "entry") {
+  if (row.kind === "link" || row.kind === "entry" || row.kind === "bot" || row.kind === "project") {
     if (row.url) return { type: "grok-url", url: row.url };
     if (typeof row.clickIndex === "number") return { type: "grok-click", index: row.clickIndex };
     return { type: "show-grok" };

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-pinned"
+description = "Enables the history_pinned command without any pre-configured scope."
+commands.allow = ["history_pinned"]
+
+[[permission]]
+identifier = "deny-history-pinned"
+description = "Denies the history_pinned command without any pre-configured scope."
+commands.deny = ["history_pinned"]

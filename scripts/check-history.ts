@@ -1,9 +1,9 @@
 // Pure checks for history parsing and sidebar composition.
 // Run: node --experimental-strip-types scripts/check-history.ts
 import assert from "node:assert/strict";
-import { composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parseProbe } from "../src/lib/history/model.ts";
+import { avatarSlot, composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
-import { buildRows, defaultFlags, targetOf } from "../src/lib/sidebarNav.ts";
+import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
 
 const hostile = JSON.stringify({
   status: "ok",
@@ -64,13 +64,18 @@ const inventory = parseInventory(
       { index: 2, label: "Projects", href: "https://grok.com/project" },
       { index: 3, label: "Workspaces", href: "https://grok.com/project" },
       { index: 4, label: "Library", href: "https://grok.com/library" },
-      { index: 5, label: "Imagine", href: "" },
+      { index: 5, label: "Imagine", href: "", section: "nope" },
       { index: 6, label: "Old chat", href: "https://grok.com/c/abcd1234" },
+      { index: 7, label: "Automations" },
+      { index: 8, label: "James", section: "bots" },
+      { index: 9, label: "Show more", section: "chats" },
       { index: 99, label: "Too far" },
     ],
   }),
 );
-assert.equal(inventory.length, 7);
+assert.equal(inventory.length, 10);
+assert.equal(inventory.find((entry) => entry.label === "James")?.section, "bots");
+assert.equal(inventory.find((entry) => entry.label === "Imagine")?.section, "");
 
 const store: OrgStore = {
   ...emptyStore(),
@@ -101,10 +106,15 @@ assert.equal(local.recent.length, 0);
 assert.equal(local.others.some((link) => link.label === "New chat"), false);
 assert.equal(local.others.some((link) => link.label === "Workspaces"), false);
 assert.equal(local.others.some((link) => link.label === "Old chat"), false);
-assert.equal(local.others.some((link) => link.label === "Imagine"), true);
-assert.equal(local.nav.find((link) => link.id === "library")?.url, "https://grok.com/library");
+assert.equal(local.others.some((link) => link.label === "Imagine"), false);
+assert.equal(local.others.some((link) => link.label === "James"), false);
+assert.equal(local.others.some((link) => link.label === "Show more"), false);
+assert.equal(local.others.some((link) => link.label === "Automations"), true);
+assert.equal(local.library?.url, "https://grok.com/library");
+assert.equal(local.imagine?.url, "https://grok.com/imagine");
 assert.equal(local.nav.find((link) => link.id === "files")?.url, undefined);
 assert.equal(local.top.find((link) => link.id === "new-chat")?.url, "https://grok.com/");
+assert.equal(local.bots?.some((link) => link.label === "James"), true);
 
 const bodyHit = composeSidebar(
   emptyStore(),
@@ -141,7 +151,122 @@ assert.equal(domFiltered.history[0]?.items[0]?.id, "needle99");
 
 const rows = buildRows(local, defaultFlags());
 assert.equal(targetOf(rows.find((row) => row.key === "link:files")!).type, "show-grok");
-assert.equal(targetOf(rows.find((row) => row.key === "entry:i5")!).type, "grok-click");
+assert.equal(targetOf(rows.find((row) => row.key === "entry:i7")!).type, "grok-click");
+assert.equal(targetOf(rows.find((row) => row.key === "link:imagine")!).type, "grok-url");
+assert.equal(targetOf(rows.find((row) => row.key === "bots:i8")!).type, "grok-click");
 assert.equal(rows.find((row) => row.key === "i:abcd1234")?.label, "Pinned hello");
+
+const grouped = composeSidebar(
+  {
+    ...emptyStore(),
+    items: [
+      {
+        id: "pinlocal1",
+        kind: "chat",
+        title: "Local only",
+        url: "https://grok.com/c/pinlocal1",
+        pinned: true,
+        lastOpened: "2026-12-03T01:00:00.000Z",
+      },
+      {
+        id: "star11111",
+        kind: "chat",
+        title: "Starred chat",
+        customTitle: "Kept title",
+        url: "https://grok.com/c/star11111",
+        pinned: true,
+        lastOpened: "2026-12-03T01:00:00.000Z",
+      },
+    ],
+  },
+  {
+    status: "ok",
+    source: "api",
+    reason: "",
+    httpStatus: 0,
+    items: [
+      { id: "star11111", title: "Starred chat", starred: true, createTime: "", modifyTime: "", workspaceIds: [] },
+      { id: "bot123456", title: "James", starred: true, createTime: "", modifyTime: "", workspaceIds: [], kind: "bot" },
+      { id: "recent111", title: "Recent chat", starred: false, createTime: "", modifyTime: "", workspaceIds: [] },
+    ],
+    groups: [
+      { id: "today", label: "Today", ids: ["star11111", "bot123456", "recent111"] },
+    ],
+    nextPageToken: "",
+    entries: [
+      { index: 2, label: "Archi", href: "", section: "bots" },
+      { index: 3, label: "CeeBee", href: "", section: "bots" },
+    ],
+    pinned: [
+      { id: "star11111", title: "Starred chat", starred: true, createTime: "", modifyTime: "", workspaceIds: [] },
+      { id: "latepin11", title: "Later pin", starred: true, createTime: "", modifyTime: "", workspaceIds: [] },
+    ],
+    projects: [
+      { id: "ws_orange1", name: "Coding", kind: "", lastUseTime: "", icon: "scale", color: "orange" },
+      { id: "ws_plain01", name: "Untitled Project", kind: "", lastUseTime: "", icon: "", color: "" },
+    ],
+  },
+  "",
+);
+assert.deepEqual(
+  grouped.pinned.map((item) => item.id),
+  ["star11111", "latepin11", "pinlocal1"],
+);
+assert.equal(grouped.pinned.find((item) => item.id === "star11111")?.title, "Kept title");
+assert.equal(grouped.history[0]?.items.map((item) => item.id).join(","), "recent111");
+assert.deepEqual(
+  grouped.bots?.map((link) => link.label),
+  ["James", "Archi", "CeeBee"],
+);
+assert.equal(grouped.bots?.find((link) => link.label === "James")?.url, "https://grok.com/bot/bot123456");
+assert.equal(grouped.bots?.find((link) => link.label === "James")?.avatar, 1);
+assert.equal(grouped.bots?.find((link) => link.label === "Archi")?.avatar, 2);
+assert.equal(grouped.bots?.find((link) => link.label === "CeeBee")?.avatar, 3);
+assert.equal(grouped.projects?.[0]?.url, "https://grok.com/project/ws_orange1");
+assert.equal(grouped.projects?.[0]?.avatar, 3);
+assert.equal(avatarSlot("James"), avatarSlot("James"));
+assert.equal(projectSlot("orange", "Coding"), 3);
+assert.equal(JSON.stringify(parsePinned(JSON.stringify({ status: "ok", conversations: [{ id: "latepin11", title: "Later pin", cookie: "secret" }], token: "nope" }))).includes("secret"), false);
+assert.equal(parsePinned(JSON.stringify({ status: "ok", conversations: [{ id: "latepin11", title: "Later pin", kind: "bot" }] }))[0]?.kind, "bot");
+assert.equal(parsePinned(JSON.stringify({ status: "ok", conversations: [{ id: "latepin11", title: "Later pin", kind: "bot" }] }))[0]?.starred, true);
+assert.equal(parseProjects(JSON.stringify({ status: "ok", projects: [{ id: "ws_orange1", name: "Coding", color: "orange", icon: "scale", cookie: "secret", kind: "nope" }] }))[0]?.kind, "");
+assert.equal(JSON.stringify(parseProjects(JSON.stringify({ status: "unavailable", projects: [{ id: "ws_orange1", name: "Secret" }] }))).includes("Secret"), false);
+
+const manyRecents = Array.from({ length: 10 }, (_, index) => ({
+  id: `recent${index}x`,
+  title: `Recent ${index}`,
+  kind: "chat" as const,
+  url: `https://grok.com/c/recent${index}x`,
+}));
+const manyBots = Array.from({ length: 6 }, (_, index) => ({ id: `b${index}`, label: `Bot ${index}`, avatar: 1 }));
+const manyProjects = Array.from({ length: 6 }, (_, index) => ({ id: `p${index}`, label: `Project ${index}`, url: `https://grok.com/project/p${index}xxxx`, avatar: 3 }));
+const longModel = {
+  pinned: [0, 1, 2, 3].map((index) => ({
+    id: `pin${index}xxxx`,
+    title: `Pin ${index}`,
+    kind: "chat" as const,
+    url: `https://grok.com/c/pin${index}xxxx`,
+    starred: true,
+  })),
+  folders: [],
+  recent: [],
+  history: [{ id: "today", label: "Today", items: manyRecents }],
+  bots: manyBots,
+  projects: manyProjects,
+};
+const shortRows = buildRows(longModel, defaultFlags());
+assert.equal(shortRows.filter((row) => row.group === "pinned").length, 4);
+assert.equal(shortRows.filter((row) => row.group === "history" && row.kind === "item").length, RECENT_LIMIT);
+assert.equal(shortRows.filter((row) => row.kind === "bot").length, SECTION_LIMIT);
+assert.equal(shortRows.filter((row) => row.kind === "project").length, SECTION_LIMIT);
+assert.equal(shortRows.filter((row) => row.kind === "more").length, 3);
+const opened = buildRows(longModel, { ...defaultFlags(), chatsMore: true, botsMore: true, projectsMore: true });
+assert.equal(opened.filter((row) => row.group === "history" && row.kind === "item").length, 10);
+assert.equal(opened.filter((row) => row.kind === "bot").length, 6);
+assert.equal(opened.filter((row) => row.kind === "project").length, 6);
+assert.equal(opened.find((row) => row.key === "chats:more")?.label, "Show less");
+const moreIndex = shortRows.findIndex((row) => row.key === "chats:more");
+const moved = move(longModel, { flags: defaultFlags(), index: moreIndex }, "right");
+assert.equal(moved.flags.chatsMore, true);
 
 console.log("check-history: ok");

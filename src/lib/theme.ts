@@ -38,6 +38,12 @@ export const TOKENS: readonly TokenDef[] = [
   { name: "--usage-app", kind: "color" },
   { name: "--usage-other", kind: "color" },
   { name: "--usage-total", kind: "color" },
+  { name: "--avatar-1", kind: "color" },
+  { name: "--avatar-2", kind: "color" },
+  { name: "--avatar-3", kind: "color" },
+  { name: "--avatar-4", kind: "color" },
+  { name: "--avatar-5", kind: "color" },
+  { name: "--avatar-6", kind: "color" },
   { name: "--font-ui", kind: "font" },
   { name: "--font-mono", kind: "font" },
 ];

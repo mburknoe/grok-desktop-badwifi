@@ -53,6 +53,8 @@ pub fn run() {
             history::history_inventory,
             history::history_click,
             history::history_open,
+            history::history_pinned,
+            history::history_projects,
             schedule::schedules_load,
             schedule::schedules_arm,
             schedule::schedules_save,

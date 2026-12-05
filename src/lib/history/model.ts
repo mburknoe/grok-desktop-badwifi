@@ -17,6 +17,8 @@ export interface HistoryItem {
   createTime: string;
   modifyTime: string;
   workspaceIds: string[];
+  /** Set only for the allowlisted bot kind. */
+  kind?: "bot";
 }
 
 export interface HistoryGroupDto {
@@ -29,6 +31,16 @@ export interface InventoryEntry {
   index: number;
   label: string;
   href: string;
+  section: "" | "bots" | "projects" | "chats";
+}
+
+export interface ProjectItem {
+  id: string;
+  name: string;
+  kind: "" | "imagine";
+  lastUseTime: string;
+  icon: string;
+  color: string;
 }
 
 export interface HistoryView {
@@ -40,6 +52,8 @@ export interface HistoryView {
   groups: HistoryGroupDto[];
   nextPageToken: string;
   entries: InventoryEntry[];
+  pinned: HistoryItem[];
+  projects: ProjectItem[];
 }
 
 export interface HistoryProbe {
@@ -51,13 +65,51 @@ export interface HistoryProbe {
 const ALIASES: Record<string, readonly string[]> = {
   "new-chat": ["new chat"],
   search: ["search"],
+  imagine: ["imagine"],
   projects: ["projects", "workspaces"],
   library: ["library"],
   files: ["files"],
+  bots: ["bots"],
   settings: ["settings"],
   help: ["help"],
   upgrade: ["upgrade", "supergrok"],
   "sign-out": ["sign out", "log out", "logout"],
+};
+
+const CHROME = new Set([
+  "new chat",
+  "search",
+  "imagine",
+  "library",
+  "bots",
+  "projects",
+  "chats",
+  "show more",
+  "show less",
+  "files",
+  "settings",
+  "help",
+  "upgrade",
+  "supergrok",
+  "sign out",
+  "log out",
+  "logout",
+  "workspaces",
+]);
+
+const PROJECT_COLORS: Record<string, number> = {
+  green: 1,
+  blue: 2,
+  orange: 3,
+  red: 4,
+  amber: 5,
+  yellow: 5,
+  sand: 5,
+  purple: 6,
+  pink: 6,
+  slate: 4,
+  gray: 4,
+  grey: 4,
 };
 
 const PHASES = new Set(["not on grok.com", "request pending", "http", "error", "bad shape"]);
@@ -73,6 +125,8 @@ export function emptyHistory(): HistoryView {
     groups: [],
     nextPageToken: "",
     entries: [],
+    pinned: [],
+    projects: [],
   };
 }
 
@@ -93,7 +147,7 @@ export function listRequestWord(view: Pick<HistoryView, "status" | "reason" | "h
   return "ok";
 }
 
-export function parseHistoryPayload(raw: string): Omit<HistoryView, "entries"> {
+export function parseHistoryPayload(raw: string): Omit<HistoryView, "entries" | "pinned" | "projects"> {
   const fail = {
     status: "unavailable" as const,
     source: "none" as const,
@@ -154,21 +208,112 @@ export function parseInventory(raw: string): InventoryEntry[] {
   }
 }
 
+export function parsePinned(raw: string): HistoryItem[] {
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const obj = value as Record<string, unknown>;
+    if (obj.status !== "ok") return [];
+    return asArray(obj.conversations)
+      .map(parseItem)
+      .filter((item): item is HistoryItem => item !== null)
+      .map((item) => ({ ...item, starred: true }))
+      .slice(0, 180);
+  } catch {
+    return [];
+  }
+}
+
+export function parseProjects(raw: string): ProjectItem[] {
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const obj = value as Record<string, unknown>;
+    if (obj.status !== "ok") return [];
+    const projects: ProjectItem[] = [];
+    for (const entry of asArray(obj.projects)) {
+      const item = parseProject(entry);
+      if (!item || projects.some((seen) => seen.id === item.id)) continue;
+      projects.push(item);
+      if (projects.length === 50) break;
+    }
+    return projects;
+  } catch {
+    return [];
+  }
+}
+
+/** Stable avatar slot 1..6. The three stock bots keep the reference slots. */
+export function avatarSlot(label: string): number {
+  const normName = norm(label);
+  const first = normName.split(/[^a-z0-9]+/).find(Boolean) ?? "";
+  if (first === "james") return 1;
+  if (first === "archi" || first === "archy") return 2;
+  if (first === "ceebee") return 3;
+  let hash = 2166136261;
+  for (let i = 0; i < normName.length; i++) {
+    hash ^= normName.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 6 + 1;
+}
+
+export function projectSlot(color: string, name: string): number {
+  return PROJECT_COLORS[color] ?? avatarSlot(name);
+}
+
 export function composeSidebar(store: OrgStore, history: HistoryView, query: string): TreeModel {
   const hidden = new Set(store.hiddenChats ?? []);
-  const byId = new Map(history.items.filter((item) => historyId(item.id) && !hidden.has(item.id)).map((item) => [item.id, item]));
+  const pinnedExtra = (history.pinned ?? []).filter((item) => historyId(item.id) && !hidden.has(item.id));
+  const byId = new Map(
+    [...history.items, ...pinnedExtra]
+      .filter((item) => historyId(item.id) && !hidden.has(item.id))
+      .map((item) => [item.id, item]),
+  );
   const folderIds = new Set(store.folders.map((folder) => folder.id));
   const grouped = groupItems(store);
   const keep = (item: OrgItem) => keepOrg(item, byId, hidden, folderIds, query);
+  const pinnedSeen = new Set<string>();
+  const pinned: TreeItem[] = [];
+  const pushPin = (id: string, title: string, url: string | undefined, kind: "terminal" | "chat") => {
+    if (pinnedSeen.has(id)) return;
+    pinnedSeen.add(id);
+    pinned.push({ id, title, kind, url, starred: kind === "chat" });
+  };
+  for (const item of pinnedExtra) {
+    if (item.kind === "bot") continue;
+    const org = findChat(store, item.id);
+    if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
+    const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
+    if (history.source !== "api" && !matches(title, query)) continue;
+    pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
+  }
+  for (const item of history.items) {
+    if (item.kind === "bot" || !item.starred || hidden.has(item.id)) continue;
+    const org = findChat(store, item.id);
+    if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
+    const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
+    if (history.source !== "api" && !matches(title, query)) continue;
+    pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
+  }
+  for (const item of grouped.pinned.filter(keep)) {
+    const tree = toTree(item, byId);
+    const conv = item.kind === "chat" ? chatKey(item) : null;
+    if (conv && pinnedSeen.has(conv)) continue;
+    if (pinnedSeen.has(item.id)) continue;
+    pushPin(tree.id, tree.title, tree.url, tree.kind);
+  }
   const historyGroups: HistoryGroup[] = history.groups.map((group) => ({
     id: group.id,
     label: group.label,
     items: group.ids
-      .map((id) => historyRow(store, byId.get(id), folderIds, query, history.source))
+      .map((id) => historyRow(store, byId.get(id), folderIds, pinnedSeen, query, history.source))
       .filter((item): item is TreeItem => item !== null),
   }));
+  const bots = botLinks(store, history, byId, query);
+  const projects = projectLinks(history, query);
   return {
-    pinned: grouped.pinned.filter(keep).map((item) => toTree(item, byId)),
+    pinned,
     folders: grouped.folders.map((entry) => ({
       id: entry.folder.id,
       name: entry.folder.name,
@@ -180,12 +325,12 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
       { id: "search", label: "Search", kind: "search" },
       resolve("new-chat", "New chat", "https://grok.com/", history.entries),
     ],
+    imagine: fixedLink("imagine", "Imagine", "https://grok.com/imagine", history.entries),
+    library: fixedLink("library", "Library", "https://grok.com/library", history.entries),
+    bots,
+    projects,
     history: historyGroups,
-    nav: [
-      resolve("projects", "Projects", "https://grok.com/project", history.entries),
-      resolve("library", "Library", undefined, history.entries),
-      resolve("files", "Files", undefined, history.entries),
-    ],
+    nav: [resolve("files", "Files", undefined, history.entries)],
     others: otherLinks(history.entries),
     account: [
       resolve("settings", "Settings", undefined, history.entries),
@@ -196,25 +341,94 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
   };
 }
 
+function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, HistoryItem>, query: string): SideLink[] {
+  const links: SideLink[] = [];
+  const seen = new Set<string>();
+  const push = (link: SideLink) => {
+    const key = norm(link.label);
+    if (!key || seen.has(key) || !matches(link.label, query)) return;
+    seen.add(key);
+    links.push(link);
+  };
+  for (const item of byId.values()) {
+    if (item.kind !== "bot") continue;
+    const org = findChat(store, item.id);
+    const title = org ? displayTitle(org) : item.title || "Bot";
+    push({
+      id: item.id,
+      label: title,
+      url: `https://grok.com/bot/${item.id}`,
+      avatar: avatarSlot(title),
+    });
+  }
+  for (const entry of history.entries) {
+    if (entry.section !== "bots" || isChrome(entry.label)) continue;
+    push({
+      id: `i${entry.index}`,
+      label: entry.label,
+      url: entry.href || undefined,
+      clickIndex: entry.href ? undefined : entry.index,
+      avatar: avatarSlot(entry.label),
+    });
+  }
+  return links;
+}
+
+function projectLinks(history: HistoryView, query: string): SideLink[] {
+  const links: SideLink[] = [];
+  const seen = new Set<string>();
+  for (const project of history.projects ?? []) {
+    const label = project.name || "Project";
+    if (!matches(label, query)) continue;
+    const key = norm(label);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push({
+      id: project.id,
+      label,
+      url: `https://grok.com/project/${project.id}`,
+      avatar: projectSlot(project.color, label),
+    });
+  }
+  for (const entry of history.entries) {
+    if (entry.section !== "projects" || isChrome(entry.label)) continue;
+    const key = norm(entry.label);
+    if (seen.has(key) || !matches(entry.label, query)) continue;
+    seen.add(key);
+    links.push({
+      id: `i${entry.index}`,
+      label: entry.label,
+      url: entry.href || "https://grok.com/project",
+      avatar: avatarSlot(entry.label),
+    });
+  }
+  return links;
+}
+
 function historyRow(
   store: OrgStore,
   item: HistoryItem | undefined,
   folderIds: Set<string>,
+  pinnedSeen: Set<string>,
   query: string,
   source: HistoryView["source"],
 ): TreeItem | null {
-  if (!item) return null;
+  if (!item || item.kind === "bot") return null;
+  if (pinnedSeen.has(item.id)) return null;
   const org = findChat(store, item.id);
   const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
   const inOrg = !!org && (org.pinned || (!!org.folderId && folderIds.has(org.folderId)));
   if (inOrg && matches(displayTitle(org), query)) return null;
+  if (item.starred) return null;
   if (source !== "api" && !matches(title, query)) return null;
+  const id = org?.id ?? item.id;
+  if (pinnedSeen.has(id)) return null;
   return {
-    id: org?.id ?? item.id,
+    id,
     title,
     kind: "chat",
     url: org?.url ?? `https://grok.com/c/${item.id}`,
-    starred: item.starred,
+    starred: false,
   };
 }
 
@@ -254,10 +468,17 @@ function resolve(id: string, label: string, fallback: string | undefined, entrie
   return { id, label };
 }
 
+function fixedLink(id: string, label: string, fallback: string, entries: InventoryEntry[]): SideLink {
+  const hit = findAlias(id, entries);
+  if (hit?.href) return { id, label, url: hit.href };
+  return { id, label, url: fallback };
+}
+
 function otherLinks(entries: InventoryEntry[]): SideLink[] {
   const links: SideLink[] = [];
   for (const entry of entries) {
-    if (isTwin(entry.label) || conversationHref(entry.href)) continue;
+    if (isTwin(entry.label) || isChrome(entry.label) || conversationHref(entry.href)) continue;
+    if (entry.section === "bots" || entry.section === "projects" || entry.section === "chats") continue;
     links.push({
       id: `i${entry.index}`,
       label: entry.label,
@@ -281,6 +502,16 @@ function isTwin(label: string): boolean {
   return Object.values(ALIASES).some((names) => names.includes(name));
 }
 
+function isChrome(label: string): boolean {
+  return CHROME.has(norm(label));
+}
+
+function chatKey(item: OrgItem): string | null {
+  if (item.kind !== "chat") return null;
+  if (item.url) return conversationIdFromUrl(item.url);
+  return historyId(item.id) ? item.id : null;
+}
+
 function conversationHref(href: string): boolean {
   return /^https:\/\/grok\.com\/(?:c|chat)\/[A-Za-z0-9_-]{8,80}$/.test(href);
 }
@@ -299,13 +530,31 @@ function parseItem(value: unknown): HistoryItem | null {
     workspaces.push(entry);
     if (workspaces.length === 8) break;
   }
-  return {
+  const item: HistoryItem = {
     id: raw.id,
     title: typeof raw.title === "string" ? raw.title.slice(0, 300) : "",
     starred: raw.starred === true,
     createTime: typeof raw.createTime === "string" ? raw.createTime.slice(0, 40) : "",
     modifyTime: typeof raw.modifyTime === "string" ? raw.modifyTime.slice(0, 40) : "",
     workspaceIds: workspaces,
+  };
+  if (raw.kind === "bot") item.kind = "bot";
+  return item;
+}
+
+function parseProject(value: unknown): ProjectItem | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.id !== "string" || !workspaceId(raw.id)) return null;
+  const color = typeof raw.color === "string" && PROJECT_COLORS[raw.color] ? raw.color : "";
+  const icon = typeof raw.icon === "string" && /^[a-z0-9-]{1,40}$/.test(raw.icon) ? raw.icon : "";
+  return {
+    id: raw.id,
+    name: typeof raw.name === "string" ? raw.name.slice(0, 300) : "",
+    kind: raw.kind === "imagine" ? "imagine" : "",
+    lastUseTime: typeof raw.lastUseTime === "string" ? raw.lastUseTime.slice(0, 40) : "",
+    icon,
+    color,
   };
 }
 
@@ -324,7 +573,8 @@ function parseEntry(value: unknown): InventoryEntry | null {
   if (typeof raw.index !== "number" || raw.index < 0 || raw.index > 79 || !Number.isInteger(raw.index)) return null;
   if (typeof raw.label !== "string" || !raw.label.trim()) return null;
   const href = typeof raw.href === "string" ? raw.href : "";
-  return { index: raw.index, label: raw.label.slice(0, 80), href };
+  const section = raw.section === "bots" || raw.section === "projects" || raw.section === "chats" ? raw.section : "";
+  return { index: raw.index, label: raw.label.slice(0, 80), href, section };
 }
 
 function workspaceId(id: string): boolean {

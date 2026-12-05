@@ -1,7 +1,7 @@
 // Asks Rust to pull history. The grok.com page is never given a way to call us.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { emptyHistory, parseHistoryPayload, parseInventory, type HistoryView } from "./model";
+import { emptyHistory, parseHistoryPayload, parseInventory, parsePinned, parseProjects, type HistoryView } from "./model";
 
 const listeners = new Set<() => void>();
 let view: HistoryView = emptyHistory();
@@ -27,10 +27,19 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       if (!raw) return;
       if (nextSearch !== search) return;
       const parsed = parseHistoryPayload(raw);
-      view = { ...view, ...parsed };
+      view = {
+        ...view,
+        ...parsed,
+        pinned: parsed.status === "ok" ? view.pinned : [],
+        projects: parsed.status === "ok" ? view.projects : [],
+      };
       emit();
       if (reason === "startup" || reason === "route" || (parsed.status === "ok" && reason !== "page")) {
         await pullInventory();
+      }
+      if (parsed.status === "ok" && reason !== "page" && reason !== "search") {
+        await pullPinned();
+        await pullProjects();
       }
     } catch {
       if (nextSearch !== search) return;
@@ -43,6 +52,8 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
         items: pageToken ? view.items : [],
         groups: pageToken ? view.groups : [],
         nextPageToken: "",
+        pinned: pageToken ? view.pinned : [],
+        projects: pageToken ? view.projects : [],
       };
       emit();
     }
@@ -56,6 +67,42 @@ async function pullInventory(): Promise<void> {
     emit();
   } catch {
     // Fixed entries still show. A miss falls back to Show grok.com sidebar.
+  }
+}
+
+async function pullPinned(): Promise<void> {
+  try {
+    const raw = await invoke<string>("history_pinned");
+    const pinned = parsePinned(raw);
+    if (raw && parseStatus(raw) === "ok") {
+      view = { ...view, pinned };
+      emit();
+    }
+  } catch {
+    // The chat list still shows. Pins stay as they were.
+  }
+}
+
+async function pullProjects(): Promise<void> {
+  try {
+    const raw = await invoke<string>("history_projects");
+    if (raw && parseStatus(raw) === "ok") {
+      view = { ...view, projects: parseProjects(raw) };
+      emit();
+    }
+  } catch {
+    // Imagine, Library and the project fallback stay reachable.
+  }
+}
+
+function parseStatus(raw: string): string {
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+    const status = (value as { status?: unknown }).status;
+    return typeof status === "string" ? status : "";
+  } catch {
+    return "";
   }
 }
 

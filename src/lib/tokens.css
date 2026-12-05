@@ -33,6 +33,13 @@
   --usage-app: #1fb5ad;
   --usage-other: #8a8984;
   --usage-total: #e6e5e3;
+  /* Sidebar avatars. James, Archi and CeeBee use 1, 2 and 3. */
+  --avatar-1: #00c972;
+  --avatar-2: #1084fe;
+  --avatar-3: #ff9800;
+  --avatar-4: #ff263c;
+  --avatar-5: #2bb5a0;
+  --avatar-6: #e6b450;
 }
 
 [data-theme="light"] {
@@ -62,6 +69,12 @@
   --usage-app: #0f8a84;
   --usage-other: #85847f;
   --usage-total: #2c2c2b;
+  --avatar-1: #00985a;
+  --avatar-2: #1084fe;
+  --avatar-3: #d97f00;
+  --avatar-4: #e0132b;
+  --avatar-5: #0e8f7d;
+  --avatar-6: #b5810a;
 }
 
 [data-theme="ayu-dark"] {
@@ -91,6 +104,12 @@
   --usage-app: #95e6cb;
   --usage-other: #6c7380;
   --usage-total: #bfbdb6;
+  --avatar-1: #7fd962;
+  --avatar-2: #59c2ff;
+  --avatar-3: #ffb454;
+  --avatar-4: #d95757;
+  --avatar-5: #95e6cb;
+  --avatar-6: #e6b673;
 }
 
 /* Non-color design constants (DESIGN.md typography/layout). */
