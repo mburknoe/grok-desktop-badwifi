@@ -1,0 +1,9 @@
+{
+  "name": "grok-desktop-target-look",
+  "private": true,
+  "type": "module",
+  "description": "North-star mockups for Grok Desktop. Render with: npm i && node shots.mjs",
+  "dependencies": {
+    "playwright-core": "^1.50.1"
+  }
+}

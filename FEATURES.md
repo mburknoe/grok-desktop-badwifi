@@ -1,6 +1,6 @@
 # FEATURES.md — Grok Desktop
 
-Source of truth for status. Keep entries short.  
+Source of truth for status. Keep entries short. Visual north star: `docs/design/target/` (see DESIGN.md).  
 Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 ## F-000 Visual mockups
