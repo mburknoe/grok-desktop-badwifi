@@ -21,7 +21,7 @@ function isMode(value: unknown): value is UsageMode {
 
 export function usageModeFrom(raw: string | null, legacy: string | null): UsageMode {
   if (isMode(raw)) return raw;
-  return legacy === "0" || legacy === "false" ? "off" : "pill";
+  return legacy === "0" || legacy === "false" ? "off" : "bar";
 }
 
 /** The sidebar bar has no room in a collapsed sidebar, so it becomes the ring. */
@@ -56,7 +56,7 @@ export function commitUsageMode(mode: UsageMode): UsageMode {
 export function toggleUsage(): UsageMode {
   if (loadUsageMode() !== "off") return commitUsageMode("off");
   const last = read(LAST);
-  return commitUsageMode(isMode(last) && last !== "off" ? last : "pill");
+  return commitUsageMode(isMode(last) && last !== "off" ? last : "bar");
 }
 
 export function onUsageMode(fn: (mode: UsageMode) => void): () => void {

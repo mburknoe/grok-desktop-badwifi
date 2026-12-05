@@ -31,7 +31,7 @@ pub const UI: &str = "ui";
 pub const CHAT: &str = "chat";
 const CHAT_URL: &str = "https://grok.com/";
 const DEFAULT_SIDEBAR: f64 = 260.0;
-/// The default usage display is a pill in a strip above the chat slot.
+/// Height of the optional title-bar usage pill, a strip above the chat slot.
 const TITLE_STRIP: f64 = 36.0;
 /// Long enough to outlast the sidebar width transition (120ms) once updates stop.
 const SETTLE: Duration = Duration::from_millis(160);

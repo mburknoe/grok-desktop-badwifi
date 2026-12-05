@@ -52,12 +52,12 @@ assert.equal(
   null,
 );
 
-assert.equal(usageModeFrom(null, null), "pill");
-assert.equal(usageModeFrom(null, "1"), "pill");
+assert.equal(usageModeFrom(null, null), "bar");
+assert.equal(usageModeFrom(null, "1"), "bar");
 assert.equal(usageModeFrom(null, "0"), "off");
 assert.equal(usageModeFrom(null, "false"), "off");
 assert.equal(usageModeFrom("ring", "0"), "ring");
-assert.equal(usageModeFrom("nonsense", null), "pill");
+assert.equal(usageModeFrom("nonsense", null), "bar");
 assert.equal(usageVariant("bar", false), "bar");
 assert.equal(usageVariant("bar", true), "ring");
 assert.equal(usageVariant("pill", true), "pill");
