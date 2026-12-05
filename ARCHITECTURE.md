@@ -5,7 +5,7 @@
 **Goal**: Lightweight, native-feeling desktop client for grok.com Chat + local Terminal (grok CLI / ACP). Agent-maintainable. Avoids Electron heaviness and typical AI-slop UI. Unofficial community client; some jank is expected.
 
 ## Design
-All visual decisions follow `DESIGN.md` (Grok aesthetic: warm near-black, restrained accent, no bubbles, no gradients, token-based theming).  
+All visual decisions follow `DESIGN.md` and the target look in `docs/design/target/` (Grok aesthetic: warm near-black, restrained accent, no bubbles, no gradients, token-based theming).  
 v1 themes: Grok Dark (default), Ayu-dark, Grok Light. A `system` theme comes later.  
 Never hard-code colors. All themes override the token set. The Ayu Dark → token mapping is recorded in `mockups/README.md`.  
 DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and mockups. We do not reimplement the grok.com chat UI; the WebView is the chat surface.
@@ -68,10 +68,11 @@ FEATURES.md           # living feature list (source of truth for status)
 - Prefer editing existing files over new documentation.
 - Keep FEATURES.md high-level. No implementation dumps.
 - Rust stays thin (window, hotkeys, process spawn, updater). Most logic in TS.
-- After completing a feature: build, launch, spot-check against DESIGN.md and the feature description.
+- After completing a feature: build, launch, spot-check against DESIGN.md, `docs/design/target/`, and the feature description.
 - Themes and shortcuts must be data-driven.
 - Workers coordinate only through FEATURES.md and `tasks/F-xxx.md`. No contact with other workers.
 - Workers run in Herdr on gpu1 (Grok Desktop workspace); see `docs/herdr.md` for the dev view and `gd-worker`.
+- The visual north star is `docs/design/target/`; match it when building or reviewing UI (see DESIGN.md).
 
 ## Roadmap priority (Archi maintains order in FEATURES.md)
 1. Visual mockups in parallel with Tauri 2 + Svelte scaffold, then core shell + WebView Chat + sidebar + design tokens + Ayu-dark.

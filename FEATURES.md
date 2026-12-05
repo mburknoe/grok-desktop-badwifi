@@ -1,6 +1,6 @@
 # FEATURES.md — Grok Desktop
 
-Source of truth for status. Keep entries short.  
+Source of truth for status. Keep entries short. Visual north star: `docs/design/target/` (see DESIGN.md).  
 Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 ## F-000 Visual mockups
@@ -162,9 +162,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 ## F-016 Compact usage bar
 - **Status**: done
 - **Owner**: Claude Code
-- **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: title-bar pill (default), sidebar bar, ring, or off.
+- **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: sidebar bar (default; becomes a ring when the sidebar is collapsed), title-bar pill, ring, or off.
 - **Human**: Mike: no extra text beyond the overall percentage.
-- **Architect**: Task: `tasks/F-016.md`. Mike chose all three mockup styles (`mockups/f016/`). Merged after review: the title-bar pill is the default, the sidebar bar becomes a ring when the sidebar is collapsed, and Settings > Appearance picks the style or Off. 82 cargo tests and 18 npm tests passed; Windows xwin check was clean; the pill, bar, and collapsed ring were spot-checked on gpu1.
+- **Architect**: Task: `tasks/F-016.md`. Mike chose all three mockup styles (`mockups/f016/`). Merged after review. Default updated: the sidebar bar, which becomes a ring when the sidebar is collapsed; the title-bar pill stays as an option. Settings > Appearance picks the style or Off. 82 cargo tests and 18 npm tests passed; Windows xwin check was clean; the pill, bar, and collapsed ring were spot-checked on gpu1.
 - **Updated**: 2026-12-05
 
 ## F-017 Themed grok.com chat

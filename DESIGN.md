@@ -111,4 +111,22 @@ Use the official 2025 Grok mark (circle cut by diagonal slash). Flat color only.
 
 ---
 
+---
+
+## 7. Target look (north star)
+
+The current design target is [`docs/design/target/00-overview.png`](docs/design/target/00-overview.png). Workers should match it. Source and a short index are in [`docs/design/target/`](docs/design/target/).
+
+Default usage is the sidebar bar, which becomes a ring when the sidebar is collapsed. The title-bar pill remains an option.
+
+Open proposals in these mockups:
+
+- A collapsed-sidebar icon rail
+- A two-column View settings section (rename Appearance to View)
+- grok.com's own user message bubble is allowed in the themed chat pane
+- Sidebar rows at about 32–34px, tighter than the current 44px rows
+
+Chat width is still an open conflict: F-010 makes the conversation full-width by default, while this file and the mockups use an 800–900px reading column.
+
+
 *Derived from observed Grok / xAI product surfaces. Not an official xAI brand guide. Corrected for implementation (fonts, Ayu-dark, token rules).*
