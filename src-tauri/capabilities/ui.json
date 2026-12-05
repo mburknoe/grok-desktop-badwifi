@@ -38,6 +38,8 @@
     "allow-history-inventory",
     "allow-history-click",
     "allow-history-open",
+    "allow-history-pinned",
+    "allow-history-projects",
     "allow-schedules-load",
     "allow-schedules-arm",
     "allow-schedules-save",

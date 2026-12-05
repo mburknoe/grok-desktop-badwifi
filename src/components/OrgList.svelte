@@ -12,6 +12,7 @@
     type Target,
     type TreeModel,
   } from "../lib/sidebarNav";
+  import { loadSections, saveSections } from "../lib/sidebarSections";
   import { snapshot, watch } from "../lib/terminal/runtime";
   import { composeSidebar, historyPhase } from "../lib/history/model";
   import {
@@ -79,7 +80,7 @@
   let sentinel = $state<HTMLElement | null>(null);
   let liveQuery = "";
 
-  let flags = $state<Flags>(defaultFlags());
+  let flags = $state<Flags>({ ...defaultFlags(), ...loadSections() });
   let index = $state(0);
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
@@ -89,7 +90,13 @@
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
+  // Do not page in older chats while Chats is collapsed or cut short by Show more.
+  let wantsMore = $derived(
+    flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
+  );
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  $effect(() => saveSections(flags));
 
   $effect(() => {
     const found = rows.findIndex((row) => row.key === currentKey);
@@ -228,9 +235,32 @@
     void focusCurrent();
   }
 
+  function initials(label: string): string {
+    const parts = label.trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
+    if (parts.length === 0) return "";
+    if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+    return (parts[0].slice(0, 1) + parts[1].slice(0, 1)).toUpperCase();
+  }
+
+  function slot(value: number | undefined): string {
+    if (!value || value < 1 || value > 6) return "1";
+    return String(value);
+  }
+
   function activate(focus: boolean) {
     const row = rows[index];
     if (!row) return;
+    if (row.kind === "more" && row.groupId) {
+      const open = row.label === "Show less";
+      flags = {
+        ...flags,
+        botsMore: row.groupId === "bots" ? !open : flags.botsMore,
+        projectsMore: row.groupId === "projects" ? !open : flags.projectsMore,
+        chatsMore: row.groupId === "chats" ? !open : flags.chatsMore,
+      };
+      void focusCurrent();
+      return;
+    }
     if (row.kind === "item" && editingId === row.itemId) return;
     if (row.kind === "folder" && renamingFolderId === row.folderId) return;
     if (row.collapsible) {
@@ -270,7 +300,7 @@
     const id = row.itemId;
     if (!id) return;
     let orgId = store.items.some((item) => item.id === id) ? id : null;
-    if (!orgId && row.group === "history") {
+    if (!orgId && (row.group === "history" || row.group === "pinned")) {
       orgId = ensureConversation(id, row.label);
       if (orgId) store = orgSnapshot();
     }
@@ -382,7 +412,7 @@
       {@render orgFolder(row, i)}
     {:else if row.kind === "search"}
       <div
-        class="navrow"
+        class="navrow tall"
         role="treeitem"
         aria-selected={i === index}
         aria-level={row.depth + 1}
@@ -404,10 +434,52 @@
           oninput={scheduleSearch}
         />
       </div>
+    {:else if row.key === "link:new-chat"}
+      <div
+        class="navrow tall cta"
+        role="treeitem"
+        aria-selected={i === index}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
+        <span class="plus" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6 2.5v7M2.5 6h7" />
+          </svg>
+        </span>
+        <span class="label">{row.label}</span>
+      </div>
+    {:else if row.kind === "bot" || row.kind === "project"}
+      <div
+        class="navrow tall"
+        role="treeitem"
+        aria-selected={i === index}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
+        {#if row.kind === "bot"}
+          <span class="avatar" data-slot={slot(row.avatar)} aria-hidden="true">{initials(row.label)}</span>
+        {:else}
+          <span class="folder" data-slot={slot(row.avatar)} aria-hidden="true">{@render folderIcon()}</span>
+        {/if}
+        <span class="label">{row.label}</span>
+      </div>
     {:else}
       <div
         class="navrow"
-        class:header={row.depth === 0}
+        class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "pinned" || row.kind === "recent"}
+        class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "new" || row.kind === "more"}
+        class:header={row.depth === 0 && row.kind !== "link"}
         class:child={row.depth === 1}
         class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
         role="treeitem"
@@ -420,7 +492,12 @@
         onkeydown={(event) => {
           if (event.key === "Enter") event.preventDefault();
         }}
-      >{row.label}</div>
+      >
+        {#if row.kind === "bots" || row.kind === "projects" || row.kind === "chats"}
+          {@render chevron(!!row.expanded)}
+        {/if}
+        <span class="label">{row.label}</span>
+      </div>
       {#if row.kind === "chats" && historyQuiet}
         <p class="empty">
           <span>History unavailable{historyNote ? ` ${historyNote}` : ""}</span>
@@ -435,7 +512,7 @@
       {/if}
     {/if}
   {/each}
-  {#if history.nextPageToken}
+  {#if history.nextPageToken && wantsMore}
     <div class="sentinel" bind:this={sentinel}></div>
   {/if}
 </div>
@@ -515,7 +592,7 @@
         />
       {:else}
         <span class="title">{displayTitle(item)}</span>
-        {#if row.starred}<span class="kind">Starred</span>{/if}
+        {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned">{@render pinIcon()}</span>{/if}
         {#if item.kind === "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
@@ -533,7 +610,7 @@
         {@render kebab()}
       </button>
     </div>
-  {:else if row.group === "history" && row.itemId}
+  {:else if (row.group === "history" || row.group === "pinned") && row.itemId}
     <div
       class="row hitrow nest"
       class:on={view === "chat" && !!row.url && row.url === chatUrl}
@@ -553,7 +630,7 @@
     >
       <span class="bar" style:background={labelVar(undefined)}></span>
       <span class="title">{row.label}</span>
-      {#if row.starred}<span class="kind">Starred</span>{/if}
+      {#if row.starred}<span class="pin" aria-label="Pinned">{@render pinIcon()}</span>{/if}
       <button
         type="button"
         class="more"
@@ -605,9 +682,7 @@
         />
       {:else}
         <span class="folder-name">
-          <svg class="chevron" class:open={!folder.collapsed} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M4 2.5 8 6 4 9.5" />
-          </svg>
+          {@render chevron(!folder.collapsed)}
           {folder.name}
         </span>
       {/if}
@@ -644,6 +719,25 @@
   <p class="note">Colors stay on this device. They will not show on grok.com or other computers.</p>
 {/snippet}
 
+{#snippet chevron(open: boolean)}
+  <svg class="chevron" class:open width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path d="M4 2.5 8 6 4 9.5" />
+  </svg>
+{/snippet}
+
+{#snippet pinIcon()}
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path d="M7 8.2V12.5" />
+    <path d="M4.2 2.2h5.6L9.2 5.2a2.6 2.6 0 0 1-4.4 0L4.2 2.2Z" />
+  </svg>
+{/snippet}
+
+{#snippet folderIcon()}
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3l1.5 1.5H14A1.5 1.5 0 0 1 15.5 7v6.5A1.5 1.5 0 0 1 14 15H4a1.5 1.5 0 0 1-1.5-1.5v-8Z" />
+  </svg>
+{/snippet}
+
 {#snippet kebab()}
   <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
     <circle cx="3.5" cy="7" r="1" fill="currentColor" />
@@ -655,10 +749,12 @@
 <style>
   .tree { display: flex; flex-direction: column; min-width: 0; }
   .navrow {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     width: 100%;
-    margin: 0 0 4px;
-    padding: 2px 4px;
+    margin: 0;
+    padding: 0 8px;
     background: none;
     border: 0;
     border-radius: var(--radius-control);
@@ -666,22 +762,87 @@
     cursor: pointer;
     color: var(--ink-secondary);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    line-height: 16px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 425;
   }
-  .navrow.header { font-weight: 650; margin-top: 10px; }
+  .navrow.tall { min-height: 32px; flex: none; }
+  .navrow .label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .navrow.section {
+    min-height: 24px;
+    margin: 10px 0 2px;
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 650;
+    color: var(--ink-tertiary);
+  }
+  .navrow.header { font-weight: 650; }
   .navrow.child { padding-left: 12px; }
+  .navrow.cta {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--ink);
+    font-weight: 525;
+    margin: 4px 0;
+  }
+  .plus {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--accent);
+    color: var(--canvas);
+  }
+  .avatar, .folder {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--avatar-1);
+    color: var(--canvas);
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 650;
+  }
+  .avatar[data-slot="2"], .folder[data-slot="2"] { background: var(--avatar-2); color: var(--canvas); }
+  .avatar[data-slot="3"], .folder[data-slot="3"] { background: var(--avatar-3); color: var(--canvas); }
+  .avatar[data-slot="4"], .folder[data-slot="4"] { background: var(--avatar-4); color: var(--canvas); }
+  .avatar[data-slot="5"], .folder[data-slot="5"] { background: var(--avatar-5); color: var(--canvas); }
+  .avatar[data-slot="6"], .folder[data-slot="6"] { background: var(--avatar-6); color: var(--canvas); }
+  .folder {
+    display: grid;
+    place-items: center;
+    color: var(--avatar-1);
+    background: none;
+  }
+  .folder[data-slot="1"] { color: var(--avatar-1); background: none; }
+  .folder[data-slot="2"] { color: var(--avatar-2); background: none; }
+  .folder[data-slot="3"] { color: var(--avatar-3); background: none; }
+  .folder[data-slot="4"] { color: var(--avatar-4); background: none; }
+  .folder[data-slot="5"] { color: var(--avatar-5); background: none; }
+  .folder[data-slot="6"] { color: var(--avatar-6); background: none; }
   .navrow:hover, .navrow.on { color: var(--ink); }
   .navrow.on { font-weight: 525; }
   .navrow:focus, .hitrow:focus { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .hitrow.child { padding-left: 12px; }
   .hitrow.nest { padding-left: 24px; }
   .folder-draft { margin: 8px 0 4px; }
-  .label {
-    margin: 14px 0 4px;
+  .menu p.label {
+    margin: 0;
+    padding: 8px 8px 2px;
     font-size: 13px;
     line-height: 16px;
     font-weight: 650;
@@ -711,11 +872,19 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     min-width: 0;
-    margin: 0 0 2px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 8px;
     color: var(--ink-secondary);
     cursor: pointer;
+  }
+  .pin {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--ink-tertiary);
   }
   .bar { width: 2px; height: 14px; flex: none; }
   .folder-name, .add, .more, .texty {
@@ -733,8 +902,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 3px 0;
-    font-size: 13px;
-    line-height: 16px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 425;
   }
   .kind { flex: none; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
@@ -819,7 +988,6 @@
     color: var(--ink);
   }
   .menu > button:hover, .texty:hover { background: var(--pane); }
-  .menu .label { padding: 8px 8px 2px; }
   .swatches { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
   .swatch {
     width: 14px;

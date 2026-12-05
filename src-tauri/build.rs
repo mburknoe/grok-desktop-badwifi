@@ -36,6 +36,8 @@ fn main() {
                 "history_inventory",
                 "history_click",
                 "history_open",
+                "history_pinned",
+                "history_projects",
                 "schedules_load",
                 "schedules_arm",
                 "schedules_save",

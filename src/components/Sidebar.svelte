@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import SidebarTree from "./SidebarTree.svelte";
   import UsageMeter from "./UsageMeter.svelte";
   import type { UsageVariant } from "../lib/usage/prefs";
@@ -40,6 +40,12 @@
     layout.hideSidebar ? "Show grok.com sidebar" : "Hide grok.com sidebar",
   );
 
+  async function focusSearch() {
+    if (collapsed) collapsed = false;
+    await tick();
+    document.getElementById("gd-history-search")?.focus();
+  }
+
   function toggleGrokSidebar() {
     layout = commitChatLayout({ ...layout, hideSidebar: !layout.hideSidebar });
   }
@@ -63,6 +69,12 @@
     <button class="icon" onclick={() => (collapsed = !collapsed)} aria-label="Toggle sidebar" title={toggleTitle}>
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
         <rect x="2" y="3" width="14" height="12" rx="2" /><path d="M7 3v12" />
+      </svg>
+    </button>
+    <button class="icon" type="button" onclick={() => void focusSearch()} aria-label="Search chats" title="Search chats">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="8" r="4.25" />
+        <path d="M11.2 11.2 15 15" />
       </svg>
     </button>
   </div>
@@ -126,7 +138,8 @@
     transition: width 120ms ease;
   }
   .sidebar.collapsed { width: var(--sidebar-width-collapsed); }
-  .head { padding: 10px; display: flex; }
+  .head { padding: 10px; display: flex; gap: 4px; }
+  .footbtn, .settings { min-height: 32px; }
   .icon {
     background: none; border: 0; border-radius: var(--radius-control);
     padding: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ink-secondary);
