@@ -1,24 +1,71 @@
 name: release
 
+# Milestone test builds. Push a tag like v1.0.0-alpha.2 (or run this by hand with a tag name)
+# to build Windows (NSIS) and Linux (AppImage + deb) and publish a GitHub Release.
+# A tag with a suffix (-alpha, -beta, -rc) is published as a prerelease.
+#
+# With the TAURI_SIGNING_PRIVATE_KEY secret the build also makes signed updater packages and
+# latest.json, so installed copies update themselves. Without it the installers are still built
+# and published, just unsigned and with no updater feed. No step prints a secret.
+
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, for example v1.0.0-alpha.2 (created on this branch's head if missing)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  release:
+  meta:
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.m.outputs.tag }}
+      prerelease: ${{ steps.m.outputs.prerelease }}
+      signed: ${{ steps.m.outputs.signed }}
+    steps:
+      - id: m
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          tag="${INPUT_TAG:-$REF_NAME}"
+          case "$tag" in v[0-9]*) ;; *) echo "Tag '$tag' must look like v1.2.3 or v1.2.3-alpha.1"; exit 1;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          case "$tag" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Signing key: present. Updater packages and latest.json will be published."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set. Building unsigned installers with no updater feed."
+          fi
+
+  build:
+    needs: meta
     permissions:
       contents: write
     strategy:
       fail-fast: false
+      # One at a time: both jobs merge into the same latest.json on the release.
+      max-parallel: 1
       matrix:
         include:
           - os: ubuntu-22.04
             name: linux
-            args: --bundles appimage
+            bundles: appimage,deb
           - os: windows-latest
             name: windows
-            args: --bundles nsis
+            bundles: nsis
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -42,27 +89,49 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # postinstall generates src-tauri/icons from assets/app-icon.svg
       - run: npm ci
 
-      - name: Require the release signing key
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "TAURI_SIGNING_PRIVATE_KEY is not set. Refusing to publish an update."
-            exit 1
-          fi
-
-      - uses: tauri-apps/tauri-action@v0
+      - name: Build and publish
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Grok Desktop ${{ github.ref_name }}
-          releaseBody: Quiet update. Linux AppImage and Windows NSIS.
+          tagName: ${{ needs.meta.outputs.tag }}
+          releaseName: Grok Desktop ${{ needs.meta.outputs.tag }}
+          releaseBody: |
+            Test build. Windows: the NSIS installer (.exe). Linux: the AppImage, or the .deb.
+            Installed copies check GitHub for newer builds and update themselves (Settings, Updates).
           releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          args: ${{ matrix.args }}
+          prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
+          # tauri.conf.json turns updater packages on. They need the signing key,
+          # so without it this config switches them off and the installers still build.
+          args: --bundles ${{ matrix.bundles }}${{ needs.meta.outputs.signed != 'true' && ' --config .github/ci/unsigned.tauri.conf.json' || '' }}
+
+  # GitHub's "latest" release skips prereleases, so alpha and beta builds would never reach
+  # installed copies. The rolling `updates-test` release holds a copy of the newest
+  # latest.json for the "Include test builds" setting.
+  feed:
+    needs: [meta, build]
+    if: needs.meta.outputs.signed == 'true'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.meta.outputs.tag }}
+    steps:
+      - name: Copy latest.json to the test feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir feed
+          gh release download "$TAG" --pattern latest.json --dir feed
+          test -s feed/latest.json
+          gh release view updates-test >/dev/null 2>&1 || gh release create updates-test \
+            --prerelease --target "$GITHUB_SHA" --title "Test-build update feed" \
+            --notes "Rolling feed for in-app updates. Download builds from the versioned releases, not from here."
+          gh release upload updates-test feed/latest.json --clobber

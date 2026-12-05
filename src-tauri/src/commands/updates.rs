@@ -24,7 +24,35 @@ const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_PREFS: u64 = 4096;
 const CHECK_TIMEOUT: Duration = Duration::from_secs(120);
 
-const PHASES: [&str; 4] = ["downloading", "ready", "available", "installed"];
+const PHASES: [&str; 8] = [
+    "checking",
+    "downloading",
+    "ready",
+    "available",
+    "installed",
+    "current",
+    "none",
+    "failed",
+];
+
+/// Stable feed: the newest non-prerelease GitHub Release.
+/// Test feed: a rolling release that every tagged build refreshes, prereleases included.
+const TEST_FEED: &str =
+    "https://github.com/mburknoe/grok-desktop-badwifi/releases/download/updates-test/latest.json";
+/// Re-check while the app stays open.
+const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
+
+static PRERELEASE: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    /// First run after launch. May install a package saved by the last session.
+    Startup,
+    /// Later runs and toggles. Never installs or relaunches.
+    Periodic,
+    /// The user pressed "Check for updates". Reports a result.
+    Manual,
+}
 
 struct Memory {
     enabled: bool,
@@ -72,6 +100,7 @@ pub struct UpdateView {
     pub label: Option<String>,
     pub can_restart: bool,
     pub enabled: bool,
+    pub prerelease: bool,
 }
 
 /// Versions shown in the bar. Anything else becomes "no version" rather than raw text.
@@ -262,8 +291,8 @@ pub fn status_copy(
     let label = match phase {
         "downloading" => Some("Downloading update".to_string()),
         "ready" if will_install => Some(match version {
-            Some(v) => format!("Update {v} installs on next launch"),
-            None => "Update installs on next launch".to_string(),
+            Some(v) => format!("Update {v} ready. Restart to install."),
+            None => "Update ready. Restart to install.".to_string(),
         }),
         "available" => Some(match version {
             Some(v) => format!("Update {v} available"),
@@ -280,6 +309,10 @@ pub fn status_copy(
 
 fn known_phase(phase: &str) -> &'static str {
     match phase {
+        "checking" => "checking",
+        "current" => "current",
+        "none" => "none",
+        "failed" => "failed",
         "downloading" => "downloading",
         "ready" => "ready",
         "available" => "available",
@@ -300,6 +333,7 @@ fn view_of(enabled: bool, phase: &str, version: Option<&str>, will_install: bool
         label,
         can_restart,
         enabled,
+        prerelease: PRERELEASE.load(Ordering::SeqCst),
     }
 }
 
@@ -415,6 +449,29 @@ fn write_private(path: &Path, bytes: &[u8]) -> bool {
     true
 }
 
+/// `None` when the user never chose. Test builds then default on for a prerelease install.
+pub fn parse_prerelease(body: &str) -> Option<bool> {
+    if body.len() > MAX_PREFS as usize {
+        return None;
+    }
+    serde_json::from_str::<Value>(body)
+        .ok()?
+        .get("prerelease")
+        .and_then(Value::as_bool)
+}
+
+fn read_prefs_text(dir: &Path) -> Option<String> {
+    let bytes = read_capped(&prefs_path(dir), MAX_PREFS)?;
+    String::from_utf8(bytes).ok()
+}
+
+fn prerelease_wanted(app: &AppHandle) -> bool {
+    let chosen = updates_dir(app)
+        .and_then(|dir| read_prefs_text(&dir))
+        .and_then(|text| parse_prerelease(&text));
+    chosen.unwrap_or_else(|| current_version(app).contains('-'))
+}
+
 fn read_enabled_from(dir: &Path) -> bool {
     let Some(bytes) = read_capped(&prefs_path(dir), MAX_PREFS) else {
         return true;
@@ -432,16 +489,13 @@ fn read_enabled(app: &AppHandle) -> bool {
     read_enabled_from(&dir)
 }
 
-fn write_enabled(app: &AppHandle, enabled: bool) -> bool {
+fn write_prefs(app: &AppHandle, enabled: bool, prerelease: bool) -> bool {
     let Some(dir) = updates_dir(app) else {
         return false;
     };
-    let body = if enabled {
-        b"{\"enabled\":true}\n".as_slice()
-    } else {
-        b"{\"enabled\":false}\n".as_slice()
-    };
-    write_private(&prefs_path(&dir), body)
+    let mut body = serde_json::json!({ "enabled": enabled, "prerelease": prerelease }).to_string();
+    body.push('\n');
+    write_private(&prefs_path(&dir), body.as_bytes())
 }
 
 pub fn store_package(dir: &Path, manifest: &[u8], package: &[u8]) -> bool {
@@ -520,10 +574,12 @@ fn manifest_for(update: &Update) -> Option<Vec<u8>> {
 }
 
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, ()> {
-    app.updater_builder()
-        .timeout(CHECK_TIMEOUT)
-        .build()
-        .map_err(|_| ())
+    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    if PRERELEASE.load(Ordering::SeqCst) {
+        let feed: tauri::Url = TEST_FEED.parse().map_err(|_| ())?;
+        builder = builder.endpoints(vec![feed]).map_err(|_| ())?;
+    }
+    builder.build().map_err(|_| ())
 }
 
 async fn resolve_saved(app: &AppHandle, dir: &Path, bytes: &[u8]) -> Option<Update> {
@@ -595,6 +651,8 @@ async fn apply_saved(app: &AppHandle, relaunch: bool) -> bool {
 enum Probe {
     Newer(Update),
     Current,
+    /// The feed answered 404: nothing is published on this channel yet.
+    NoFeed,
     Unreachable,
 }
 
@@ -605,19 +663,24 @@ async fn probe(app: &AppHandle) -> Probe {
     match updater.check().await {
         Ok(Some(update)) => Probe::Newer(update),
         Ok(None) => Probe::Current,
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => Probe::NoFeed,
         Err(_) => Probe::Unreachable,
     }
 }
 
-async fn run(app: &AppHandle) {
+async fn run(app: &AppHandle, mode: Mode) {
     let _busy = enter();
-    let enabled = read_enabled(app);
-    if !enabled {
+    let manual = mode == Mode::Manual;
+    let on = |app: &AppHandle| manual || read_enabled(app);
+    if !on(app) {
         set_view(false, "idle", None, false);
         publish(app);
         return;
     }
-    set_view(true, "idle", None, false);
+    set_view(true, if manual { "checking" } else { "idle" }, None, false);
+    if manual {
+        publish(app);
+    }
     let quiet = quiet_bundle(current_bundle_kind());
     let dir = updates_dir(app);
     if let Some(dir) = dir.as_ref() {
@@ -629,46 +692,52 @@ async fn run(app: &AppHandle) {
                 // Same version left by a Windows install that already exited.
                 // Installing it again would relaunch this binary in a loop.
                 clear_package(dir);
-            } else if package_present(dir) && apply_saved(app, true).await {
+            } else if mode == Mode::Startup && package_present(dir) && apply_saved(app, true).await
+            {
                 set_view(true, "installed", None, false);
                 publish(app);
                 return;
             }
         }
     }
-    if !read_enabled(app) {
+    if !on(app) {
         set_view(false, "idle", None, false);
         publish(app);
         return;
     }
+    // Keeps whatever package is already downloaded when the feed cannot be read.
+    let keep_pending = |app: &AppHandle| {
+        let pending = dir.as_ref().and_then(|dir| saved_version(dir));
+        let newer = dir.as_ref().is_some_and(|dir| pending_newer(app, dir));
+        if quiet && newer {
+            if let Some(version) = pending {
+                set_view(true, "ready", Some(version), true);
+                return;
+            }
+        } else if let Some(dir) = dir.as_ref() {
+            if package_present(dir) && !newer {
+                clear_package(dir);
+            }
+        }
+        set_view(true, if manual { "failed" } else { "idle" }, None, false);
+    };
     match probe(app).await {
         Probe::Current => {
             if let Some(dir) = dir.as_ref() {
                 clear_package(dir);
             }
-            set_view(true, "idle", None, false);
+            set_view(true, if manual { "current" } else { "idle" }, None, false);
         }
-        Probe::Unreachable => {
-            let pending = dir.as_ref().and_then(|dir| saved_version(dir));
-            let newer = dir.as_ref().is_some_and(|dir| pending_newer(app, dir));
-            if quiet && newer {
-                if let Some(version) = pending {
-                    set_view(true, "ready", Some(version), true);
-                } else {
-                    set_view(true, "idle", None, false);
-                }
-            } else {
-                if let Some(dir) = dir.as_ref() {
-                    if package_present(dir) && !newer {
-                        clear_package(dir);
-                    }
-                }
-                set_view(true, "idle", None, false);
+        Probe::NoFeed => {
+            keep_pending(app);
+            if manual && lock().phase == "failed" {
+                set_view(true, "none", None, false);
             }
         }
+        Probe::Unreachable => keep_pending(app),
         Probe::Newer(update) => {
             let version = sanitize_version(&update.version);
-            if !read_enabled(app) {
+            if !on(app) {
                 set_view(false, "idle", None, false);
                 publish(app);
                 return;
@@ -694,7 +763,7 @@ async fn run(app: &AppHandle) {
                     set_view(true, "downloading", Some(version.clone()), false);
                     publish(app);
                     let downloaded = update.download(|_, _| {}, || {}).await;
-                    if !read_enabled(app) {
+                    if !on(app) {
                         set_view(false, "idle", None, false);
                     } else if let Ok(bytes) = downloaded {
                         if bytes.is_empty() || bytes.len() as u64 > MAX_PACKAGE {
@@ -713,10 +782,10 @@ async fn run(app: &AppHandle) {
                             set_view(true, "available", Some(version), false);
                         }
                     } else {
-                        set_view(true, "idle", None, false);
+                        set_view(true, if manual { "failed" } else { "idle" }, None, false);
                     }
                 } else {
-                    set_view(true, "idle", None, false);
+                    set_view(true, if manual { "failed" } else { "idle" }, None, false);
                 }
             }
         }
@@ -724,11 +793,26 @@ async fn run(app: &AppHandle) {
     publish(app);
 }
 
-pub fn updates_start(app: AppHandle) {
+fn run_once(app: AppHandle, mode: Mode) {
     tauri::async_runtime::spawn(async move {
         let _guard = JOB.lock().await;
-        run(&app).await;
+        run(&app, mode).await;
     });
+}
+
+/// Check on launch, then again every few hours while the app stays open.
+pub fn updates_start(app: AppHandle) {
+    PRERELEASE.store(prerelease_wanted(&app), Ordering::SeqCst);
+    run_once(app.clone(), Mode::Startup);
+    let _ = std::thread::Builder::new()
+        .name("gd-update-recheck".into())
+        .spawn(move || loop {
+            std::thread::sleep(RECHECK);
+            tauri::async_runtime::block_on(async {
+                let _guard = JOB.lock().await;
+                run(&app, Mode::Periodic).await;
+            });
+        });
 }
 
 /// Install a package the previous session downloaded. No network. No prompt.
@@ -776,12 +860,41 @@ pub fn update_status() -> UpdateView {
 
 #[tauri::command]
 pub fn update_set_enabled(app: AppHandle, enabled: bool) -> UpdateView {
-    let _ = write_enabled(&app, enabled);
+    let _ = write_prefs(&app, enabled, PRERELEASE.load(Ordering::SeqCst));
     set_view(enabled, "idle", None, false);
     if enabled {
-        updates_start(app.clone());
+        run_once(app.clone(), Mode::Periodic);
     }
     publish(&app);
+    view_now()
+}
+
+/// Switch between the stable feed and the test-build feed.
+#[tauri::command]
+pub fn update_set_prerelease(app: AppHandle, enabled: bool) -> UpdateView {
+    let on = read_enabled(&app);
+    let _ = write_prefs(&app, on, enabled);
+    PRERELEASE.store(enabled, Ordering::SeqCst);
+    // A package from the other feed must not install later.
+    if let Some(dir) = updates_dir(&app) {
+        clear_package(&dir);
+    }
+    set_view(on, "idle", None, false);
+    if on {
+        run_once(app.clone(), Mode::Periodic);
+    }
+    publish(&app);
+    view_now()
+}
+
+/// "Check for updates". Downloads a newer build and reports the result in the view.
+#[tauri::command]
+pub async fn update_check_now(app: AppHandle) -> UpdateView {
+    if !read_enabled(&app) {
+        return view_now();
+    }
+    let _guard = JOB.lock().await;
+    run(&app, Mode::Manual).await;
     view_now()
 }
 
@@ -896,7 +1009,7 @@ mod tests {
     #[test]
     fn status_copy_stays_quiet() {
         let (label, restart) = status_copy(true, "ready", Some("1.2.3"), true);
-        assert_eq!(label.as_deref(), Some("Update 1.2.3 installs on next launch"));
+        assert_eq!(label.as_deref(), Some("Update 1.2.3 ready. Restart to install."));
         assert!(restart);
         let (label, restart) = status_copy(true, "available", Some("1.2.3"), false);
         assert_eq!(label.as_deref(), Some("Update 1.2.3 available"));
@@ -912,7 +1025,24 @@ mod tests {
         assert_eq!(status_copy(true, "idle", None, false).0, None);
         assert_eq!(status_copy(false, "ready", Some("1.2.3"), true).0, None);
         let (label, _) = status_copy(true, "ready", Some("https://nope"), true);
-        assert_eq!(label.as_deref(), Some("Update installs on next launch"));
+        assert_eq!(label.as_deref(), Some("Update ready. Restart to install."));
+    }
+
+    #[test]
+    fn prerelease_pref_is_optional() {
+        assert_eq!(parse_prerelease(""), None);
+        assert_eq!(parse_prerelease("{\"enabled\":true}"), None);
+        assert_eq!(parse_prerelease("{\"prerelease\":true}"), Some(true));
+        assert_eq!(parse_prerelease("{\"prerelease\":false}"), Some(false));
+        assert_eq!(parse_prerelease(&"x".repeat(MAX_PREFS as usize + 1)), None);
+    }
+
+    #[test]
+    fn result_phases_keep_the_bar_quiet() {
+        for phase in ["checking", "current", "none", "failed"] {
+            assert_eq!(status_copy(true, phase, None, false).0, None);
+            assert_eq!(view_of(true, phase, None, false).phase, phase);
+        }
     }
 
     #[test]

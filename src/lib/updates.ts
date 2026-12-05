@@ -5,19 +5,33 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export interface UpdateView {
-  phase: "idle" | "downloading" | "ready" | "available" | "installed";
+  phase:
+    | "idle"
+    | "checking"
+    | "downloading"
+    | "ready"
+    | "available"
+    | "installed"
+    | "current"
+    | "none"
+    | "failed";
   version: string | null;
   label: string | null;
   canRestart: boolean;
   enabled: boolean;
+  prerelease: boolean;
 }
 
 const PHASES: readonly UpdateView["phase"][] = [
   "idle",
+  "checking",
   "downloading",
   "ready",
   "available",
   "installed",
+  "current",
+  "none",
+  "failed",
 ];
 
 export const IDLE_UPDATE: UpdateView = {
@@ -26,6 +40,7 @@ export const IDLE_UPDATE: UpdateView = {
   label: null,
   canRestart: false,
   enabled: true,
+  prerelease: false,
 };
 
 type Listener = (view: UpdateView) => void;
@@ -58,12 +73,14 @@ function accept(value: unknown): UpdateView | null {
     }
   }
   if (typeof row.canRestart !== "boolean" || typeof row.enabled !== "boolean") return null;
+  if (typeof row.prerelease !== "boolean") return null;
   return {
     phase: row.phase,
     version: row.version,
     label: row.label,
     canRestart: row.canRestart,
     enabled: row.enabled,
+    prerelease: row.prerelease,
   };
 }
 
@@ -91,6 +108,19 @@ export function setUpdatesEnabled(enabled: boolean): Promise<void> {
 
 export function installWhenConvenient(): Promise<void> {
   return invoke<unknown>("update_install_when_convenient")
+    .then(apply)
+    .catch(() => {});
+}
+
+export function setPrerelease(enabled: boolean): Promise<void> {
+  return invoke<unknown>("update_set_prerelease", { enabled })
+    .then(apply)
+    .catch(() => {});
+}
+
+/** Settings: "Check for updates". The result arrives as the view's phase. */
+export function checkForUpdates(): Promise<void> {
+  return invoke<unknown>("update_check_now")
     .then(apply)
     .catch(() => {});
 }

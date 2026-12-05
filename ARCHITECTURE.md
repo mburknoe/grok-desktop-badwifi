@@ -21,7 +21,8 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 - Fully customizable keyboard shortcuts (settings + config).
 - Local organization: pin, color, rename, folder/container for chats and sessions (SQLite or JSON store). Future cloud sync for metadata. Web chat history comes from grok.com’s own list (F-011, see Native sidebar parity); until then, and as the fallback, chats are tracked locally from visited conversation URLs and titles (F-005).
 - Plugin + theme system.
-- Quiet auto-updates from GitHub Releases (no popups; status in bar or on next launch).
+- Auto-updates from GitHub Releases (F-012, F-015): checks on launch and every few hours, downloads quietly, shows a small prompt in the bar, installs on restart or next launch. Settings has "Check for updates" and an "Include test builds" toggle. Signed with the Tauri updater key; the public key is in `tauri.conf.json`.
+- Test builds (F-015): the `release` workflow builds Windows (NSIS) and Linux (AppImage, deb) on a pushed `v*` tag and publishes a GitHub Release (prerelease when the tag has a suffix). Prereleases are not "latest" on GitHub, so `latest.json` is also copied to the rolling `updates-test` release, which the test-builds toggle reads.
 - Scheduled tasks and remote terminal control are on the roadmap (after core Terminal is solid).
 
 ## Keyboard and focus

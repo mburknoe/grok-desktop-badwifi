@@ -25,6 +25,8 @@
     "allow-account-usage",
     "allow-update-status",
     "allow-update-set-enabled",
+    "allow-update-set-prerelease",
+    "allow-update-check-now",
     "allow-update-install-when-convenient",
     "allow-themes-load",
     "allow-plugins-load",

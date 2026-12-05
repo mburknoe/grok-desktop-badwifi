@@ -149,3 +149,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike (t70u): bots aren't navigated as bots, Imagine/Library/Projects are missing, chats are cramped, only one pin shows where the web shows four, and counts need a "Show more".
 - **Architect**: Task: `tasks/F-014.md`. Root cause of the single pin: the native Pinned group only holds local pins (organization.json); grok.com's own pins arrive as `starred` and were shown as a "Starred" badge inside the date groups. Acceptance: see the task file; verified on gpu1 against the web screenshot.
 - **Updated**: 2026-12-04
+
+## F-015 Test builds and in-app updates
+- **Status**: in progress
+- **Owner**: Archi
+- **Desc**: GitHub builds Windows (installer) and Linux (AppImage, deb) test releases when a milestone tag is pushed, and the app updates itself from GitHub: automatic checks with a small "restart to update" prompt, a "Check for updates" button in Settings, and an "Include test builds" toggle.
+- **Human**: Mike (t72u): compiling by hand is a pain; wants auto-update and direct update from GitHub so new builds are easy to try.
+- **Architect**: Task: `tasks/F-015.md`. Builds on the F-012 quiet updater. Needs the signing key as a GitHub secret for updates to work; unsigned installers still build without it.
+- **Updated**: 2026-12-04

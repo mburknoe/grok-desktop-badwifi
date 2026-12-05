@@ -14,7 +14,16 @@
     onChatLayout,
     type ChatLayoutPrefs,
   } from "../lib/chatLayout";
-  import { setUpdatesEnabled, subscribeUpdates } from "../lib/updates";
+  import { getVersion } from "@tauri-apps/api/app";
+  import {
+    IDLE_UPDATE,
+    checkForUpdates,
+    installWhenConvenient,
+    setPrerelease,
+    setUpdatesEnabled,
+    subscribeUpdates,
+    type UpdateView,
+  } from "../lib/updates";
 
   let { onclose }: { onclose: () => void } = $props();
   let usageVisible = $state(loadUsageVisible());
@@ -24,6 +33,24 @@
   let maxDraft = $state(initialLayout.maxWidth === null ? "" : String(initialLayout.maxWidth));
   let maxInvalid = $state(false);
   let updatesOn = $state(true);
+  let upd = $state<UpdateView>({ ...IDLE_UPDATE });
+  let appVersion = $state("");
+  const checking = $derived(upd.phase === "checking" || upd.phase === "downloading");
+  const updateText = $derived.by(() => {
+    const v = upd.version ?? "";
+    switch (upd.phase) {
+      case "checking": return "Checking…";
+      case "downloading": return v ? `Downloading ${v}…` : "Downloading…";
+      case "ready": return v ? `Update ${v} is ready.` : "Update is ready.";
+      case "available":
+        return `${v ? `Update ${v} is available.` : "An update is available."} This install cannot replace itself. Download it from GitHub Releases.`;
+      case "installed": return "Installed. Reopen the app to run it.";
+      case "current": return "You are on the latest version.";
+      case "none": return "No newer build is published yet.";
+      case "failed": return "Could not reach GitHub. Try again in a moment.";
+      default: return "";
+    }
+  });
 
   onMount(() => {
     const stopLayout = onChatLayout((prefs) => {
@@ -34,7 +61,11 @@
     const stopUsage = onUsageVisible((visible) => {
       usageVisible = visible;
     });
-    const stopUpdates = subscribeUpdates((view) => (updatesOn = view.enabled));
+    const stopUpdates = subscribeUpdates((view) => {
+      updatesOn = view.enabled;
+      upd = view;
+    });
+    void getVersion().then((v) => (appVersion = v)).catch(() => {});
     return () => {
       stopLayout();
       stopUsage();
@@ -152,11 +183,11 @@
 
   <div class="group">
     <h2>Updates</h2>
-    <p class="hint">On by default. Checks and downloads in the background. No prompts.</p>
+    <p class="hint">New builds come from GitHub Releases for Windows and Linux.</p>
     <div class="opt">
       <div class="copy">
-        <div class="name" id="gd-quiet-updates">Quiet updates</div>
-        <p class="hint">Leave this on. Status stays in the bar. An update installs the next time you open the app.</p>
+        <div class="name" id="gd-quiet-updates">Automatic updates</div>
+        <p class="hint">Checks on launch and every few hours, downloads in the background, and shows a small prompt in the bar. An update also installs the next time you open the app.</p>
       </div>
       <button
         type="button"
@@ -169,6 +200,47 @@
       >
         <span class="track"><span class="knob"></span></span>
       </button>
+    </div>
+    <div class="opt">
+      <div class="copy">
+        <div class="name" id="gd-test-builds">Include test builds</div>
+        <p class="hint">Alpha and beta milestone builds. Turn off to follow stable releases only.</p>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        class:on={upd.prerelease}
+        role="switch"
+        aria-checked={upd.prerelease}
+        aria-labelledby="gd-test-builds"
+        disabled={!updatesOn}
+        onclick={() => void setPrerelease(!upd.prerelease)}
+      >
+        <span class="track"><span class="knob"></span></span>
+      </button>
+    </div>
+    <div class="opt">
+      <div class="copy">
+        <div class="name">Version {appVersion || "…"}</div>
+        <p class="hint" role="status" aria-live="polite">
+          {updatesOn ? updateText || "Check now to see if a newer build is out." : "Turn on automatic updates to check."}
+        </p>
+      </div>
+      <div class="actions">
+        {#if upd.canRestart}
+          <button type="button" class="primary" onclick={() => void installWhenConvenient()}>
+            Restart to update
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="ghost"
+          disabled={!updatesOn || checking}
+          onclick={() => void checkForUpdates()}
+        >
+          Check for updates
+        </button>
+      </div>
     </div>
   </div>
 
@@ -250,6 +322,16 @@
     position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
     background: var(--ink);
   }
+  .switch:disabled { opacity: 0.4; cursor: default; }
+  .actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .primary, .ghost {
+    border-radius: var(--radius-control); padding: 6px 12px; cursor: pointer;
+    font-size: 14px; line-height: 20px; font-weight: 525; white-space: nowrap;
+  }
+  .primary { background: var(--ink); color: var(--canvas); border: 1px solid var(--ink); }
+  .ghost { background: none; color: var(--ink); border: 1px solid var(--border-strong); }
+  .ghost:hover:not(:disabled) { background: var(--canvas); }
+  .ghost:disabled { color: var(--ink-tertiary); cursor: default; }
   .switch.on .track { background: var(--ink); border-color: var(--ink); }
   .switch.on .knob { background: var(--canvas); transform: translateX(16px); }
 </style>

@@ -16,6 +16,7 @@
     label: null,
     canRestart: false,
     enabled: true,
+    prerelease: false,
   });
   const holder = { n: 0 };
 
@@ -83,7 +84,7 @@
   {/if}
   {#if update.canRestart}
     <button type="button" class="later" onclick={() => void installWhenConvenient()}>
-      Restart when convenient
+      Restart to update
     </button>
   {/if}
 </footer>

@@ -40,6 +40,8 @@ pub fn run() {
             usage::account_usage,
             commands::updates::update_status,
             commands::updates::update_set_enabled,
+            commands::updates::update_set_prerelease,
+            commands::updates::update_check_now,
             commands::updates::update_install_when_convenient,
             ext::themes_load,
             ext::plugins_load,

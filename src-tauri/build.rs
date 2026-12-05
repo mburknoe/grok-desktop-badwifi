@@ -23,6 +23,8 @@ fn main() {
                 "account_usage",
                 "update_status",
                 "update_set_enabled",
+                "update_set_prerelease",
+                "update_check_now",
                 "update_install_when_convenient",
                 "themes_load",
                 "plugins_load",
