@@ -147,7 +147,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: grok-cli
 - **Desc**: Make the native sidebar match the grok.com web sidebar: Imagine and Library entries, a Bots section (Grok Bot conversations, kept out of Chats), a Projects section, a Chats section with all pinned chats (the web "pin" is grok.com's `starred` flag) then recents, roomier row spacing, and a "Show more" so long lists stay short. Search and "Show grok.com sidebar" stay.
 - **Human**: Mike (t70u): bots aren't navigated as bots, Imagine/Library/Projects are missing, chats are cramped, only one pin shows where the web shows four, and counts need a "Show more".
-- **Architect**: Task: `tasks/F-014.md`. Root cause of the single pin: the native Pinned group only holds local pins (organization.json); grok.com's own pins arrive as `starred` and were shown as a "Starred" badge inside the date groups. Acceptance: see the task file; verified on gpu1 against the web screenshot.
+- **Architect**: Task: `tasks/F-014.md`. Single-pin root cause: the Pinned group only held local pins, grok.com pins (`starred`) were just a badge, and only page 1 of about 300 chats was loaded while Mike's 4 pins sit on pages 1, 3 and 4. Fix: dedicated `filterIsStarred=true` fetch. Acceptance: see the task file; verified on gpu1 against the web screenshot.
 - **Updated**: 2026-12-04
 
 ## F-015 Test builds and in-app updates
