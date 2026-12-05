@@ -141,3 +141,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
   Architect review (Dec 4): Merged as 5061772 (PR 13, CI green). Verified on gpu1 with gd-qa (throwaway profile): paints by 12s with a quiet Retry beside History unavailable; signed out, 2 history attempts (error, then 401) and none after that through 132s. Follow-up: the first pull after startup always fails with a TypeError, which delays a signed-in list by the 30s backoff (branch f013b-first-pull).
   Architect review (Dec 4, PR 14): Merged as dff3ab7 (CI green). Verified on gpu1 with gd-qa: the only dump line by 5s was the real HTTP 401 (no TypeError), and it was still the only line at 94s.
 - **Updated**: 2026-12-04
+
+## F-014 Sidebar parity with grok.com
+- **Status**: assigned
+- **Owner**: grok-cli
+- **Desc**: Make the native sidebar match the grok.com web sidebar: Imagine and Library entries, a Bots section (Grok Bot conversations, kept out of Chats), a Projects section, a Chats section with all pinned chats (the web "pin" is grok.com's `starred` flag) then recents, roomier row spacing, and a "Show more" so long lists stay short. Search and "Show grok.com sidebar" stay.
+- **Human**: Mike (t70u): bots aren't navigated as bots, Imagine/Library/Projects are missing, chats are cramped, only one pin shows where the web shows four, and counts need a "Show more".
+- **Architect**: Task: `tasks/F-014.md`. Root cause of the single pin: the native Pinned group only holds local pins (organization.json); grok.com's own pins arrive as `starred` and were shown as a "Starred" badge inside the date groups. Acceptance: see the task file; verified on gpu1 against the web screenshot.
+- **Updated**: 2026-12-04
