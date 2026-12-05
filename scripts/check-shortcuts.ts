@@ -96,7 +96,7 @@ const model = {
   recent: [{ id: "r1", title: "Recent", kind: "chat" as const, url: "https://grok.com/c/def" }],
 };
 const keys = buildRows(model, open).map((row) => row.key);
-assert.deepEqual(keys, ["chats", "pinned", "i:p1", "f:f1", "i:t1", "recent", "i:r1", "terminal", "new"]);
+assert.deepEqual(keys, ["chats", "i:p1", "f:f1", "i:t1", "recent", "i:r1", "terminal", "new"]);
 assert.equal(buildRows(model, open).some((row) => row.kind === "chat"), false);
 assert.equal(targetOf(buildRows(model, open)[keys.indexOf("i:p1")]).type, "chat-item");
 assert.equal(targetOf(buildRows(model, open)[keys.indexOf("i:t1")]).type, "session");
@@ -116,8 +116,8 @@ assert.equal(buildRows(model, place.flags)[place.index].key, "i:t1");
 
 place = { flags: open, index: keys.indexOf("i:p1") };
 place = move(model, place, "left");
-assert.equal(place.flags.pinnedOpen, false);
-assert.equal(buildRows(model, place.flags)[place.index].key, "pinned");
+assert.equal(place.flags.chatsOpen, false);
+assert.equal(buildRows(model, place.flags)[place.index].key, "chats");
 
 const extended = {
   pinned: [],
