@@ -333,6 +333,9 @@ pub fn set_chat_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
             if let Some(b) = bounds {
                 apply_chat(app, b)?;
             }
+            // Settings changes the theme while this webview is hidden, where the
+            // eval can be lost. Replay the latest one now that it is shown.
+            chat_theme::apply_current(&chat);
             // The composer lives in the child webview. Focus it when the slot is shown
             // so keystrokes are not stuck on the chrome webview.
             let _ = chat.set_focus();

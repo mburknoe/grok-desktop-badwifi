@@ -171,7 +171,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Claude Code
 - **Desc**: The grok.com chat page itself (background, message bubbles, composer, menus, code blocks) follows the app's active theme, so Ayu, Light and user themes look consistent end to end, and switching themes updates it live.
 - **Human**: Mike (t79u): the main page and UI of the grok chat window should match the applied theme. Next after alpha if it's difficult.
-- **Architect**: Task: `tasks/F-017.md`. Merged after review. Signed-out chat pane follows Grok Dark, Ayu Dark, and Grok Light and updates live with the app theme. F-010 full-width and hide-sidebar still work. Signed-in messages, code blocks, and menus still need a look. Fail-safe only probes a few grok.com variables. Follow-up in progress: `tasks/F-017b.md` — first theme change from Settings can miss the hidden chat pane; apply it on the first try.
+- **Architect**: Task: `tasks/F-017.md`. Merged after review. Signed-out chat pane follows Grok Dark, Ayu Dark, and Grok Light and updates live with the app theme. F-010 full-width and hide-sidebar still work. Signed-in messages, code blocks, and menus still need a look. Fail-safe only probes a few grok.com variables. Follow-up: `tasks/F-017b.md` — first theme change from Settings can miss the hidden chat pane; apply it on the first try.
+- **Follow-up F-017b**: review (branch `f017b-theme-switch`, not merged).
 - **Updated**: 2026-12-05
 
 
