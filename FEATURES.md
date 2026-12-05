@@ -158,20 +158,19 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-015.md`. Built on the F-012 updater: Settings has "Check for updates", "Include test builds" and automatic checks every 6 hours; the bar shows "Update X ready. Restart to install." Release workflow verified on a test tag (v1.0.0-alpha.1-ci.1, prerelease with Linux AppImage + deb and Windows installer). Public-prep (Dec 4): full-history secret scan was clean; MIT license and unofficial README note added; CI now uses GitHub-hosted `ubuntu-latest` / `windows-latest` (native Windows, no self-hosted runner) so a public repo has free Actions minutes and pull requests cannot run on gpu1. Remaining for Mike: add the `TAURI_SIGNING_PRIVATE_KEY` secret (key has an empty password).
 - **Updated**: 2026-12-04
 
+## F-016 Compact usage bar
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: title-bar pill (default), sidebar bar, ring, or off.
+- **Human**: Mike: no extra text beyond the overall percentage.
+- **Architect**: Task: `tasks/F-016.md`. Mike chose all three mockup styles (`mockups/f016/`). Merged after review: the title-bar pill is the default, the sidebar bar becomes a ring when the sidebar is collapsed, and Settings > Appearance picks the style or Off. 82 cargo tests and 18 npm tests passed; Windows xwin check was clean; the pill, bar, and collapsed ring were spot-checked on gpu1.
+- **Updated**: 2026-12-05
+
 ## F-017 Themed grok.com chat
 - **Status**: todo (after 1.0 alpha)
 - **Owner**: unassigned
 - **Desc**: The grok.com chat page itself (background, message bubbles, composer, menus, code blocks) follows the app's active theme, so Ayu, Light and user themes look consistent end to end, and switching themes updates it live.
 - **Human**: Mike (t79u): the main page and UI of the grok chat window should match the applied theme. Next after alpha if it's difficult.
 - **Architect**: Medium difficulty, so it's scheduled after alpha. It builds on the F-010 CSS-only injection: map our theme tokens onto grok.com's CSS variables, re-apply on theme change without an IPC bridge, and fail safe to the stock look if grok.com's markup changes. The main risk is grok.com UI changes breaking selectors, so keep the overrides variable-based and small.
-- **Updated**: 2026-12-04
-
-## F-016 Compact usage bar
-- **Status**: review
-- **Owner**: Claude Code
-- **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: title-bar pill (default), sidebar bar, ring, or off.
-- **Human**: Mike: no extra text beyond the overall percentage.
-- **Architect**: Task: `tasks/F-016.md`. Mike chose to ship all three mockup styles (`mockups/f016/`).
-  Worker: Pill, sidebar bar and ring are selectable in Settings; the per-product split rests on third-party reports of the API and is not yet seen live.
 - **Updated**: 2026-12-04
 
