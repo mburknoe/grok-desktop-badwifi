@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-apply-theme"
+description = "Enables the chat_apply_theme command without any pre-configured scope."
+commands.allow = ["chat_apply_theme"]
+
+[[permission]]
+identifier = "deny-chat-apply-theme"
+description = "Denies the chat_apply_theme command without any pre-configured scope."
+commands.deny = ["chat_apply_theme"]

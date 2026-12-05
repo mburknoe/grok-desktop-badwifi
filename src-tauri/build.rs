@@ -12,6 +12,7 @@ fn main() {
                 "terminal_store_save",
                 "terminal_default_cwd",
                 "chat_apply_layout",
+                "chat_apply_theme",
                 "chat_focus_composer",
                 "org_store_load",
                 "org_store_save",

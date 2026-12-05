@@ -23,6 +23,7 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use crate::chat_layout;
+use crate::chat_theme;
 use crate::nav::{self, Decision};
 use crate::org;
 
@@ -184,14 +185,17 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     // Snapshot the last saved flags so the first paint matches Settings. The UI
     // webview pushes localStorage (the store of record) once it has loaded.
     chat_layout::load_persisted(app);
+    chat_theme::load_persisted(app);
     let chat = WebviewBuilder::new(CHAT, WebviewUrl::External(CHAT_URL.parse().unwrap()))
         .data_directory(dir)
         .initialization_script(chat_layout::init_script())
+        .initialization_script(chat_theme::init_script())
         .on_page_load(move |webview, payload| {
             // Re-apply after a full navigation (sign-in hops replace the document).
             // The init script already ran; this covers a toggle made since launch.
             if payload.event() == PageLoadEvent::Finished {
                 chat_layout::apply_current(&webview);
+                chat_theme::apply_current(&webview);
                 org::on_chat_url(&page_app, payload.url());
             }
         })
@@ -308,6 +312,12 @@ pub fn set_chat_bounds(app: &AppHandle, x: f64, y: f64, w: f64, h: f64) -> tauri
 pub fn eval_chat_layout(app: &AppHandle) {
     if let Some(chat) = app.get_webview(CHAT) {
         chat_layout::apply_current(&chat);
+    }
+}
+
+pub fn eval_chat_theme(app: &AppHandle) {
+    if let Some(chat) = app.get_webview(CHAT) {
+        chat_theme::apply_current(&chat);
     }
 }
 

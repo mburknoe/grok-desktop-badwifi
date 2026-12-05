@@ -1,4 +1,5 @@
 mod chat_layout;
+mod chat_theme;
 mod commands;
 mod ext;
 mod history;
@@ -29,6 +30,7 @@ pub fn run() {
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
             commands::chat_apply_layout,
+            commands::chat_apply_theme,
             commands::chat_focus_composer,
             org::org_store_load,
             org::org_store_save,

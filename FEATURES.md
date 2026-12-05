@@ -167,11 +167,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-05
 
 ## F-017 Themed grok.com chat
-- **Status**: in progress
+- **Status**: review
 - **Owner**: Claude Code
 - **Desc**: The grok.com chat page itself (background, message bubbles, composer, menus, code blocks) follows the app's active theme, so Ayu, Light and user themes look consistent end to end, and switching themes updates it live.
 - **Human**: Mike (t79u): the main page and UI of the grok chat window should match the applied theme. Next after alpha if it's difficult.
 - **Architect**: Task: `tasks/F-017.md`. Builds on the F-010 CSS-only injection: map our theme tokens onto grok.com's CSS variables, re-apply on theme change without an IPC bridge from grok.com, and fail safe to the stock look if grok.com's markup changes. Keep the overrides variable-based and small. Work started after the alpha chrome polish (F-018).
+  Worker: The chat page follows the app theme and switches live; signed-out pane checked in Grok Dark, Ayu Dark and Grok Light. Signed-in messages, code blocks and menus still need a look.
 - **Updated**: 2026-12-05
 
 

@@ -28,6 +28,14 @@ pub fn chat_apply_layout(
     Ok(())
 }
 
+/// Recolor the chat page to the app theme. The chat webview cannot call this.
+#[tauri::command]
+pub fn chat_apply_theme(app: tauri::AppHandle, theme: crate::chat_theme::ChatTheme) -> Result<(), String> {
+    crate::chat_theme::apply(&app, theme)?;
+    layout::eval_chat_theme(&app);
+    Ok(())
+}
+
 /// Move focus to the grok.com prompt. The script is constant and returns no page text.
 #[tauri::command]
 pub fn chat_focus_composer(app: tauri::AppHandle) -> Result<(), String> {

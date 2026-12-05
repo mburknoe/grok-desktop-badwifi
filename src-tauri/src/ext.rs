@@ -215,7 +215,7 @@ fn rgb(inner: &str, alpha: bool) -> bool {
     }
 }
 
-fn valid_color(value: &str) -> bool {
+pub(crate) fn valid_color(value: &str) -> bool {
     if value.len() > 80 || banned(value) {
         return false;
     }
