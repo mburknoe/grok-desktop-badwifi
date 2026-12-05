@@ -157,3 +157,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike (t72u): compiling by hand is a pain; wants auto-update and direct update from GitHub so new builds are easy to try.
 - **Architect**: Task: `tasks/F-015.md`. Built on the F-012 updater: Settings has "Check for updates", "Include test builds" and automatic checks every 6 hours; the bar shows "Update X ready. Restart to install." Release workflow verified on a test tag (v1.0.0-alpha.1-ci.1, prerelease with Linux AppImage + deb and Windows installer). CI now targets a gpu1 self-hosted runner and Windows is cross-compiled there (verified: exe, NSIS installer and signed updater package built on gpu1). Blocked on Mike: (1) register the gpu1 runner, (2) add the `TAURI_SIGNING_PRIVATE_KEY` secret (key has an empty password), (3) the repo is private, so installed apps cannot download updates anonymously: make it public or publish releases to a public repo.
 - **Updated**: 2026-12-04
+
+## F-017 Themed grok.com chat
+- **Status**: todo (after 1.0 alpha)
+- **Owner**: unassigned
+- **Desc**: The grok.com chat page itself (background, message bubbles, composer, menus, code blocks) follows the app's active theme, so Ayu, Light and user themes look consistent end to end, and switching themes updates it live.
+- **Human**: Mike (t79u): the main page and UI of the grok chat window should match the applied theme. Next after alpha if it's difficult.
+- **Architect**: Medium difficulty, so it's scheduled after alpha. It builds on the F-010 CSS-only injection: map our theme tokens onto grok.com's CSS variables, re-apply on theme change without an IPC bridge, and fail safe to the stock look if grok.com's markup changes. The main risk is grok.com UI changes breaking selectors, so keep the overrides variable-based and small.
+- **Updated**: 2026-12-04
