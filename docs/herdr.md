@@ -4,7 +4,7 @@ Workers (grok-cli and Claude Code) run in [Herdr](https://herdr.dev) on gpu1 (no
 
 ## Watch it live
 - At the gpu1 desktop, in any terminal: `gd-dev open`
-- Over SSH: `ssh -t mburk@10.2.2.32 gd-dev open`
+- Over SSH: `ssh -t mburk@gpu1 gd-dev open`
 
 This attaches Herdr on the **Grok Desktop** workspace, tab **Dev**: the left column has `status` (main commits, features, worker worktrees, disk; refreshes every 45s) over `app-log` (tail of the running app); each worker gets its own titled pane on the right. Detach with Herdr's detach key; workers keep running.
 
