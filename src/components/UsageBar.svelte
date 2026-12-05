@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fetchAccountUsage } from "../lib/usage/account";
-  import { formatAccount, formatSession, type AccountUsage } from "../lib/usage/format";
+  import { formatSession, type AccountUsage } from "../lib/usage/format";
   import { getTerminalUsage, subscribeTerminalUsage, type TerminalUsage } from "../lib/terminal/usage";
+  import { toSegmented } from "../lib/usage/segments";
+  import SegmentedUsage from "./SegmentedUsage.svelte";
   import { installWhenConvenient, subscribeUpdates, type UpdateView } from "../lib/updates";
 
   let { terminalActive = false, sessionId = null }: { terminalActive?: boolean; sessionId?: string | null } = $props();
 
   let account = $state<AccountUsage | null>(null);
   let published = $state<TerminalUsage | null>(getTerminalUsage());
-  let loaded = $state(false);
   let update = $state<UpdateView>({
     phase: "idle",
     version: null,
@@ -20,7 +21,7 @@
   });
   const holder = { n: 0 };
 
-  const accountText = $derived(account ? formatAccount(account) : "");
+  const meter = $derived(account ? toSegmented(account) : null);
   const sessionText = $derived.by(() => {
     if (!terminalActive || !published) return null;
     if (!sessionId || published.sessionId !== sessionId) return null;
@@ -32,7 +33,6 @@
     void fetchAccountUsage(force).then((next) => {
       if (ticket !== gen.n) return;
       account = next;
-      loaded = true;
     });
   }
 
@@ -69,16 +69,25 @@
 </script>
 
 <footer class="usage">
-  <button type="button" class="hit" onclick={refresh} aria-label="Refresh usage">
-    <span class="label">Usage</span>
-    {#if loaded}
-      <span class="val">{accountText}</span>
+  <div class="main">
+    {#if meter}
+      <SegmentedUsage
+        total={meter.total}
+        segments={meter.segments}
+        resetAt={account?.resetAt ?? null}
+        tooltipPlacement="inline"
+        onactivate={refresh}
+      />
+    {:else if account}
+      <button type="button" class="hit" onclick={refresh} aria-label="Refresh usage">
+        {account.state === "not signed in" ? "Usage: not signed in" : "Usage unavailable"}
+      </button>
     {/if}
     {#if sessionText}
       <span class="sep" aria-hidden="true"></span>
       <span class="val">{sessionText}</span>
     {/if}
-  </button>
+  </div>
   {#if update.label}
     <span class="upd">{update.label}</span>
   {/if}
@@ -100,25 +109,26 @@
     border-top: 1px solid var(--border);
     background: var(--canvas);
   }
-  .hit {
+  .main {
     flex: 1;
     min-width: 0;
-    height: 100%;
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 0 14px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    text-align: left;
     font-size: 12px;
     line-height: 16px;
     font-weight: 425;
-    color: var(--ink-secondary);
+  }
+  .hit {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    color: var(--ink-tertiary);
   }
   .hit:hover { color: var(--ink); }
-  .label { color: var(--ink-secondary); }
   .val {
     min-width: 0;
     overflow: hidden;

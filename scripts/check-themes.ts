@@ -16,7 +16,7 @@ import {
 
 const names = TOKENS.map((token) => token.name);
 assert.equal(new Set(names).size, names.length);
-for (const required of ["--canvas", "--pane", "--elevated", "--ink", "--ink-secondary", "--ink-tertiary", "--border", "--border-strong", "--accent", "--danger", "--success", "--warn", "--label-blue", "--label-green", "--label-amber", "--label-red", "--label-slate", "--label-sand", "--font-ui", "--font-mono"]) {
+for (const required of ["--canvas", "--pane", "--elevated", "--ink", "--ink-secondary", "--ink-tertiary", "--border", "--border-strong", "--accent", "--danger", "--success", "--warn", "--label-blue", "--label-green", "--label-amber", "--label-red", "--label-slate", "--label-sand", "--usage-build", "--usage-chat", "--usage-imagine", "--usage-app", "--usage-other", "--usage-total", "--font-ui", "--font-mono"]) {
   assert.ok(names.includes(required), required);
 }
 assert.equal(TOKENS.filter((token) => token.kind === "font").length, 2);

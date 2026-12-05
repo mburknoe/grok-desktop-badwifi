@@ -26,6 +26,13 @@
   --label-red: #ff263c;
   --label-slate: #5f5e59;
   --label-sand: #e6e5e3;
+  /* Usage bar segments (F-016). */
+  --usage-build: #1084fe;
+  --usage-chat: #00c972;
+  --usage-imagine: #ff9800;
+  --usage-app: #1fb5ad;
+  --usage-other: #8a8984;
+  --usage-total: #e6e5e3;
 }
 
 [data-theme="light"] {
@@ -48,6 +55,13 @@
   --label-red: #e0132b;
   --label-slate: #b9b8b3;
   --label-sand: #2c2c2b;
+  /* Usage bar segments (F-016). */
+  --usage-build: #1084fe;
+  --usage-chat: #00985a;
+  --usage-imagine: #d97f00;
+  --usage-app: #0f8a84;
+  --usage-other: #85847f;
+  --usage-total: #2c2c2b;
 }
 
 [data-theme="ayu-dark"] {
@@ -70,6 +84,13 @@
   --label-red: #d95757;
   --label-slate: #3e4b59;
   --label-sand: #bfbdb6;
+  /* Usage bar segments (F-016). */
+  --usage-build: #59c2ff;
+  --usage-chat: #7fd962;
+  --usage-imagine: #ffb454;
+  --usage-app: #95e6cb;
+  --usage-other: #6c7380;
+  --usage-total: #bfbdb6;
 }
 
 /* Non-color design constants (DESIGN.md typography/layout). */

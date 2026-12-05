@@ -30,6 +30,15 @@ pub struct AccountUsage {
     pub limit: Option<f64>,
     pub remaining: Option<f64>,
     pub reset_at: Option<String>,
+    /// Per-product shares of the same percentage. Empty when the API gave none.
+    pub breakdown: Vec<ProductShare>,
+}
+
+/// `product` is one of our fixed keys, never text copied from the response.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct ProductShare {
+    pub product: &'static str,
+    pub percent: f64,
 }
 
 struct RawHttp {
@@ -57,6 +66,7 @@ fn unavailable() -> AccountUsage {
         limit: None,
         remaining: None,
         reset_at: None,
+        breakdown: Vec::new(),
     }
 }
 
@@ -67,6 +77,7 @@ fn not_signed_in() -> AccountUsage {
         limit: None,
         remaining: None,
         reset_at: None,
+        breakdown: Vec::new(),
     }
 }
 
@@ -84,6 +95,7 @@ fn with_numbers(used: f64, limit: Option<f64>, reset_at: Option<String>) -> Acco
         limit,
         remaining,
         reset_at,
+        breakdown: Vec::new(),
     }
 }
 
@@ -300,6 +312,48 @@ fn reset_from(config: &serde_json::Map<String, Value>) -> Option<String> {
     clean_reset(raw)
 }
 
+const PRODUCTS: [(&str, &str); 4] = [
+    ("GrokBuild", "build"),
+    ("GrokChat", "chat"),
+    ("GrokImagine", "imagine"),
+    ("GrokAppBuilder", "appBuilder"),
+];
+
+/// `config.productUsage` as shares of `total`. All or nothing: a malformed entry,
+/// or shares that do not add up to the total (within 1 point), drop the whole
+/// breakdown. An entry without a percent is skipped (proto3 omits zero), and the
+/// sum check still has to pass. Unknown products are pooled as "other".
+fn breakdown_from(config: &serde_json::Map<String, Value>, total: f64) -> Vec<ProductShare> {
+    let Some(entries) = config.get("productUsage").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut sums = [0.0_f64; PRODUCTS.len() + 1];
+    for entry in entries {
+        let Some(name) = entry.get("product").and_then(Value::as_str) else {
+            return Vec::new();
+        };
+        let Some(raw) = entry.get("usagePercent") else {
+            continue;
+        };
+        let Some(percent) = loose_f64(raw).filter(|p| (0.0..=100.0).contains(p)) else {
+            return Vec::new();
+        };
+        let slot = PRODUCTS.iter().position(|(wire, _)| *wire == name).unwrap_or(PRODUCTS.len());
+        sums[slot] += percent;
+    }
+    if (sums.iter().sum::<f64>() - total).abs() > 1.0 {
+        return Vec::new();
+    }
+    PRODUCTS
+        .iter()
+        .map(|(_, key)| *key)
+        .chain(["other"])
+        .zip(sums)
+        .filter(|(_, percent)| *percent > 0.0)
+        .map(|(product, percent)| ProductShare { product, percent })
+        .collect()
+}
+
 /// Pull used / limit / reset out of a billing body. Anything else is dropped.
 pub fn parse_billing_body(body: &str) -> AccountUsage {
     if body.len() > MAX_BODY {
@@ -324,7 +378,9 @@ pub fn parse_billing_body(body: &str) -> AccountUsage {
         if !(0.0..=100.0).contains(&pct) {
             return unavailable();
         }
-        return with_numbers(pct, Some(100.0), reset);
+        let mut usage = with_numbers(pct, Some(100.0), reset);
+        usage.breakdown = breakdown_from(config, pct);
+        return usage;
     }
     let spent = config.get("onDemandUsed").and_then(loose_f64);
     let cap = config.get("onDemandCap").and_then(loose_f64);
@@ -630,6 +686,35 @@ mod tests {
         assert_omits(&render(&parse_billing_body(&format!(r#"{{"error":"{SECRET}"}}"#))));
     }
 
+    fn shares(body: &str) -> Vec<(&'static str, f64)> {
+        parse_billing_body(body).breakdown.iter().map(|s| (s.product, s.percent)).collect()
+    }
+
+    #[test]
+    fn product_breakdown_is_keyed_and_ordered() {
+        let body = r#"{"config":{"creditUsagePercent":10,"productUsage":[{"product":"GrokChat","usagePercent":3},{"product":"fake-token-SENTINEL-do-not-leak","usagePercent":1},{"product":"GrokBuild","usagePercent":6},{"product":"GrokImagine"}]}}"#;
+        assert_eq!(shares(body), [("build", 6.0), ("chat", 3.0), ("other", 1.0)]);
+        assert_omits(&render(&parse_billing_body(body)));
+    }
+
+    #[test]
+    fn doubtful_breakdowns_are_dropped_but_the_total_stays() {
+        for products in [
+            r#"null"#,
+            r#"{}"#,
+            r#"[]"#,
+            r#"[{"product":"GrokBuild","usagePercent":2}]"#,
+            r#"[{"product":"GrokBuild","usagePercent":10},{"usagePercent":1}]"#,
+            r#"[{"product":"GrokBuild","usagePercent":"x"}]"#,
+            r#"[{"product":"GrokBuild","usagePercent":-1},{"product":"GrokChat","usagePercent":11}]"#,
+        ] {
+            let body = format!(r#"{{"config":{{"creditUsagePercent":10,"productUsage":{products}}}}}"#);
+            let usage = parse_billing_body(&body);
+            assert_eq!(usage.used, Some(10.0), "{products}");
+            assert!(usage.breakdown.is_empty(), "{products}");
+        }
+    }
+
     #[test]
     fn on_demand_and_monthly_fallbacks_need_both_numbers() {
         let usage = parse_billing_body(
@@ -656,7 +741,7 @@ mod tests {
         let value = serde_json::to_value(&usage).unwrap();
         let mut keys: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
         keys.sort();
-        assert_eq!(keys, ["limit", "remaining", "resetAt", "state", "used"]);
+        assert_eq!(keys, ["breakdown", "limit", "remaining", "resetAt", "state", "used"]);
     }
 
     #[test]

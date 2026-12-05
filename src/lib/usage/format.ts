@@ -10,6 +10,12 @@ export interface AccountUsage {
   limit: number | null;
   remaining: number | null;
   resetAt: string | null;
+  breakdown?: ProductShare[];
+}
+
+export interface ProductShare {
+  product: ProductKey;
+  percent: number;
 }
 
 export const EMPTY_ACCOUNT: AccountUsage = {
@@ -30,6 +36,21 @@ function cleanReset(value: unknown): string | null {
   return value;
 }
 
+const PRODUCT_KEYS = ["build", "chat", "imagine", "appBuilder", "other"] as const;
+export type ProductKey = (typeof PRODUCT_KEYS)[number];
+
+function cleanBreakdown(value: unknown): ProductShare[] {
+  if (!Array.isArray(value)) return [];
+  const out: ProductShare[] = [];
+  for (const entry of value) {
+    const product = PRODUCT_KEYS.find((key) => key === entry?.product);
+    const percent = num(entry?.percent);
+    if (!product || percent === null || percent <= 0 || percent > 100) return [];
+    out.push({ product, percent });
+  }
+  return out;
+}
+
 /** Keep only the fields Rust is allowed to send. Drop anything else. */
 export function normalizeAccount(raw: unknown): AccountUsage {
   if (!raw || typeof raw !== "object") return { ...EMPTY_ACCOUNT };
@@ -46,6 +67,7 @@ export function normalizeAccount(raw: unknown): AccountUsage {
     limit: num(record.limit),
     remaining: num(record.remaining),
     resetAt: cleanReset(record.resetAt),
+    breakdown: cleanBreakdown(record.breakdown),
   };
 }
 
@@ -55,7 +77,7 @@ function finite(value: number | null): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function fmt(n: number): string {
+export function fmt(n: number): string {
   const rounded = Math.round(n * 10) / 10;
   const abs = Math.abs(rounded);
   if (abs >= 10_000) {

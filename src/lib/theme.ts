@@ -32,6 +32,12 @@ export const TOKENS: readonly TokenDef[] = [
   { name: "--label-red", kind: "color" },
   { name: "--label-slate", kind: "color" },
   { name: "--label-sand", kind: "color" },
+  { name: "--usage-build", kind: "color" },
+  { name: "--usage-chat", kind: "color" },
+  { name: "--usage-imagine", kind: "color" },
+  { name: "--usage-app", kind: "color" },
+  { name: "--usage-other", kind: "color" },
+  { name: "--usage-total", kind: "color" },
   { name: "--font-ui", kind: "font" },
   { name: "--font-mono", kind: "font" },
 ];

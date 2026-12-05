@@ -165,3 +165,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike (t79u): the main page and UI of the grok chat window should match the applied theme. Next after alpha if it's difficult.
 - **Architect**: Medium difficulty, so it's scheduled after alpha. It builds on the F-010 CSS-only injection: map our theme tokens onto grok.com's CSS variables, re-apply on theme change without an IPC bridge, and fail safe to the stock look if grok.com's markup changes. The main risk is grok.com UI changes breaking selectors, so keep the overrides variable-based and small.
 - **Updated**: 2026-12-04
+
+## F-016 Compact usage bar
+- **Status**: review
+- **Owner**: Claude Code
+- **Desc**: Like grok.com's Settings > Usage: the weekly limit as one slim segmented bar, a color per category, with only the overall percentage as text. Hover or focus a segment for what it is; the percentage or track shows the reset time.
+- **Human**: Mike: no extra text beyond the overall percentage.
+- **Architect**: Task: `tasks/F-016.md`. Final placement and look are still being chosen from mockups; the first pass is variant-agnostic groundwork.
+  Worker: Segmented weekly bar is in the usage bar; the per-product split rests on third-party reports of the API and is not yet seen live.
+- **Updated**: 2026-12-04
+
