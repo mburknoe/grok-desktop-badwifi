@@ -169,9 +169,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 ## F-016 Compact usage bar
 - **Status**: review
 - **Owner**: Claude Code
-- **Desc**: Like grok.com's Settings > Usage: the weekly limit as one slim segmented bar, a color per category, with only the overall percentage as text. Hover or focus a segment for what it is; the percentage or track shows the reset time.
+- **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: title-bar pill (default), sidebar bar, ring, or off.
 - **Human**: Mike: no extra text beyond the overall percentage.
-- **Architect**: Task: `tasks/F-016.md`. Final placement and look are still being chosen from mockups; the first pass is variant-agnostic groundwork.
-  Worker: Segmented weekly bar is in the usage bar; the per-product split rests on third-party reports of the API and is not yet seen live.
+- **Architect**: Task: `tasks/F-016.md`. Mike chose to ship all three mockup styles (`mockups/f016/`).
+  Worker: Pill, sidebar bar and ring are selectable in Settings; the per-product split rests on third-party reports of the API and is not yet seen live.
 - **Updated**: 2026-12-04
 

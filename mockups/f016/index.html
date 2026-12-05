@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>F-016 Compact usage bar — mockups</title>
+  <style>
+    :root {
+      --canvas: #1e1d1d;
+      --pane: #282726;
+      --elevated: #191919;
+      --ink: #e6e5e3;
+      --ink-secondary: rgba(230, 229, 227, 0.65);
+      --ink-tertiary: rgba(230, 229, 227, 0.47);
+      --border: #383836;
+      --border-strong: #5f5e59;
+      --accent: #1084fe;
+      --success: #00c972;
+      --usage-build: #1a8cff;
+      --usage-bot: #1a6fd0;
+      --usage-track: #2a2a2a;
+      --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "IBM Plex Mono", "Geist Mono", ui-monospace, monospace;
+      --radius-island: 22px;
+      --radius-control: 8px;
+      --sidebar-width: 260px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: #121110;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 425;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .board {
+      padding: 36px 40px 40px;
+    }
+
+    .shot {
+      display: block;
+      width: max-content;
+      max-width: 100%;
+      vertical-align: top;
+    }
+
+    .frame-label {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin: 0 0 12px;
+    }
+    .frame-label .tag {
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+    .frame-label .name {
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 425;
+      color: var(--ink-secondary);
+    }
+
+    .caption {
+      margin: 10px 0 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-tertiary);
+    }
+
+    /* ---- App window ---- */
+    .window {
+      width: 840px;
+      height: 560px;
+      display: flex;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .sidebar, .foot { overflow: visible; }
+    .window.slim { width: 880px; }
+    .window.wide { width: 900px; }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      background: var(--canvas);
+      border-right: 1px solid var(--border);
+    }
+    .head { padding: 10px; display: flex; }
+    .icon {
+      background: none; border: 0; border-radius: var(--radius-control);
+      padding: 6px; display: grid; place-items: center; color: var(--ink-secondary);
+    }
+    .body { flex: 1; padding: 4px 14px 8px; overflow: hidden; }
+    .foot {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+    }
+    .footbtn, .settings {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: flex-start;
+      background: none; border: 0; border-radius: var(--radius-control);
+      padding: 6px; color: var(--ink-secondary);
+    }
+    .footbtn span, .settings span {
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 525;
+      text-align: left;
+    }
+    .footbtn svg, .settings svg { flex: none; color: var(--ink-secondary); }
+
+    .searchbox {
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 6px 8px;
+      font: inherit;
+      font-size: 13px;
+      line-height: 16px;
+      color: var(--ink-tertiary);
+      background: var(--pane);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+    }
+    .navrow {
+      display: block;
+      width: 100%;
+      margin: 0 0 4px;
+      padding: 2px 4px;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 425;
+    }
+    .navrow.strong { font-weight: 525; color: var(--ink); }
+    .section {
+      margin: 10px 0 4px;
+      padding: 2px 4px;
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+    }
+    .subhead {
+      margin: 0 0 2px;
+      padding: 2px 4px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 425;
+      color: var(--ink-tertiary);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      margin: 0 0 2px;
+      padding-left: 12px;
+      color: var(--ink-secondary);
+    }
+    .row.nest { padding-left: 16px; }
+    .bar { width: 2px; height: 14px; flex: none; background: var(--success); }
+    .bar.none { background: transparent; }
+    .title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 3px 0;
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 425;
+    }
+    .kind { flex: none; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+
+    /* ---- Main pane ---- */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: #1a1a1a;
+    }
+    .titlebar {
+      height: 36px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 12px;
+      background: var(--canvas);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    .chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 24px 40px 80px;
+    }
+    .greeting {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 525;
+      line-height: 1.15;
+      color: var(--ink);
+      text-align: center;
+    }
+    .composer {
+      width: 100%;
+      max-width: 520px;
+      height: 52px;
+      border-radius: var(--radius-island);
+      border: 1px solid var(--border);
+      background: #222222;
+      color: var(--ink-tertiary);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 15px;
+    }
+
+    /* ---- Usage controls ---- */
+    .account {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 6px 4px 2px;
+      min-width: 0;
+    }
+    .account .who {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 525;
+      color: var(--ink);
+    }
+    .pct {
+      flex: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 425;
+      color: var(--ink-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .segbar {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--usage-track);
+      overflow: hidden;
+      margin: 6px 4px 4px;
+    }
+    .segbar .seg {
+      height: 100%;
+      border-radius: 99px;
+      flex: none;
+    }
+    .seg.build { width: 33%; background: var(--usage-build); }
+    .seg.bot { width: 28%; background: var(--usage-bot); }
+    .seg.rest { flex: 1; background: transparent; }
+
+    /* Title-bar pill: ~120px including the percentage */
+    .pill {
+      width: 120px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      background: var(--pane);
+      position: relative;
+    }
+    .pill .segbar {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      height: 4px;
+    }
+    .pill .pct { color: var(--ink-secondary); font-size: 11px; line-height: 14px; }
+
+    /* Ring */
+    .ring-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex: none;
+    }
+    .ring-wrap svg { display: block; }
+    .ring-wrap .center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1;
+      font-weight: 525;
+      color: var(--ink);
+      letter-spacing: -0.03em;
+    }
+
+    /* Tooltip */
+    .tip {
+      position: absolute;
+      z-index: 4;
+      min-width: 0;
+      max-width: 230px;
+      padding: 7px 9px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 425;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .tip .em { color: var(--ink-secondary); }
+    .tip::after {
+      content: "";
+      position: absolute;
+      left: var(--caret-x, 16px);
+      bottom: -5px;
+      width: 8px;
+      height: 8px;
+      background: var(--elevated);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      transform: rotate(45deg);
+    }
+    .tip.below::after {
+      bottom: auto;
+      top: -5px;
+      border-right: 0;
+      border-bottom: 0;
+      border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+    }
+    .tip.side::after {
+      left: -5px;
+      bottom: auto;
+      top: 50%;
+      margin-top: -4px;
+      border-right: 0;
+      border-bottom: 0;
+      border-left: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+    }
+    .seg.hot { box-shadow: 0 0 0 1px color-mix(in srgb, var(--usage-build) 70%, white); }
+    .seg.bot.hot { box-shadow: 0 0 0 1px color-mix(in srgb, var(--usage-bot) 70%, white); }
+
+    /* A: just above the 4px bar, caret on the Grok Build segment */
+    .tip-a {
+      left: 12px;
+      bottom: 22px;
+      --caret-x: 40px;
+    }
+    /* B: below the title-bar pill, caret under the Build segment */
+    .tip-b {
+      right: 12px;
+      top: 40px;
+      --caret-x: 132px;
+    }
+    .tip-c {
+      left: 268px;
+      bottom: 18px;
+    }
+
+    /* Overview typography */
+    .hero {
+      margin: 0 0 6px;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 525;
+    }
+    .lede {
+      margin: 0 0 28px;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--ink-secondary);
+      max-width: 720px;
+    }
+    .lede strong { font-weight: 525; color: var(--ink); }
+    .grid {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 36px 40px;
+      align-items: start;
+    }
+    .grid .span {
+      grid-column: 1 / -1;
+    }
+    .window.overview-a, .window.overview-c { width: 260px; height: 560px; }
+    .window.overview-a .main, .window.overview-c .main { display: none; }
+    .window.overview-b { width: 900px; height: 260px; }
+    .window.overview-b .foot { display: none; }
+    .window.overview-b .chat { padding-bottom: 24px; justify-content: flex-start; padding-top: 40px; gap: 20px; }
+    .window.overview-b .composer { max-width: 480px; }
+
+    .legend-note {
+      margin: 28px 0 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-tertiary);
+    }
+    .swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      vertical-align: middle;
+      margin: 0 5px 0 2px;
+    }
+    .swatch.build { background: var(--usage-build); }
+    .swatch.bot { background: var(--usage-bot); }
+    .swatch.track { background: var(--usage-track); box-shadow: inset 0 0 0 1px var(--border); }
+  </style>
+</head>
+<body>
+
+<!-- ===================== OVERVIEW ===================== -->
+<section class="board shot" id="overview" data-shot="overview">
+  <h1 class="hero">F-016 Compact usage bar</h1>
+  <p class="lede">
+    A shorter reading of grok.com’s weekly limit graph: <strong>only the overall percentage is visible</strong>.
+    Hover a segment for that category, or the remaining track / percentage for the reset.
+    <strong>Example data</strong> — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.
+  </p>
+  <div class="grid">
+    <div>
+      <div class="frame-label"><span class="tag">A</span><span class="name">Sidebar footer</span></div>
+      <div class="window overview-a" data-variant="a">
+        <!-- sidebar only, filled below via template... we'll inline -->
+        <aside class="sidebar">
+          <div class="head">
+            <div class="icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg>
+            </div>
+          </div>
+          <nav class="body" data-nav></nav>
+          <div class="foot">
+            <div class="footbtn"><span class="icon-inline"></span><span>Show grok.com sidebar</span></div>
+            <div class="settings"><span>Settings</span></div>
+            <div class="account">
+              <div class="who">Michael Burk</div>
+              <div class="pct">61%</div>
+            </div>
+            <div class="segbar" aria-hidden="true">
+              <div class="seg build"></div>
+              <div class="seg bot"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <p class="caption">4px bar under the account row, 61% at the right. Replaces the window-bottom text bar.</p>
+    </div>
+    <div>
+      <div class="frame-label"><span class="tag">C</span><span class="name">Ring</span></div>
+      <div class="window overview-c" data-variant="c">
+        <aside class="sidebar">
+          <div class="head">
+            <div class="icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg>
+            </div>
+          </div>
+          <nav class="body" data-nav></nav>
+          <div class="foot">
+            <div class="footbtn"><span>Show grok.com sidebar</span></div>
+            <div class="settings"><span>Settings</span></div>
+            <div class="account">
+              <div class="ring-wrap" data-ring></div>
+              <div class="who">Michael Burk</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <p class="caption">44px segmented ring beside the account name, 61% in the center.</p>
+    </div>
+    <div class="span">
+      <div class="frame-label"><span class="tag">B</span><span class="name">Title-bar pill</span></div>
+      <div class="window overview-b wide" data-variant="b">
+        <aside class="sidebar">
+          <div class="head">
+            <div class="icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg>
+            </div>
+          </div>
+          <nav class="body" data-nav="short"></nav>
+          <div class="foot">
+            <div class="footbtn"><span>Show grok.com sidebar</span></div>
+            <div class="settings"><span>Settings</span></div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="titlebar">
+            <div class="pill">
+              <div class="segbar"><div class="seg build"></div><div class="seg bot"></div></div>
+              <div class="pct">61%</div>
+            </div>
+          </div>
+          <div class="chat">
+            <p class="greeting">What's on the agenda today?</p>
+            <div class="composer">Ask, imagine, build anything...</div>
+          </div>
+        </div>
+      </div>
+      <p class="caption">120px pill in a thin native title bar above the grok.com pane, 61% inside the pill.</p>
+    </div>
+  </div>
+  <p class="legend-note">
+    <span class="swatch build"></span>Grok Build 33%
+    &nbsp;&nbsp;<span class="swatch bot"></span>Grok Bot 28%
+    &nbsp;&nbsp;<span class="swatch track"></span>Remaining 39%
+    &nbsp;·&nbsp; Hover a segment: “Grok Build · 33% — cloud coding agents”
+    &nbsp;·&nbsp; Hover the % or remaining track: “Weekly limit · resets Dec 10, 7:04 PM”
+  </p>
+</section>
+
+<!-- ===================== A normal ===================== -->
+<section class="board shot" id="a-normal" data-shot="a-normal">
+  <div class="frame-label"><span class="tag">A</span><span class="name">Sidebar footer — normal</span></div>
+  <div class="window slim" data-variant="a">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account">
+          <div class="who">Michael Burk</div>
+          <div class="pct">61%</div>
+        </div>
+        <div class="segbar"><div class="seg build"></div><div class="seg bot"></div></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<!-- ===================== A hover ===================== -->
+<section class="board shot" id="a-hover" data-shot="a-hover">
+  <div class="frame-label"><span class="tag">A</span><span class="name">Sidebar footer — hover on Grok Build</span></div>
+  <div class="window slim" data-variant="a">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account">
+          <div class="who">Michael Burk</div>
+          <div class="pct">61%</div>
+        </div>
+        <div class="segbar"><div class="seg build hot"></div><div class="seg bot"></div></div>
+        <div class="tip tip-a">Grok Build · 33% <span class="em">— cloud coding agents</span></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<!-- ===================== B normal ===================== -->
+<section class="board shot" id="b-normal" data-shot="b-normal">
+  <div class="frame-label"><span class="tag">B</span><span class="name">Title-bar pill — normal</span></div>
+  <div class="window wide" data-variant="b">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account"><div class="who">Michael Burk</div></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="titlebar">
+        <div class="pill">
+          <div class="segbar"><div class="seg build"></div><div class="seg bot"></div></div>
+          <div class="pct">61%</div>
+        </div>
+      </div>
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<!-- ===================== B hover ===================== -->
+<section class="board shot" id="b-hover" data-shot="b-hover">
+  <div class="frame-label"><span class="tag">B</span><span class="name">Title-bar pill — hover on Grok Build</span></div>
+  <div class="window wide" data-variant="b">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account"><div class="who">Michael Burk</div></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="titlebar">
+        <div class="pill">
+          <div class="segbar"><div class="seg build hot"></div><div class="seg bot"></div></div>
+          <div class="pct">61%</div>
+        </div>
+        <div class="tip tip-b below">Grok Build · 33% <span class="em">— cloud coding agents</span></div>
+      </div>
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<!-- ===================== C normal ===================== -->
+<section class="board shot" id="c-normal" data-shot="c-normal">
+  <div class="frame-label"><span class="tag">C</span><span class="name">Ring — normal</span></div>
+  <div class="window slim" data-variant="c">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account">
+          <div class="ring-wrap" data-ring></div>
+          <div class="who">Michael Burk</div>
+        </div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<!-- ===================== C hover ===================== -->
+<section class="board shot" id="c-hover" data-shot="c-hover">
+  <div class="frame-label"><span class="tag">C</span><span class="name">Ring — hover on Grok Build</span></div>
+  <div class="window slim" data-variant="c">
+    <aside class="sidebar">
+      <div class="head"><div class="icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></div></div>
+      <nav class="body" data-nav></nav>
+      <div class="foot">
+        <div class="footbtn"><span>Show grok.com sidebar</span></div>
+        <div class="settings"><span>Settings</span></div>
+        <div class="account">
+          <div class="ring-wrap" data-ring data-hot="build"></div>
+          <div class="who">Michael Burk</div>
+        </div>
+        <div class="tip tip-c side">Grok Build · 33% <span class="em">— cloud coding agents</span></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="chat">
+        <p class="greeting">What's on the agenda today?</p>
+        <div class="composer">Ask, imagine, build anything...</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Example data — 61% used (Grok Build 33%, Grok Bot 28%). Not live figures.</p>
+</section>
+
+<script>
+  const NAV = `
+    <div class="searchbox">Search</div>
+    <div class="navrow strong">New chat</div>
+    <div class="section">Chats</div>
+    <div class="subhead">Pinned</div>
+    <div class="row nest"><span class="bar"></span><span class="title">Dir listing</span><span class="kind">Terminal</span></div>
+    <div class="subhead">Previous 7 days</div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Tmux vs Single-Window Sessions</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">QA Session and Folder Setup</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Luke Outdoor Boys Bread recipe</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Markdown table of planets</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Image of Wrecked Race Car</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Proton Pass Password Share</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Whew</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Open Source Grok Desktop</span></div>
+  `;
+  const NAV_SHORT = `
+    <div class="searchbox">Search</div>
+    <div class="navrow strong">New chat</div>
+    <div class="section">Chats</div>
+    <div class="subhead">Pinned</div>
+    <div class="row nest"><span class="bar"></span><span class="title">Dir listing</span><span class="kind">Terminal</span></div>
+    <div class="subhead">Previous 7 days</div>
+    <div class="row nest"><span class="bar none"></span><span class="title">Tmux vs Single-Window Sessions</span></div>
+    <div class="row nest"><span class="bar none"></span><span class="title">QA Session and Folder Setup</span></div>
+  `;
+
+  // 44px ring, r=16, stroke 3.75. Gaps of 5 between the three spans.
+  const C = 2 * Math.PI * 16;
+  const GAP = 5;
+  const buildLen = (33 / 100) * C - GAP;
+  const botLen = (28 / 100) * C - GAP;
+  const botOff = -((33 / 100) * C);
+
+  const ring = (hot) => {
+    const buildStroke = hot === "build" ? "#4aa6ff" : "#1a8cff";
+    const buildWidth = hot === "build" ? "4.5" : "3.75";
+    return `
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+        <g transform="rotate(-90 22 22)">
+          <circle cx="22" cy="22" r="16" fill="none" stroke="#2a2a2a" stroke-width="3.75"/>
+          <circle cx="22" cy="22" r="16" fill="none" stroke="${buildStroke}" stroke-width="${buildWidth}"
+            stroke-linecap="round" stroke-dasharray="${buildLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="0"/>
+          <circle cx="22" cy="22" r="16" fill="none" stroke="#1a6fd0" stroke-width="3.75"
+            stroke-linecap="round" stroke-dasharray="${botLen.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${botOff.toFixed(2)}"/>
+        </g>
+      </svg>
+      <span class="center">61%</span>
+    `;
+  };
+
+  document.querySelectorAll("[data-nav]").forEach((el) => {
+    el.innerHTML = el.getAttribute("data-nav") === "short" ? NAV_SHORT : NAV;
+  });
+  document.querySelectorAll("[data-ring]").forEach((el) => {
+    el.innerHTML = ring(el.getAttribute("data-hot"));
+  });
+
+  // Inject the two footer icons into footbtn/settings if missing svgs
+  const SIDEBAR_ICON = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg>`;
+  const GEAR_ICON = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="2.25"/><path d="M9 2.5v1.5M9 14v1.5M2.5 9h1.5M14 9h1.5M4.4 4.4l1.06 1.06M12.54 12.54l1.06 1.06M4.4 13.6l1.06-1.06M12.54 5.46l1.06-1.06"/></svg>`;
+  document.querySelectorAll(".footbtn").forEach((el) => {
+    if (!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin", SIDEBAR_ICON);
+  });
+  document.querySelectorAll(".settings").forEach((el) => {
+    if (!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin", GEAR_ICON);
+  });
+</script>
+</body>
+</html>

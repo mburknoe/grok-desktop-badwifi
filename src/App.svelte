@@ -2,7 +2,8 @@
   import { onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import Sidebar from "./components/Sidebar.svelte";
-  import UsageBar from "./components/UsageBar.svelte";
+  import StatusLine from "./components/StatusLine.svelte";
+  import UsageMeter from "./components/UsageMeter.svelte";
   import ChatView from "./routes/ChatView.svelte";
   import SettingsView from "./routes/SettingsView.svelte";
   import TerminalView from "./routes/TerminalView.svelte";
@@ -15,7 +16,7 @@
   import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { fetchAccountUsage } from "./lib/usage/account";
-  import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "./lib/usage/prefs";
+  import { loadUsageMode, onUsageMode, toggleUsage, usageVariant } from "./lib/usage/prefs";
   import { startUpdates } from "./lib/updates";
   import {
     answerPermission,
@@ -34,7 +35,9 @@
   } from "./lib/terminal/runtime";
 
   let collapsed = $state(false);
-  let showUsage = $state(loadUsageVisible());
+  let usageMode = $state(loadUsageMode());
+  let usageTip = $state("");
+  const usage = $derived(usageVariant(usageMode, collapsed));
   let view = $state<"chat" | "settings" | "terminal">("chat");
   let back = $state<"chat" | "terminal">("chat");
   let sessions = $state<Session[]>([]);
@@ -54,8 +57,8 @@
       await fetchAccountUsage(false);
       await initSchedules();
     })();
-    const stopUsage = onUsageVisible((visible) => {
-      showUsage = visible;
+    const stopUsage = onUsageMode((mode) => {
+      usageMode = mode;
     });
     startUpdates();
     const stop = watch(() => {
@@ -233,7 +236,7 @@
       return;
     }
     if (id === "usage.toggle") {
-      commitUsageVisible(!showUsage);
+      toggleUsage();
       return;
     }
     if (id === "schedule.pause") {
@@ -259,11 +262,16 @@
   <Sidebar
     bind:collapsed
     bind:view
+    usage={usage === "pill" ? null : usage}
+    onusagetip={(text) => (usageTip = text)}
     {activeId}
     ontogglesettings={toggleSettings}
     onactivate={(target, focus) => { void activate(target, focus); }}
   />
   <main class="main">
+    {#if usage === "pill"}
+      <div class="titlestrip"><UsageMeter variant="pill" /></div>
+    {/if}
     {#if view === "settings"}
       <SettingsView onclose={() => (view = back)} />
     {:else if view === "terminal"}
@@ -280,13 +288,24 @@
     {:else}
       <ChatView />
     {/if}
-    {#if showUsage}
-      <UsageBar terminalActive={view === "terminal" && active != null} sessionId={active?.acpSessionId ?? null} />
-    {/if}
+    <StatusLine
+      sessionId={usageMode !== "off" && view === "terminal" ? active?.acpSessionId ?? null : null}
+      tip={collapsed ? usageTip : ""}
+    />
   </main>
 </div>
 
 <style>
   .shell { display: flex; height: 100%; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .titlestrip {
+    height: var(--title-strip-height);
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 12px;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--border);
+  }
 </style>

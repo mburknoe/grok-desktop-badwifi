@@ -31,7 +31,8 @@ pub const UI: &str = "ui";
 pub const CHAT: &str = "chat";
 const CHAT_URL: &str = "https://grok.com/";
 const DEFAULT_SIDEBAR: f64 = 260.0;
-const USAGE_BAR: f64 = 28.0;
+/// The default usage display is a pill in a strip above the chat slot.
+const TITLE_STRIP: f64 = 36.0;
 /// Long enough to outlast the sidebar width transition (120ms) once updates stop.
 const SETTLE: Duration = Duration::from_millis(160);
 
@@ -237,9 +238,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 
     let initial = Bounds {
         x: DEFAULT_SIDEBAR,
-        y: 0.0,
+        y: TITLE_STRIP,
         w: (size.width - DEFAULT_SIDEBAR).max(1.0),
-        h: (size.height - USAGE_BAR).max(1.0),
+        h: (size.height - TITLE_STRIP).max(1.0),
     };
     {
         let mut slot = lock();

@@ -9,11 +9,11 @@ export interface UsageSegment {
 }
 
 const PRODUCTS: Record<ProductKey, Omit<UsageSegment, "pct">> = {
-  build: { label: "Grok Build", description: "Coding sessions in the Grok Build CLI and agent.", colorToken: "--usage-build" },
-  chat: { label: "Grok Chat", description: "Conversations with Grok.", colorToken: "--usage-chat" },
-  imagine: { label: "Imagine", description: "Image and video generation.", colorToken: "--usage-imagine" },
-  appBuilder: { label: "App Builder", description: "Apps built with Grok.", colorToken: "--usage-app" },
-  other: { label: "Other", description: "Usage by products this app does not recognise yet.", colorToken: "--usage-other" },
+  build: { label: "Grok Build", description: "cloud coding agents", colorToken: "--usage-build" },
+  chat: { label: "Grok Chat", description: "conversations with Grok", colorToken: "--usage-chat" },
+  imagine: { label: "Imagine", description: "image and video generation", colorToken: "--usage-imagine" },
+  appBuilder: { label: "App Builder", description: "apps built with Grok", colorToken: "--usage-app" },
+  other: { label: "Other", description: "products this app does not recognise yet", colorToken: "--usage-other" },
 };
 
 export function percentLabel(pct: number): string {
@@ -27,14 +27,14 @@ export function toSegmented(usage: AccountUsage): { total: number; segments: Usa
   const total = Math.min(100, (used / limit) * 100);
   const segments = (usage.breakdown ?? []).map((share) => ({ ...PRODUCTS[share.product], pct: share.percent }));
   if (segments.length === 0 && total > 0) {
-    segments.push({ label: "Total used", pct: total, description: "No per-product breakdown was reported.", colorToken: "--usage-total" });
+    segments.push({ label: "Total used", pct: total, description: "no per-product breakdown reported", colorToken: "--usage-total" });
   }
   return { total, segments };
 }
 
 export function resetText(iso: string | null): string {
   const t = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(t)) return "Reset time not reported";
+  if (!Number.isFinite(t)) return "reset time not reported";
   const when = new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  return `Resets ${when}`;
+  return `resets ${when}`;
 }

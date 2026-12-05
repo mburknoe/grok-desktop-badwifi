@@ -5,7 +5,7 @@
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
-  import { commitUsageVisible, loadUsageVisible, onUsageVisible } from "../lib/usage/prefs";
+  import { USAGE_MODES, commitUsageMode, loadUsageMode, onUsageMode } from "../lib/usage/prefs";
   import {
     MAX_WIDTH_MAX,
     MAX_WIDTH_MIN,
@@ -26,7 +26,7 @@
   } from "../lib/updates";
 
   let { onclose }: { onclose: () => void } = $props();
-  let usageVisible = $state(loadUsageVisible());
+  let usageMode = $state(loadUsageMode());
 
   const initialLayout = loadChatLayout();
   let layout = $state<ChatLayoutPrefs>(initialLayout);
@@ -58,8 +58,8 @@
       maxDraft = prefs.maxWidth === null ? "" : String(prefs.maxWidth);
       maxInvalid = false;
     });
-    const stopUsage = onUsageVisible((visible) => {
-      usageVisible = visible;
+    const stopUsage = onUsageMode((mode) => {
+      usageMode = mode;
     });
     const stopUpdates = subscribeUpdates((view) => {
       updatesOn = view.enabled;
@@ -113,6 +113,24 @@
     <h2>Appearance</h2>
     <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
     <ThemePicker />
+    <fieldset class="opt usage">
+      <legend class="name">Usage display</legend>
+      <p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p>
+      <div class="choices">
+        {#each USAGE_MODES as mode (mode.id)}
+          <label>
+            <input
+              type="radio"
+              name="gd-usage-display"
+              value={mode.id}
+              checked={usageMode === mode.id}
+              onchange={() => (usageMode = commitUsageMode(mode.id))}
+            />
+            {mode.label}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
   </div>
 
   <PluginSettings />
@@ -187,7 +205,7 @@
     <div class="opt">
       <div class="copy">
         <div class="name" id="gd-quiet-updates">Automatic updates</div>
-        <p class="hint">Checks on launch and every few hours, downloads in the background, and shows a small prompt in the bar. An update also installs the next time you open the app.</p>
+        <p class="hint">Checks on launch and every few hours, downloads in the background, and shows a small prompt at the bottom of the window. An update also installs the next time you open the app.</p>
       </div>
       <button
         type="button"
@@ -247,30 +265,6 @@
   <HistoryDiagnostics />
 
   <ShortcutSettings />
-
-  <div class="group">
-    <h2>Usage</h2>
-    <p class="hint">On until you hide it. Chat and Terminal share the same bar.</p>
-    <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-usage-bar">Usage bar</div>
-        <p class="hint">A real figure when the CLI has one. Unavailable when it does not.</p>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={usageVisible}
-        role="switch"
-        aria-checked={usageVisible}
-        aria-labelledby="gd-usage-bar"
-        onclick={() => {
-          usageVisible = commitUsageVisible(!usageVisible);
-        }}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
-    </div>
-  </div>
 </section>
 
 <style>
@@ -297,6 +291,12 @@
     padding: 10px 12px; margin-top: 8px;
   }
   .copy { min-width: 0; }
+  .usage { display: block; margin: 8px 0 0; }
+  .usage legend { float: left; width: 100%; padding: 0; }
+  .usage .hint { clear: both; }
+  .choices { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; line-height: 16px; }
+  .choices label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .choices input { accent-color: var(--accent); margin: 0; }
   .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }
   .opt .hint { margin: 4px 0 0; }
   .max {

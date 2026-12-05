@@ -1,21 +1,29 @@
 <script lang="ts">
   import { percentLabel, resetText, type UsageSegment } from "../lib/usage/segments";
+  import type { UsageVariant } from "../lib/usage/prefs";
 
   let {
+    variant,
     total,
-    segments,
+    segments = [],
     resetAt = null,
-    tooltipPlacement = "above",
+    unavailable = "Usage unavailable",
     onactivate,
+    ontip,
   }: {
-    total: number;
-    segments: UsageSegment[];
+    variant: UsageVariant;
+    /** Null means there is no figure. Nothing numeric is drawn. */
+    total: number | null;
+    segments?: UsageSegment[];
     resetAt?: string | null;
-    /** "inline" keeps the tooltip in the same row, for hosts with no room above. */
-    tooltipPlacement?: "above" | "inline";
+    unavailable?: string;
     onactivate?: () => void;
+    /** When set, the host shows the tooltip text and none is drawn here. */
+    ontip?: (text: string) => void;
   } = $props();
 
+  const RADIUS = 16;
+  const LENGTH = 2 * Math.PI * RADIUS;
   const uid = $props.id();
   const tipId = `${uid}-tip`;
   // -1 is the reset time (percentage and track); 0.. is a segment.
@@ -24,22 +32,49 @@
   let dismissed = $state(false);
 
   const active = $derived(dismissed ? null : (hovered ?? focused));
-  const reset = $derived(resetText(resetAt));
+  const reset = $derived(total === null ? unavailable : `Weekly limit · ${resetText(resetAt)}`);
   const tip = $derived.by(() => {
     if (active === null) return "";
     const segment = segments[active];
-    return segment ? `${segment.label} · ${percentLabel(segment.pct)} · ${segment.description}` : reset;
+    return segment ? `${segment.label} · ${percentLabel(segment.pct)} — ${segment.description}` : reset;
   });
-  const rest = $derived(Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.pct, 0)));
+  const shown = $derived(total === null ? "—" : percentLabel(total));
+  const totalName = $derived(total === null ? unavailable : `${shown} of the weekly limit used. ${reset}`);
+  const used = $derived(segments.reduce((sum, segment) => sum + segment.pct, 0));
+  const rest = $derived(Math.max(0, 100 - used));
+  const restName = $derived(total === null ? unavailable : `${percentLabel(rest)} remaining. ${reset}`);
+  const arcs = $derived(
+    segments.map((segment, index) => ({
+      segment,
+      start: segments.slice(0, index).reduce((sum, before) => sum + before.pct, 0),
+    })),
+  );
+
+  $effect(() => {
+    ontip?.(tip);
+  });
+  // A meter that goes away must not leave its tooltip behind in the host.
+  $effect(() => () => ontip?.(""));
+
+  function name(segment: UsageSegment): string {
+    return `${segment.label}: ${percentLabel(segment.pct)} of the weekly limit. ${segment.description}`;
+  }
 
   function target(index: number) {
     return {
+      "aria-describedby": active === index && !ontip ? tipId : undefined,
       onpointerenter: () => { hovered = index; dismissed = false; },
       onpointerleave: () => { hovered = null; },
       onfocus: () => { focused = index; dismissed = false; },
       onblur: () => { focused = null; },
       onclick: () => onactivate?.(),
       onkeydown: (event: KeyboardEvent) => {
+        // SVG parts are not real buttons, so Enter and Space are handled here.
+        if ((event.key === "Enter" || event.key === " ") && event.currentTarget instanceof SVGElement) {
+          event.preventDefault();
+          onactivate?.();
+          return;
+        }
         // Only swallow Esc while a tooltip is open, so the app still gets it otherwise.
         if (event.key !== "Escape" || active === null) return;
         event.stopPropagation();
@@ -49,97 +84,141 @@
   }
 </script>
 
-<div class="meter" class:inline={tooltipPlacement === "inline"} role="group" aria-label="Weekly usage">
-  <div class="track">
-    {#each segments as segment, index (segment.label)}
-      <button
-        type="button"
-        class="part seg"
-        style:width="{segment.pct}%"
-        style:background="var({segment.colorToken})"
-        aria-label="{segment.label}: {percentLabel(segment.pct)} of the weekly limit. {segment.description}"
-        aria-describedby={active === index ? tipId : undefined}
-        {...target(index)}
-      ></button>
-    {/each}
-    {#if rest > 0}
-      <button
-        type="button"
-        class="part rest"
-        aria-label="{percentLabel(rest)} remaining. {reset}"
-        aria-describedby={active === -1 ? tipId : undefined}
-        {...target(-1)}
-      ></button>
-    {/if}
-  </div>
-  <button
-    type="button"
-    class="pct"
-    aria-label="{percentLabel(total)} of the weekly limit used. {reset}"
-    aria-describedby={active === -1 ? tipId : undefined}
-    {...target(-1)}
-  >{percentLabel(total)}</button>
-  <span class="tip" id={tipId} role="tooltip" hidden={!tip}>{tip}</span>
+<div class="meter {variant}" role="group" aria-label="Weekly usage">
+  {#if variant === "ring"}
+    <div class="ring">
+      <svg width="44" height="44" viewBox="0 0 44 44">
+        <g transform="rotate(-90 22 22)">
+          <circle class="arc empty" cx="22" cy="22" r={RADIUS} role="button" tabindex="0" aria-label={restName} {...target(-1)} />
+          {#each arcs as { segment, start }, index (segment.label)}
+            <circle
+              class="arc seg"
+              cx="22"
+              cy="22"
+              r={RADIUS}
+              role="button"
+              tabindex="0"
+              style:stroke="var({segment.colorToken})"
+              stroke-dasharray="{Math.max(1, (segment.pct / 100) * LENGTH - 2)} {LENGTH}"
+              stroke-dashoffset={-(start / 100) * LENGTH}
+              aria-label={name(segment)}
+              {...target(index)}
+            />
+          {/each}
+        </g>
+      </svg>
+      <button type="button" class="pct" aria-label={totalName} {...target(-1)}>{shown}</button>
+    </div>
+  {:else}
+    <div class="track">
+      {#each segments as segment, index (segment.label)}
+        <button
+          type="button"
+          class="part seg"
+          style:width="{segment.pct}%"
+          style:background="var({segment.colorToken})"
+          aria-label={name(segment)}
+          {...target(index)}
+        ></button>
+      {/each}
+      {#if rest > 0}
+        <button type="button" class="part rest" aria-label={restName} {...target(-1)}></button>
+      {/if}
+    </div>
+    <button type="button" class="pct" aria-label={totalName} {...target(-1)}>{shown}</button>
+  {/if}
+  {#if !ontip}
+    <span class="tip" id={tipId} role="tooltip" hidden={!tip}>{tip}</span>
+  {/if}
 </div>
 
 <style>
   .meter {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+    font-family: var(--font-mono);
     font-size: 12px;
     line-height: 16px;
   }
+  button { border: 0; padding: 0; cursor: pointer; font: inherit; background: none; }
+  .pct { color: var(--ink-secondary); }
+  .pct:hover { color: var(--ink); }
+  .pct:focus-visible { outline: 1px solid var(--border-strong); }
+
   .track {
     display: flex;
-    gap: 1px;
-    width: 180px;
-    flex: none;
-    height: 6px;
-    border-radius: 3px;
+    gap: 2px;
+    height: 4px;
+    border-radius: 99px;
     overflow: hidden;
     background: var(--border);
   }
-  button {
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-    font: inherit;
-  }
-  .part { height: 100%; min-width: 2px; }
-  .part:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .part { height: 100%; min-width: 2px; border-radius: 99px; }
+  .part:hover, .part:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
   .seg { flex: 0 1 auto; }
-  .rest { flex: 1 1 0; min-width: 0; background: transparent; }
-  .pct { flex: none; background: none; color: var(--ink-secondary); }
-  .pct:hover { color: var(--ink); }
-  .pct:focus-visible { outline: 1px solid var(--border-strong); }
+  .rest { flex: 1 1 0; min-width: 0; }
+
+  /* Title-bar pill: 120px including the percentage. */
+  .pill {
+    width: 120px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    background: var(--pane);
+    font-size: 11px;
+  }
+  .pill .track { flex: 1; min-width: 0; }
+
+  /* Sidebar footer: percentage at the right, 4px bar underneath. */
+  .bar { display: flex; flex-direction: column-reverse; gap: 4px; width: 100%; }
+  .bar .pct { align-self: flex-end; }
+
+  .ring { position: relative; width: 44px; height: 44px; }
+  .ring svg { display: block; }
+  .arc { fill: none; stroke-width: 3.75; cursor: pointer; outline: none; }
+  .empty { stroke: var(--border); }
+  .arc:hover, .arc:focus-visible { stroke-width: 6; }
+  .ring .pct {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    color: var(--ink);
+  }
+
+  /*
+   * The grok.com child webview paints over everything outside native chrome, so a
+   * tooltip must stay inside the sidebar or the title strip.
+   */
   .tip {
     position: absolute;
-    bottom: calc(100% + 6px);
-    left: 0;
+    z-index: 10;
     width: max-content;
-    max-width: 320px;
-    padding: 4px 8px;
+    max-width: 232px;
+    padding: 6px 8px;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
     background: var(--elevated);
     color: var(--ink);
-    z-index: 10;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: left;
   }
-  .inline .tip {
-    position: static;
-    width: auto;
-    max-width: none;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink-secondary);
+  .bar .tip, .ring ~ .tip { bottom: calc(100% + 6px); left: 0; }
+  .pill .tip {
+    right: calc(100% + 8px);
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: min(420px, calc(100vw - 420px));
+    max-height: 34px;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 2px 8px;
+    line-height: 14px;
   }
   .tip[hidden] { display: none; }
 </style>

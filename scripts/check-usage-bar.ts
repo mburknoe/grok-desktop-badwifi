@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { formatAccount, formatSession, limitUsedUp, normalizeAccount, type AccountUsage } from "../src/lib/usage/format.ts";
-import { usageVisibleFrom } from "../src/lib/usage/prefs.ts";
+import { usageModeFrom, usageVariant } from "../src/lib/usage/prefs.ts";
 import { presentTool } from "../src/lib/terminal/toolCard.ts";
 
 const week: AccountUsage = {
@@ -52,10 +52,17 @@ assert.equal(
   null,
 );
 
-assert.equal(usageVisibleFrom(null), true);
-assert.equal(usageVisibleFrom("1"), true);
-assert.equal(usageVisibleFrom("0"), false);
-assert.equal(usageVisibleFrom("false"), false);
+assert.equal(usageModeFrom(null, null), "pill");
+assert.equal(usageModeFrom(null, "1"), "pill");
+assert.equal(usageModeFrom(null, "0"), "off");
+assert.equal(usageModeFrom(null, "false"), "off");
+assert.equal(usageModeFrom("ring", "0"), "ring");
+assert.equal(usageModeFrom("nonsense", null), "pill");
+assert.equal(usageVariant("bar", false), "bar");
+assert.equal(usageVariant("bar", true), "ring");
+assert.equal(usageVariant("pill", true), "pill");
+assert.equal(usageVariant("ring", false), "ring");
+assert.equal(usageVariant("off", true), null);
 
 assert.deepEqual(normalizeAccount({ state: "ok", used: 4, limit: 100, remaining: 96, resetAt: "2026-12-08T00:00:00Z" }).used, 4);
 assert.equal(normalizeAccount({ state: "ok" }).state, "unavailable");

@@ -9,23 +9,24 @@ const segments = [
   { label: "Grok Build", pct: 30, description: "Coding.", colorToken: "--usage-build" },
   { label: "Grok Chat", pct: 12, description: "Chatting.", colorToken: "--usage-chat" },
 ];
-const props = { total: 42, segments, resetAt };
 const tip = () => screen.queryByRole("tooltip");
 
-describe("SegmentedUsage", () => {
+describe.each(["pill", "bar", "ring"] as const)("SegmentedUsage %s", (variant) => {
+  const props = { variant, total: 42, segments, resetAt };
+
   it("shows only the percentage as text and labels every part", () => {
     const { container } = render(SegmentedUsage, props);
     expect(container.textContent?.trim()).toBe("42%");
-    expect(screen.getByRole("button", { name: /^Grok Build: 30% .*Coding\./ }).style.width).toBe("30%");
-    expect(screen.getByRole("button", { name: /^58% remaining\. Resets / })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^42% .*Resets / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Grok Build: 30% .*Coding\./ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^58% remaining\. Weekly limit · resets / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^42% .*resets / })).toBeTruthy();
   });
 
   it("describes a segment on hover", async () => {
     render(SegmentedUsage, props);
     const chat = screen.getByRole("button", { name: /^Grok Chat/ });
     await fireEvent.pointerEnter(chat);
-    expect(tip()?.textContent).toBe("Grok Chat · 12% · Chatting.");
+    expect(tip()?.textContent).toBe("Grok Chat · 12% — Chatting.");
     expect(chat.getAttribute("aria-describedby")).toBe(tip()?.id);
     await fireEvent.pointerLeave(chat);
     expect(tip()).toBeNull();
@@ -35,21 +36,27 @@ describe("SegmentedUsage", () => {
     render(SegmentedUsage, props);
     const pct = screen.getByRole("button", { name: /^42%/ });
     await fireEvent.focus(pct);
-    expect(tip()?.textContent).toMatch(/^Resets /);
+    expect(tip()?.textContent).toMatch(/^Weekly limit · resets /);
     await fireEvent.keyDown(pct, { key: "Escape" });
     expect(tip()).toBeNull();
-    await fireEvent.blur(pct);
-    await fireEvent.focus(screen.getByRole("button", { name: /remaining/ }));
-    expect(tip()?.textContent).toMatch(/^Resets /);
   });
 
-  it("says when the reset time is unknown and calls onactivate", async () => {
+  it("draws no number without a figure", async () => {
+    const { container } = render(SegmentedUsage, { variant, total: null, unavailable: "Usage unavailable" });
+    expect(container.textContent?.trim()).toBe("—");
+    await fireEvent.focus(screen.getAllByRole("button", { name: "Usage unavailable" })[0]);
+    expect(tip()?.textContent).toBe("Usage unavailable");
+  });
+
+  it("hands the tooltip to the host when asked, and calls onactivate", async () => {
     const onactivate = vi.fn();
-    render(SegmentedUsage, { total: 0, segments: [], onactivate });
-    const pct = screen.getByRole("button", { name: /^0%/ });
-    await fireEvent.focus(pct);
-    expect(tip()?.textContent).toBe("Reset time not reported");
-    await fireEvent.click(pct);
+    const ontip = vi.fn();
+    render(SegmentedUsage, { ...props, onactivate, ontip });
+    const build = screen.getByRole("button", { name: /^Grok Build/ });
+    await fireEvent.focus(build);
+    expect(ontip).toHaveBeenLastCalledWith("Grok Build · 30% — Coding.");
+    expect(tip()).toBeNull();
+    await fireEvent.click(build);
     expect(onactivate).toHaveBeenCalledOnce();
   });
 });

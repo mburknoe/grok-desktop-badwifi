@@ -27,7 +27,7 @@
   --label-slate: #5f5e59;
   --label-sand: #e6e5e3;
   /* Usage bar segments (F-016). */
-  --usage-build: #1084fe;
+  --usage-build: #1a8cff;
   --usage-chat: #00c972;
   --usage-imagine: #ff9800;
   --usage-app: #1fb5ad;
@@ -102,4 +102,5 @@
   --sidebar-width: 260px;
   --sidebar-width-collapsed: 52px;
   --usage-bar-height: 28px;
+  --title-strip-height: 36px;
 }

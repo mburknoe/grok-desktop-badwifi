@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import SidebarTree from "./SidebarTree.svelte";
+  import UsageMeter from "./UsageMeter.svelte";
+  import type { UsageVariant } from "../lib/usage/prefs";
   import { commitChatLayout, loadChatLayout, onChatLayout, type ChatLayoutPrefs } from "../lib/chatLayout";
   import { bindingText, subscribe } from "../lib/shortcutStore";
   import type { Target } from "../lib/sidebarNav";
@@ -9,12 +11,16 @@
     collapsed = $bindable(false),
     view = $bindable("chat"),
     activeId = null,
+    usage = null,
+    onusagetip = () => {},
     ontogglesettings = () => {},
     onactivate = () => {},
   }: {
     collapsed: boolean;
     view: "chat" | "settings" | "terminal";
     activeId?: string | null;
+    usage?: Exclude<UsageVariant, "pill"> | null;
+    onusagetip?: (text: string) => void;
     ontogglesettings?: () => void;
     onactivate?: (target: Target, focus: boolean) => void;
   } = $props();
@@ -100,6 +106,12 @@
       </svg>
       {#if !collapsed}<span>Settings</span>{/if}
     </button>
+    {#if usage}
+      <div class="usage">
+        <!-- A collapsed sidebar is too narrow for a tooltip, so the status line shows it. -->
+        <UsageMeter variant={usage} ontip={collapsed ? onusagetip : undefined} />
+      </div>
+    {/if}
   </div>
 </aside>
 
@@ -124,5 +136,7 @@
   .foot { padding: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
   .settings, .footbtn { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
   .settings span, .footbtn span { font-size: 13px; line-height: 16px; font-weight: 525; text-align: left; }
+  .usage { padding: 6px 4px 2px; }
+  .sidebar.collapsed .usage { display: flex; justify-content: center; margin: 0 -6px; padding: 6px 0 0; }
   .sidebar.collapsed .settings, .sidebar.collapsed .footbtn { justify-content: center; padding: 6px; }
 </style>
