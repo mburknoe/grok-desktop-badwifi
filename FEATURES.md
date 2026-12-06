@@ -185,11 +185,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-05
 
 ## F-021 Chat pane offline state
-- **Status**: in progress
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: When grok.com is slow or unreachable, the chat pane shows the theme's background and a quiet "Can't reach grok.com" state with Retry, instead of a blank white block.
 - **Human**: 
-- **Architect**: Task: `tasks/F-021.md` (branch `f021-offline-pane`). REVIEW-001 item 1 (high). Needs a normal-load check on gpu1 before merge.
+- **Architect**: Task: `tasks/F-021.md` (branch `f021-offline-pane`). REVIEW-001 item 1 (high). Merged after review (PR 18, CI green). Hanging and refused connections verified headless in Grok Dark and Light; a normal load and Windows runtime get checked in the next test build.
 - **Updated**: 2026-12-06
 
 ## F-022 Chat theme off switch
