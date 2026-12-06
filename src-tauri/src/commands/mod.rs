@@ -32,6 +32,7 @@ pub fn chat_apply_layout(
 #[tauri::command]
 pub fn chat_apply_theme(app: tauri::AppHandle, theme: crate::chat_theme::ChatTheme) -> Result<(), String> {
     crate::chat_theme::apply(&app, theme)?;
+    crate::chat_load::paint_background(&app);
     layout::eval_chat_theme(&app);
     Ok(())
 }
@@ -40,4 +41,17 @@ pub fn chat_apply_theme(app: tauri::AppHandle, theme: crate::chat_theme::ChatThe
 #[tauri::command]
 pub fn chat_focus_composer(app: tauri::AppHandle) -> Result<(), String> {
     layout::focus_chat_composer(&app)
+}
+
+/// Reload grok.com after the pane could not load it (F-021). No arguments: the
+/// target is the pane's own allowlisted URL or https://grok.com/.
+#[tauri::command]
+pub fn chat_reload(app: tauri::AppHandle) -> Result<(), String> {
+    crate::chat_load::reload(&app)
+}
+
+/// The chat pane's load state: loading, ready, slow or failed.
+#[tauri::command]
+pub fn chat_load_state() -> crate::chat_load::State {
+    crate::chat_load::current()
 }

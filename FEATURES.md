@@ -189,7 +189,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Claude Code
 - **Desc**: When grok.com is slow or unreachable, the chat pane shows the theme's background and a quiet "Can't reach grok.com" state with Retry, instead of a blank white block.
 - **Human**: 
-- **Architect**: Task: `tasks/F-021.md`. REVIEW-001 item 1 (high).
+- **Architect**: Task: `tasks/F-021.md` (branch `f021-offline-pane`). REVIEW-001 item 1 (high). Needs a normal-load check on gpu1 before merge.
 - **Updated**: 2026-12-06
 
 ## F-022 Chat theme off switch

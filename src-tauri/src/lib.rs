@@ -1,4 +1,5 @@
 mod chat_layout;
+mod chat_load;
 mod chat_theme;
 mod commands;
 mod ext;
@@ -32,6 +33,8 @@ pub fn run() {
             commands::chat_apply_layout,
             commands::chat_apply_theme,
             commands::chat_focus_composer,
+            commands::chat_reload,
+            commands::chat_load_state,
             org::org_store_load,
             org::org_store_save,
             org::chat_open_url,

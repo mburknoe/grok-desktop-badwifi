@@ -109,6 +109,11 @@ pub fn apply(app: &AppHandle, theme: ChatTheme) -> Result<(), String> {
     Ok(())
 }
 
+/// The saved canvas color, for the chat webview background (F-021).
+pub fn canvas() -> Option<String> {
+    lock().as_ref().map(|theme| theme.colors.canvas.clone())
+}
+
 pub fn apply_current(webview: &tauri::Webview) {
     let theme = lock().clone();
     if let Some(theme) = theme {
