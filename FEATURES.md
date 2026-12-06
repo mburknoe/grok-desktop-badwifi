@@ -209,11 +209,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-023 Run all checks in CI
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: done
+- **Owner**: Claude Code
 - **Desc**: The seven `scripts/check-*.ts` regression checks run from one npm script and in CI; the one Rust dead-code warning is gone.
 - **Human**: 
-- **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Small.
+- **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Merged (PR 19, CI green, checks ran in the Linux job).
 - **Updated**: 2026-12-06
 
 ## F-024 Signed-out sidebar cleanup
