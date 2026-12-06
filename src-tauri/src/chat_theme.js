@@ -14,8 +14,15 @@
     var STYLE_ID = "gd-chat-theme";
     var STORE_KEY = "gd-chat-theme";
     var FLAG = "data-gd-theme";
-    /* All of these must exist before we touch anything. */
-    var PROBE = ["--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary"];
+    /* Fail-safe: all of PROBE must exist, and grok.com must still define most
+       of the --grok-* variables we map (COVERAGE). Otherwise a rename on
+       grok.com's side would leave a half-themed, possibly unreadable page, so
+       we stay stock instead. */
+    var PROBE = [
+      "--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary",
+      "--grok-text-secondary", "--grok-bg-primary", "--grok-border-primary"
+    ];
+    var COVERAGE = 0.7;
     var COLORS = [
       "canvas", "pane", "elevated", "ink", "ink-secondary", "ink-tertiary",
       "border", "border-strong", "accent", "danger", "success", "warn"
@@ -119,13 +126,22 @@
     ];
 
     /* body, .dark and the grok- classes redeclare the variables for their own
-       theme. They inherit the values set on <html> instead. */
+       theme. They inherit the values set on <html> instead. An element that
+       sets variables in its own style attribute (a bot's tint, for example)
+       keeps them, and accent colors are only reset at the theme scopes, so
+       per-bot and per-component accents survive. */
     var ROOT = "html[data-gd-theme]";
-    var SCOPED = ["body", ".dark", '[class*="grok-"]'];
+    var SCOPED = ["body", ".dark", '[class*="grok-"]:not([style*="--"])'];
+    var THEME_SCOPES = ["body", ".dark"];
+    var ACCENT = /accent-primary|^--grok-accent$|^--fg-accent$/;
 
-    function inside(root) {
-      return SCOPED.map(function (s) { return root + " " + s; }).join(", ");
+    function inside(root, scopes) {
+      return (scopes || SCOPED).map(function (s) { return root + " " + s; }).join(", ");
     }
+
+    var BASE_MAP = MAP.filter(function (m) { return !ACCENT.test(m[0]); });
+    var ACCENT_MAP = MAP.filter(function (m) { return ACCENT.test(m[0]); });
+    var GROK_NAMES = MAP.map(function (m) { return m[0]; }).filter(function (n) { return n.indexOf("--grok-") === 0; });
 
     function rule(selector, lines) {
       return selector + " {\n" + lines.join("\n") + "\n}";
@@ -142,7 +158,8 @@
 
     var CSS = [
       rule(ROOT, MAP.map(function (m) { return "  " + m[0] + ": " + m[1] + " !important;"; })),
-      rule(inside(ROOT), MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
+      rule(inside(ROOT), BASE_MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
+      rule(inside(ROOT, THEME_SCOPES), ACCENT_MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
       scheme("light", "dark"),
       scheme("dark", "light"),
       rule(ROOT + ", " + ROOT + " body", [
@@ -175,12 +192,31 @@
     var state = readSaved() || clean(__GD_THEME__);
     var matched = false;
 
+    /* Checked before our style goes in (it defines these names itself), so
+       the first pass decides and the result is kept. */
     function known(root) {
       if (matched) return true;
-      var style = window.getComputedStyle(root);
-      for (var i = 0; i < PROBE.length; i++) {
-        if (!String(style.getPropertyValue(PROBE[i])).trim()) return false;
+      var styles = [window.getComputedStyle(root)];
+      if (document.body) styles.push(window.getComputedStyle(document.body));
+      function has(name) {
+        for (var j = 0; j < styles.length; j++) {
+          if (String(styles[j].getPropertyValue(name)).trim()) return true;
+        }
+        return false;
       }
+      for (var i = 0; i < PROBE.length; i++) {
+        if (!has(PROBE[i])) return false;
+      }
+      var found = 0;
+      for (var k = 0; k < GROK_NAMES.length; k++) {
+        if (has(GROK_NAMES[k])) found++;
+      }
+      if (found < Math.ceil(GROK_NAMES.length * COVERAGE)) {
+        /* Visible in devtools for QA; not watched, so no loop. */
+        root.setAttribute("data-gd-theme-skip", found + "/" + GROK_NAMES.length);
+        return false;
+      }
+      root.removeAttribute("data-gd-theme-skip");
       matched = true;
       return true;
     }

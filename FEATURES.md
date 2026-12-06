@@ -183,3 +183,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: 
 - **Architect**: Merged after review. Icons, chevrons, New chat, collapsed rail, and Settings View match the target; theme/usage preview cards stay a proposal. Account row shows signed-in/out only (no name/plan API). Signed-in check of pins, bots, and the named account still needed.
 - **Updated**: 2026-12-05
+
+## F-019 History copy, bot tints, wider theme fail-safe
+- **Status**: review
+- **Owner**: Claude Code
+- **Desc**: Friendly signed-out history line instead of "History unavailable http 401"; themed chat pane keeps per-bot and inline accent tints; theme fail-safe checks 8 core variables plus 70% of the mapped --grok-* set.
+- **Human**: 
+- **Architect**: Task: `tasks/F-019.md`. Branch `claude/project-thread-8wrnfx`. Tests green. Bot tint fix is unverified signed-in (needs Mike's look).
+- **Updated**: 2026-12-06

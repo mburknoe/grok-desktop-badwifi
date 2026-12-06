@@ -15,7 +15,7 @@
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
   import { snapshot, watch } from "../lib/terminal/runtime";
-  import { composeSidebar, historyPhase } from "../lib/history/model";
+  import { composeSidebar, historyMessage, historyPhase } from "../lib/history/model";
   import {
     historySnapshot,
     listenForHistoryRetry,
@@ -96,6 +96,7 @@
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
+  let historyText = $derived(historyMessage(history));
   // Do not page in older chats while Chats is collapsed or cut short by Show more.
   let wantsMore = $derived(
     flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
@@ -542,7 +543,7 @@
       </div>
       {#if row.kind === "chats" && row.expanded && historyQuiet}
         <p class="empty">
-          <span>History unavailable{historyNote ? ` ${historyNote}` : ""}</span>
+          <span title={historyNote ? `History unavailable: ${historyNote}` : undefined}>{historyText}</span>
           <button type="button" class="retry" onclick={retryHistory}>Retry</button>
         </p>
       {/if}

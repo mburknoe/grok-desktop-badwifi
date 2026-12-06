@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { CHAT_COLORS, followChatTheme, readChatTheme } from "./chatTheme";
 import { applyTheme, setCustomThemes } from "./theme";
@@ -57,8 +57,15 @@ describe("chat theme page script", () => {
   beforeEach(() => {
     root.removeAttribute("style");
     root.removeAttribute("data-gd-theme");
+    root.removeAttribute("data-gd-theme-skip");
     document.head.innerHTML = "";
     sessionStorage.clear();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it("stays stock when grok.com's variables are absent", () => {
@@ -67,11 +74,41 @@ describe("chat theme page script", () => {
     expect(document.getElementById("gd-chat-theme")).toBeNull();
   });
 
-  it("maps colors when they exist, and updates live", () => {
-    for (const name of ["canvas", "pane", "base", "bg-canvas", "text-primary"]) {
-      root.style.setProperty(`--grok-${name}`, "#fff");
-    }
+  const mapped = [...new Set([...script.matchAll(/\["(--grok-[a-z-]+)",/g)].map((m) => m[1]))];
+  const define = (names: string[]) => names.forEach((name) => root.style.setProperty(name, "#fff"));
+
+  it("stays stock when only a few of grok.com's variables are left", () => {
+    define(["--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary"]);
+    define(["--grok-text-secondary", "--grok-bg-primary", "--grok-border-primary"]);
     run();
+    expect(root.hasAttribute("data-gd-theme")).toBe(false);
+    expect(document.getElementById("gd-chat-theme")).toBeNull();
+    expect(root.getAttribute("data-gd-theme-skip")).toBe(`8/${mapped.length}`);
+  });
+
+  it("stays stock when a core variable is gone, even with good coverage", () => {
+    define(mapped.filter((name) => name !== "--grok-text-primary"));
+    run();
+    expect(root.hasAttribute("data-gd-theme")).toBe(false);
+  });
+
+  it("keeps per-element accents and inline tints", () => {
+    define(mapped);
+    run();
+    const css = document.getElementById("gd-chat-theme")?.textContent ?? "";
+    const scoped = css.split("\n}\n").find((block) => block.includes("--grok-canvas: inherit"))!;
+    expect(scoped).toContain(':not([style*="--"])');
+    expect(scoped).not.toContain("--grok-accent: inherit");
+    const accents = css.split("\n}\n").find((block) => block.includes("--grok-accent: inherit"))!;
+    const selector = accents.split("{")[0];
+    expect(selector).toContain("html[data-gd-theme] body");
+    expect(selector).not.toContain("grok-");
+  });
+
+  it("maps colors when they exist, and updates live", () => {
+    define(mapped);
+    run();
+    expect(root.hasAttribute("data-gd-theme-skip")).toBe(false);
     expect(root.getAttribute("data-gd-theme")).toBe("dark");
     expect(root.style.getPropertyValue("--gd-t-canvas")).toBe("#010203");
     const css = document.getElementById("gd-chat-theme")?.textContent ?? "";
