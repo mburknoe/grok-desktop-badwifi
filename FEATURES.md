@@ -191,3 +191,43 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: 
 - **Architect**: Task: `tasks/F-019.md`. Merged after mock-page and sidebar checks; CI green. Signed-in bot tint check pending on the next test build.
 - **Updated**: 2026-12-06
+
+## F-021 Chat pane offline state
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: When grok.com is slow or unreachable, the chat pane shows the theme's background and a quiet "Can't reach grok.com" state with Retry, instead of a blank white block.
+- **Human**: 
+- **Architect**: Task: `tasks/F-021.md` (branch `f021-offline-pane`). REVIEW-001 item 1 (high). Merged after review (PR 18, CI green). Hanging and refused connections verified headless in Grok Dark and Light; a normal load and Windows runtime get checked in the next test build.
+- **Updated**: 2026-12-06
+
+## F-022 Chat theme off switch
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: A Settings switch turns the grok.com page theme off and back on live; a theme that stops matching after navigation is dropped.
+- **Human**: 
+- **Architect**: Task: `tasks/F-022.md`. REVIEW-001 item 2. F-019 fail-safe is merged; build on it.
+- **Updated**: 2026-12-06
+
+## F-023 Run all checks in CI
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: The seven `scripts/check-*.ts` regression checks run from one npm script and in CI; the one Rust dead-code warning is gone.
+- **Human**: 
+- **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Small.
+- **Updated**: 2026-12-06
+
+## F-024 Signed-out sidebar cleanup
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: Signed out, the sidebar matches the mockups: no stray Chat/Files/Account rows, account entries in the footer account menu, a Sign in action, no empty sections.
+- **Human**: 
+- **Architect**: Task: `tasks/F-024.md`. REVIEW-001 item 4. Builds on the in-flight F-019 history copy.
+- **Updated**: 2026-12-06
+
+## F-025 Terminal polish
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: Terminal says up front when the grok CLI is missing, the Send button uses an icon, and an optional CLI path setting covers desktop launches and Windows shims.
+- **Human**: 
+- **Architect**: Task: `tasks/F-025.md`. REVIEW-001 item 6 (low).
+- **Updated**: 2026-12-06

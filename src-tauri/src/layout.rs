@@ -23,6 +23,7 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use crate::chat_layout;
+use crate::chat_load;
 use crate::chat_theme;
 use crate::nav::{self, Decision};
 use crate::org;
@@ -30,7 +31,7 @@ use crate::org;
 pub const WINDOW: &str = "main";
 pub const UI: &str = "ui";
 pub const CHAT: &str = "chat";
-const CHAT_URL: &str = "https://grok.com/";
+pub const CHAT_URL: &str = "https://grok.com/";
 const DEFAULT_SIDEBAR: f64 = 260.0;
 /// Height of the optional title-bar usage pill, a strip above the chat slot.
 const TITLE_STRIP: f64 = 36.0;
@@ -182,18 +183,25 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let page_app = app.clone();
     let title_app = app.clone();
     let nav_app = app.clone();
+    let load_app = app.clone();
     // Snapshot the last saved flags so the first paint matches Settings. The UI
     // webview pushes localStorage (the store of record) once it has loaded.
     chat_layout::load_persisted(app);
     chat_theme::load_persisted(app);
-    let chat = WebviewBuilder::new(CHAT, WebviewUrl::External(CHAT_URL.parse().unwrap()))
-        .data_directory(dir)
+    let mut chat = WebviewBuilder::new(CHAT, WebviewUrl::External(CHAT_URL.parse().unwrap()))
+        .data_directory(dir);
+    // F-021: paint the theme canvas until grok.com does, so a slow network is not white.
+    if let Some(color) = chat_load::initial_background() {
+        chat = chat.background_color(color);
+    }
+    let chat = chat
         .initialization_script(chat_layout::init_script())
         .initialization_script(chat_theme::init_script())
         .on_page_load(move |webview, payload| {
             // Re-apply after a full navigation (sign-in hops replace the document).
             // The init script already ran; this covers a toggle made since launch.
             if payload.event() == PageLoadEvent::Finished {
+                chat_load::finished(&load_app);
                 chat_layout::apply_current(&webview);
                 chat_theme::apply_current(&webview);
                 org::on_chat_url(&page_app, payload.url());
@@ -273,6 +281,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     crate::keyhook::attach(app);
+    chat_load::begin(app);
+    chat_load::attach(app);
     org::start_watcher(app.clone());
     Ok(())
 }
