@@ -5,7 +5,7 @@
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
-  import { USAGE_MODES, commitUsageMode, loadUsageMode, onUsageMode } from "../lib/usage/prefs";
+  import UsagePicker from "../components/UsagePicker.svelte";
   import {
     MAX_WIDTH_MAX,
     MAX_WIDTH_MIN,
@@ -26,7 +26,6 @@
   } from "../lib/updates";
 
   let { onclose }: { onclose: () => void } = $props();
-  let usageMode = $state(loadUsageMode());
 
   const initialLayout = loadChatLayout();
   let layout = $state<ChatLayoutPrefs>(initialLayout);
@@ -58,9 +57,6 @@
       maxDraft = prefs.maxWidth === null ? "" : String(prefs.maxWidth);
       maxInvalid = false;
     });
-    const stopUsage = onUsageMode((mode) => {
-      usageMode = mode;
-    });
     const stopUpdates = subscribeUpdates((view) => {
       updatesOn = view.enabled;
       upd = view;
@@ -68,7 +64,6 @@
     void getVersion().then((v) => (appVersion = v)).catch(() => {});
     return () => {
       stopLayout();
-      stopUsage();
       stopUpdates();
     };
   });
@@ -115,24 +110,11 @@
     <h2>View</h2>
     <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
     <ThemePicker />
-    <fieldset class="opt usage">
-      <legend class="name">Usage display</legend>
+    <div class="opt usage">
+      <div class="name" id="gd-usage-name">Usage display</div>
       <p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p>
-      <div class="choices">
-        {#each USAGE_MODES as mode (mode.id)}
-          <label>
-            <input
-              type="radio"
-              name="gd-usage-display"
-              value={mode.id}
-              checked={usageMode === mode.id}
-              onchange={() => (usageMode = commitUsageMode(mode.id))}
-            />
-            {mode.label}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
+      <UsagePicker />
+    </div>
   </div>
 
   <div class="group">
@@ -302,12 +284,7 @@
     padding: 10px 12px; margin-top: 8px;
   }
   .copy { min-width: 0; }
-  .usage { display: block; margin: 8px 0 0; }
-  .usage legend { float: left; width: 100%; padding: 0; }
-  .usage .hint { clear: both; }
-  .choices { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; line-height: 16px; }
-  .choices label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  .choices input { accent-color: var(--accent); margin: 0; }
+  .usage { display: block; margin-top: 14px; padding: 12px 14px 14px; }
   .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }
   .opt .hint { margin: 4px 0 0; }
   .max {

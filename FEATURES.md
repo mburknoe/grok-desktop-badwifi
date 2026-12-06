@@ -183,3 +183,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: 
 - **Architect**: Merged after review. Icons, chevrons, New chat, collapsed rail, and Settings View match the target; theme/usage preview cards stay a proposal. Account row shows signed-in/out only (no name/plan API). Signed-in check of pins, bots, and the named account still needed.
 - **Updated**: 2026-12-05
+
+
+## F-019 Theme and usage preview cards
+- **Status**: in review
+- **Owner**: Claude Code
+- **Desc**: Settings > View shows themes as preview cards and the usage display as small window previews, as in `docs/design/target/05-settings.png`.
+- **Human**: 
+- **Architect**: Task: `tasks/F-019.md` (branch `claude/project-thread-7m9v4l`). Waiting on Mike's look before merge. Guesses are listed in the task file.
+- **Updated**: 2026-12-06
