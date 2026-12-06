@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "checks": "node scripts/run-checks.mjs",
     "icons": "tauri icon assets/app-icon.svg",
     "postinstall": "node scripts/ensure-icons.mjs",
     "tauri": "tauri"
