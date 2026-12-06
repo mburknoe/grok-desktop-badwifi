@@ -209,8 +209,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-024 Signed-out sidebar cleanup
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: Claude Code
 - **Desc**: Signed out, the sidebar matches the mockups: no stray Chat/Files/Account rows, account entries in the footer account menu, a Sign in action, no empty sections.
 - **Human**: 
 - **Architect**: Task: `tasks/F-024.md`. REVIEW-001 item 4. Builds on the in-flight F-019 history copy.

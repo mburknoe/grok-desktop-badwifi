@@ -68,8 +68,6 @@ const empty = { pinned: [], folders: [], recent: [] };
 const open = defaultFlags();
 let place = { flags: open, index: 0 };
 place = move(empty, place, "down");
-assert.equal(buildRows(empty, place.flags)[place.index].key, "chat");
-place = move(empty, place, "down");
 assert.equal(buildRows(empty, place.flags)[place.index].key, "terminal");
 place = move(empty, place, "down");
 assert.equal(buildRows(empty, place.flags)[place.index].key, "new");
@@ -84,7 +82,7 @@ assert.equal(buildRows(empty, place.flags)[place.index].key, "terminal");
 place = { flags: { ...open, chatsOpen: false }, index: 0 };
 place = move(empty, place, "right");
 assert.equal(place.flags.chatsOpen, true);
-assert.equal(buildRows(empty, place.flags)[place.index].key, "chat");
+assert.equal(buildRows(empty, place.flags)[place.index].key, "chats");
 
 place = { flags: open, index: 0 };
 place = move(empty, place, "up");

@@ -328,15 +328,21 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     bots,
     projects,
     history: historyGroups,
-    nav: [resolve("files", "Files", undefined, history.entries)],
+    // Files and the account entries live in the footer account menu (F-024).
     others: otherLinks(history.entries),
-    account: [
-      resolve("settings", "Settings", undefined, history.entries),
-      resolve("help", "Help", undefined, history.entries),
-      resolve("upgrade", "Upgrade", undefined, history.entries),
-      resolve("sign-out", "Sign out", undefined, history.entries),
-    ],
   };
+}
+
+/** Entries for the footer account menu. Sign out only when we know a session exists. */
+export function accountLinks(entries: InventoryEntry[], signedIn: boolean): SideLink[] {
+  const links = [
+    resolve("files", "Files", undefined, entries),
+    resolve("settings", "grok.com settings", undefined, entries),
+    resolve("help", "Help", undefined, entries),
+    resolve("upgrade", "Upgrade", undefined, entries),
+  ];
+  if (signedIn) links.push(resolve("sign-out", "Sign out", undefined, entries));
+  return links;
 }
 
 /** The entries the full sidebar and the collapsed rail both show. */
