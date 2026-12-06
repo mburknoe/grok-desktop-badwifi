@@ -185,10 +185,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-05
 
 
-## F-019 Theme and usage preview cards
+## F-020 Theme and usage preview cards
 - **Status**: in review
 - **Owner**: Claude Code
 - **Desc**: Settings > View shows themes as preview cards and the usage display as small window previews, as in `docs/design/target/05-settings.png`.
 - **Human**: 
-- **Architect**: Task: `tasks/F-019.md` (branch `claude/project-thread-7m9v4l`). Waiting on Mike's look before merge. Guesses are listed in the task file.
+- **Architect**: Task: `tasks/F-020.md` (branch `claude/project-thread-7m9v4l`). Waiting on Mike's look before merge. Guesses are listed in the task file.
 - **Updated**: 2026-12-06
