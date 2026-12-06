@@ -4,12 +4,12 @@ Source of truth for status. Keep entries short. Visual north star: `docs/design/
 Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 ## F-000 Visual mockups
-- **Status**: assigned
+- **Status**: done
 - **Owner**: Cursor
 - **Desc**: Static HTML in `mockups/` for empty state + sidebar, active chat, and Terminal view, each in Grok Dark and Ayu-dark, using only DESIGN.md tokens. PNG renders if easy.
 - **Human**: Early visual target. Follow DESIGN.md exactly. No AI-slop. DESIGN.md covers our chrome only; the grok.com chat UI is not redrawn.
-- **Architect**: Task: `tasks/F-000.md`. Start now; F-001 is merged. Acceptance: six HTML views (3 screens × 2 themes) open in a browser and use only DESIGN.md tokens; Chat screens show native chrome and usage bar around a labelled grok.com pane. Map the official Ayu Dark palette onto the token names and record it in `mockups/README.md`.
-- **Updated**: 2026-12-02
+- **Architect**: Task: `tasks/F-000.md`. The living visual target is now `docs/design/target/` (see DESIGN.md). The early HTML mockups were a starting point and are no longer the north star.
+- **Updated**: 2026-12-05
 
 ## F-001 Core shell + Chat WebView
 - **Status**: done
