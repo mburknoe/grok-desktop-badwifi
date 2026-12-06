@@ -75,11 +75,11 @@
   .tile:hover { border-color: var(--border-strong); }
   .tile.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
   .lb {
-    display: flex; align-items: center; gap: 6px; min-width: 0;
-    font-size: 12px; line-height: 16px; font-weight: 525; white-space: nowrap; overflow: hidden;
+    display: flex; align-items: flex-start; gap: 6px; min-width: 0;
+    font-size: 12px; line-height: 16px; font-weight: 525; overflow-wrap: anywhere;
   }
   .dot {
-    position: relative; flex: none; width: 12px; height: 12px;
+    position: relative; flex: none; width: 12px; height: 12px; margin-top: 2px;
     border: 1px solid var(--border-strong); border-radius: 50%;
   }
   .tile.on .dot::after {
