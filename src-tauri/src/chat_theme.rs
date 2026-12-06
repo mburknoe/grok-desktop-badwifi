@@ -9,6 +9,9 @@ use crate::ext::valid_color;
 
 const STORE: &str = "chat-theme.json";
 const INITIAL: &str = "__GD_THEME__";
+const INITIAL_OFF: &str = "__GD_THEME_OFF__";
+/// Present when the user turned the page theme off (F-022).
+const OFF_STORE: &str = "chat-theme-off";
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -42,6 +45,11 @@ pub struct ChatTheme {
 
 /// `None` until the UI has sent a theme: grok.com stays stock.
 static CURRENT: Mutex<Option<ChatTheme>> = Mutex::new(None);
+static ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+fn enabled() -> bool {
+    ENABLED.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 fn lock() -> std::sync::MutexGuard<'static, Option<ChatTheme>> {
     CURRENT.lock().unwrap_or_else(|p| p.into_inner())
@@ -64,13 +72,17 @@ fn json_for(theme: Option<&ChatTheme>) -> String {
     serde_json::to_string(&theme).unwrap_or_else(|_| "null".to_string())
 }
 
-fn script_for(theme: Option<&ChatTheme>) -> String {
-    include_str!("chat_theme.js").replace(INITIAL, &json_for(theme))
+fn script_for(theme: Option<&ChatTheme>, on: bool) -> String {
+    include_str!("chat_theme.js")
+        .replace(INITIAL_OFF, if on { "false" } else { "true" })
+        .replace(INITIAL, &json_for(theme))
 }
 
 pub fn init_script() -> String {
-    script_for(lock().as_ref())
+    script_for(lock().as_ref(), enabled())
 }
+
+const OFF_CALL: &str = "(function(){try{if(window.top!==window)return;}catch(e){return;}if(typeof window.__gdSetChatTheme===\"function\")window.__gdSetChatTheme(\"off\");})();";
 
 fn apply_call(theme: &ChatTheme) -> String {
     let json = json_for(Some(theme));
@@ -83,7 +95,38 @@ fn store_path(app: &AppHandle) -> Option<std::path::PathBuf> {
     Some(app.path().app_config_dir().ok()?.join(STORE))
 }
 
+fn off_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join(OFF_STORE))
+}
+
+/// Turn the page theme on or off (F-022), persist it, and update the live page.
+pub fn set_enabled(app: &AppHandle, webview: Option<&tauri::Webview>, on: bool) {
+    let was = ENABLED.swap(on, std::sync::atomic::Ordering::Relaxed);
+    if let Some(path) = off_path(app) {
+        if on {
+            let _ = std::fs::remove_file(&path);
+        } else if let Some(dir) = path.parent() {
+            if std::fs::create_dir_all(dir).is_ok() {
+                let _ = std::fs::write(&path, b"off\n");
+            }
+        }
+    }
+    if was == on {
+        return;
+    }
+    if let Some(webview) = webview {
+        if on {
+            apply_current(webview);
+        } else {
+            let _ = webview.eval(OFF_CALL);
+        }
+    }
+}
+
 pub fn load_persisted(app: &AppHandle) {
+    if off_path(app).is_some_and(|p| p.exists()) {
+        ENABLED.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
     let Some(body) = store_path(app).and_then(|p| std::fs::read_to_string(p).ok()) else {
         return;
     };
@@ -115,6 +158,9 @@ pub fn canvas() -> Option<String> {
 }
 
 pub fn apply_current(webview: &tauri::Webview) {
+    if !enabled() {
+        return;
+    }
     let theme = lock().clone();
     if let Some(theme) = theme {
         let _ = webview.eval(apply_call(&theme));
@@ -143,11 +189,15 @@ mod tests {
     #[test]
     fn scripts_embed_json_and_have_no_bridge() {
         let theme = parse_stored(&body("#2c2c2b")).unwrap();
-        let init = script_for(Some(&theme));
+        let init = script_for(Some(&theme), true);
         assert!(!init.contains(INITIAL));
         assert!(init.contains(r##""ink":"#2c2c2b""##));
         assert!(init.contains("MutationObserver"));
-        assert!(script_for(None).contains("clean(null)"));
+        assert!(script_for(None, true).contains("clean(null)"));
+        assert!(script_for(Some(&theme), false).contains("var OFF = true === true"));
+        assert!(init.contains("var OFF = false === true"));
+        assert!(!init.contains(INITIAL_OFF));
+        assert!(OFF_CALL.contains("__gdSetChatTheme(\"off\")"));
         let call = apply_call(&theme);
         assert!(call.contains("__gdSetChatTheme({\"scheme\":\"light\""));
         for js in [init, call] {

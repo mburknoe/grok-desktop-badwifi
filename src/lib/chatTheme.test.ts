@@ -52,7 +52,8 @@ describe("chat theme push", () => {
 
 describe("chat theme page script", () => {
   const theme = { scheme: "dark", colors: Object.fromEntries(CHAT_COLORS.map((n) => [n, "#010203"])) };
-  const run = () => new Function(script.replace("__GD_THEME__", JSON.stringify(theme)))();
+  const run = (off = false) =>
+    new Function(script.replace("__GD_THEME_OFF__", String(off)).replace("__GD_THEME__", JSON.stringify(theme)))();
 
   beforeEach(() => {
     root.removeAttribute("style");
@@ -118,5 +119,25 @@ describe("chat theme page script", () => {
     expect(root.getAttribute("data-gd-theme")).toBe("light");
     set({ scheme: "light", colors: { canvas: "url(x)" } });
     expect(root.getAttribute("data-gd-theme")).toBe("light");
+  });
+
+  it("turns off live and stays stock when started off (F-022)", () => {
+    define(mapped);
+    run();
+    const set = (window as unknown as { __gdSetChatTheme: (next: unknown) => void }).__gdSetChatTheme;
+    set("off");
+    expect(root.hasAttribute("data-gd-theme")).toBe(false);
+    expect(document.getElementById("gd-chat-theme")).toBeNull();
+    expect(root.style.getPropertyValue("--gd-t-canvas")).toBe("");
+    vi.advanceTimersByTime(1000);
+    expect(root.hasAttribute("data-gd-theme")).toBe(false);
+    set(theme);
+    expect(root.getAttribute("data-gd-theme")).toBe("dark");
+
+    root.removeAttribute("data-gd-theme");
+    document.head.innerHTML = "";
+    run(true);
+    vi.advanceTimersByTime(1000);
+    expect(document.getElementById("gd-chat-theme")).toBeNull();
   });
 });

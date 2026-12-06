@@ -209,8 +209,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-022 Chat theme off switch
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: Claude Code
 - **Desc**: A Settings switch turns the grok.com page theme off and back on live; a theme that stops matching after navigation is dropped.
 - **Human**: 
 - **Architect**: Task: `tasks/F-022.md`. REVIEW-001 item 2. F-019 fail-safe is merged; build on it.

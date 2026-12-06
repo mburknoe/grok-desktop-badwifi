@@ -18,6 +18,7 @@
     "allow-chat-apply-theme",
     "allow-chat-focus-composer",
     "allow-chat-reload",
+    "allow-chat-set-theme-enabled",
     "allow-chat-load-state",
     "allow-org-store-load",
     "allow-org-store-save",

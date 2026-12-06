@@ -7,12 +7,15 @@ export interface ChatLayoutPrefs {
   fullWidth: boolean;
   hideSidebar: boolean;
   maxWidth: number | null;
+  /** F-022: follow the app theme inside the grok.com page. */
+  themePage: boolean;
 }
 
 export const DEFAULT_CHAT_LAYOUT: ChatLayoutPrefs = {
   fullWidth: true,
   hideSidebar: true,
   maxWidth: null,
+  themePage: true,
 };
 
 export const MAX_WIDTH_MIN = 480;
@@ -31,6 +34,7 @@ export function normalizeChatLayout(value: Partial<ChatLayoutPrefs> | null | und
     fullWidth: typeof value?.fullWidth === "boolean" ? value.fullWidth : true,
     hideSidebar: typeof value?.hideSidebar === "boolean" ? value.hideSidebar : true,
     maxWidth,
+    themePage: typeof value?.themePage === "boolean" ? value.themePage : true,
   };
 }
 
@@ -58,6 +62,7 @@ export async function pushChatLayout(prefs: ChatLayoutPrefs): Promise<void> {
     hideSidebar: prefs.hideSidebar,
     maxWidth: prefs.maxWidth,
   });
+  await invoke("chat_set_theme_enabled", { enabled: prefs.themePage });
 }
 
 /** Persist, tell other chrome, and ask Rust to update the chat page. */

@@ -183,7 +183,9 @@
       }
     }
 
-    var state = readSaved() || clean(__GD_THEME__);
+    /* F-022: the Settings switch can turn the page theme off. */
+    var OFF = __GD_THEME_OFF__ === true;
+    var state = OFF ? null : readSaved() || clean(__GD_THEME__);
     var matched = false;
 
     /* Checked before our style goes in (it defines these names itself), so
@@ -232,7 +234,25 @@
       if (root.getAttribute(FLAG) !== state.scheme) root.setAttribute(FLAG, state.scheme);
     }
 
+    /* Back to stock grok.com: our style, flag and colors go; the probe result stays. */
+    function remove() {
+      var root = document.documentElement;
+      if (!root) return;
+      var el = document.getElementById(STYLE_ID);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      root.removeAttribute(FLAG);
+      for (var i = 0; i < COLORS.length; i++) root.style.removeProperty("--gd-t-" + COLORS[i]);
+    }
+
     window.__gdSetChatTheme = function (next) {
+      if (next === "off") {
+        state = null;
+        try {
+          sessionStorage.removeItem(STORE_KEY);
+        } catch (e) {}
+        remove();
+        return;
+      }
       var checked = clean(next);
       if (!checked) return;
       state = checked;

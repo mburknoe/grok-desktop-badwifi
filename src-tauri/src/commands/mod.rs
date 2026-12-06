@@ -43,6 +43,15 @@ pub fn chat_focus_composer(app: tauri::AppHandle) -> Result<(), String> {
     layout::focus_chat_composer(&app)
 }
 
+/// Turn the grok.com page theme on or off (F-022). Off returns the stock look live.
+#[tauri::command]
+pub fn chat_set_theme_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri::Manager;
+    let chat = app.get_webview(layout::CHAT);
+    crate::chat_theme::set_enabled(&app, chat.as_ref(), enabled);
+    Ok(())
+}
+
 /// Reload grok.com after the pane could not load it (F-021). No arguments: the
 /// target is the pane's own allowlisted URL or https://grok.com/.
 #[tauri::command]

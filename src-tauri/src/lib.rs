@@ -35,6 +35,7 @@ pub fn run() {
             commands::chat_apply_theme,
             commands::chat_focus_composer,
             commands::chat_reload,
+            commands::chat_set_theme_enabled,
             commands::chat_load_state,
             org::org_store_load,
             org::org_store_save,

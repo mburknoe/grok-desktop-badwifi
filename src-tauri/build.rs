@@ -16,6 +16,7 @@ fn main() {
                 "chat_apply_theme",
                 "chat_focus_composer",
                 "chat_reload",
+                "chat_set_theme_enabled",
                 "chat_load_state",
                 "org_store_load",
                 "org_store_save",

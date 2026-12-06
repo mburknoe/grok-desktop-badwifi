@@ -119,7 +119,7 @@
 
   <div class="group">
     <h2>Chat pane</h2>
-    <p class="hint">Both are on until you turn them off. Off returns the stock grok.com layout.</p>
+    <p class="hint">All three are on until you turn them off. Off returns the stock grok.com page.</p>
 
     <div class="opt">
       <div class="copy">
@@ -173,6 +173,24 @@
         aria-checked={layout.hideSidebar}
         aria-labelledby="gd-hide-sidebar"
         onclick={() => setLayout({ ...layout, hideSidebar: !layout.hideSidebar })}
+      >
+        <span class="track"><span class="knob"></span></span>
+      </button>
+    </div>
+
+    <div class="opt">
+      <div class="copy">
+        <div class="name" id="gd-theme-page">Theme the grok.com page</div>
+        <p class="hint">The chat page follows the app theme. Turn off if grok.com looks wrong after one of its updates.</p>
+      </div>
+      <button
+        type="button"
+        class="switch"
+        class:on={layout.themePage}
+        role="switch"
+        aria-checked={layout.themePage}
+        aria-labelledby="gd-theme-page"
+        onclick={() => setLayout({ ...layout, themePage: !layout.themePage })}
       >
         <span class="track"><span class="knob"></span></span>
       </button>
