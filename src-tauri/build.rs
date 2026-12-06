@@ -14,6 +14,8 @@ fn main() {
                 "chat_apply_layout",
                 "chat_apply_theme",
                 "chat_focus_composer",
+                "chat_reload",
+                "chat_load_state",
                 "org_store_load",
                 "org_store_save",
                 "chat_open_url",
