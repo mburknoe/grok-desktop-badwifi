@@ -542,7 +542,7 @@
         {/if}
       </div>
       {#if row.kind === "chats" && row.expanded && historyQuiet}
-        <p class="empty">
+        <p class="empty history-note">
           <span title={historyNote ? `History unavailable: ${historyNote}` : undefined}>{historyText}</span>
           <button type="button" class="retry" onclick={retryHistory}>Retry</button>
         </p>
@@ -907,6 +907,8 @@
     font-weight: 425;
     cursor: pointer;
   }
+  .history-note { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; }
+  .history-note .retry { margin: 0; }
   .retry:hover { color: var(--ink); }
   .retry:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .note { padding: 4px 8px 8px; }

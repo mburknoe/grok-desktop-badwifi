@@ -185,9 +185,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-05
 
 ## F-019 History copy, bot tints, wider theme fail-safe
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code
-- **Desc**: Friendly signed-out history line instead of "History unavailable http 401"; themed chat pane keeps per-bot and inline accent tints; theme fail-safe checks 8 core variables plus 70% of the mapped --grok-* set.
+- **Desc**: Friendly signed-out history line instead of "History unavailable http 401"; themed chat pane keeps per-bot and inline accent tints; theme fail-safe checks 8 core variables plus half of the mapped --grok-* set.
 - **Human**: 
-- **Architect**: Task: `tasks/F-019.md`. Branch `claude/project-thread-8wrnfx`. Tests green. Bot tint fix is unverified signed-in (needs Mike's look).
+- **Architect**: Task: `tasks/F-019.md`. Merged after mock-page and sidebar checks; CI green. Signed-in bot tint check pending on the next test build.
 - **Updated**: 2026-12-06

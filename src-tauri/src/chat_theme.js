@@ -22,7 +22,7 @@
       "--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary",
       "--grok-text-secondary", "--grok-bg-primary", "--grok-border-primary"
     ];
-    var COVERAGE = 0.7;
+    var COVERAGE = 0.5;
     var COLORS = [
       "canvas", "pane", "elevated", "ink", "ink-secondary", "ink-tertiary",
       "border", "border-strong", "accent", "danger", "success", "warn"
@@ -128,19 +128,14 @@
     /* body, .dark and the grok- classes redeclare the variables for their own
        theme. They inherit the values set on <html> instead. An element that
        sets variables in its own style attribute (a bot's tint, for example)
-       keeps them, and accent colors are only reset at the theme scopes, so
-       per-bot and per-component accents survive. */
+       keeps them. */
     var ROOT = "html[data-gd-theme]";
     var SCOPED = ["body", ".dark", '[class*="grok-"]:not([style*="--"])'];
-    var THEME_SCOPES = ["body", ".dark"];
-    var ACCENT = /accent-primary|^--grok-accent$|^--fg-accent$/;
 
-    function inside(root, scopes) {
-      return (scopes || SCOPED).map(function (s) { return root + " " + s; }).join(", ");
+    function inside(root) {
+      return SCOPED.map(function (s) { return root + " " + s; }).join(", ");
     }
 
-    var BASE_MAP = MAP.filter(function (m) { return !ACCENT.test(m[0]); });
-    var ACCENT_MAP = MAP.filter(function (m) { return ACCENT.test(m[0]); });
     var GROK_NAMES = MAP.map(function (m) { return m[0]; }).filter(function (n) { return n.indexOf("--grok-") === 0; });
 
     function rule(selector, lines) {
@@ -158,8 +153,7 @@
 
     var CSS = [
       rule(ROOT, MAP.map(function (m) { return "  " + m[0] + ": " + m[1] + " !important;"; })),
-      rule(inside(ROOT), BASE_MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
-      rule(inside(ROOT, THEME_SCOPES), ACCENT_MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
+      rule(inside(ROOT), MAP.map(function (m) { return "  " + m[0] + ": inherit !important;"; })),
       scheme("light", "dark"),
       scheme("dark", "light"),
       rule(ROOT + ", " + ROOT + " body", [

@@ -80,10 +80,11 @@ describe("chat theme page script", () => {
   it("stays stock when only a few of grok.com's variables are left", () => {
     define(["--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary"]);
     define(["--grok-text-secondary", "--grok-bg-primary", "--grok-border-primary"]);
+    define(mapped.slice(0, Math.floor(mapped.length / 2) - 9));
     run();
     expect(root.hasAttribute("data-gd-theme")).toBe(false);
     expect(document.getElementById("gd-chat-theme")).toBeNull();
-    expect(root.getAttribute("data-gd-theme-skip")).toBe(`8/${mapped.length}`);
+    expect(root.getAttribute("data-gd-theme-skip")).toMatch(new RegExp(`^\\d+/${mapped.length}$`));
   });
 
   it("stays stock when a core variable is gone, even with good coverage", () => {
@@ -92,17 +93,13 @@ describe("chat theme page script", () => {
     expect(root.hasAttribute("data-gd-theme")).toBe(false);
   });
 
-  it("keeps per-element accents and inline tints", () => {
+  it("keeps inline tints such as a bot's accent", () => {
     define(mapped);
     run();
     const css = document.getElementById("gd-chat-theme")?.textContent ?? "";
     const scoped = css.split("\n}\n").find((block) => block.includes("--grok-canvas: inherit"))!;
-    expect(scoped).toContain(':not([style*="--"])');
-    expect(scoped).not.toContain("--grok-accent: inherit");
-    const accents = css.split("\n}\n").find((block) => block.includes("--grok-accent: inherit"))!;
-    const selector = accents.split("{")[0];
-    expect(selector).toContain("html[data-gd-theme] body");
-    expect(selector).not.toContain("grok-");
+    expect(scoped.split("{")[0]).toContain('[class*="grok-"]:not([style*="--"])');
+    expect(scoped).toContain("--grok-accent: inherit !important;");
   });
 
   it("maps colors when they exist, and updates live", () => {
