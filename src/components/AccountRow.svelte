@@ -1,11 +1,60 @@
 <script lang="ts">
   // Public display fields only. The app has no source for a name or plan yet,
   // so without them the row says what history has shown about the session.
+  // F-024: the row opens a menu with Files and grok.com's account entries.
+  import { tick } from "svelte";
+  import type { SideLink } from "../lib/sidebarNav";
+
   let {
     session = "unknown",
     name = "",
     plan = "",
-  }: { session?: "signed-in" | "signed-out" | "unknown"; name?: string; plan?: string } = $props();
+    links = [],
+    onopen = () => {},
+  }: {
+    session?: "signed-in" | "signed-out" | "unknown";
+    name?: string;
+    plan?: string;
+    links?: SideLink[];
+    onopen?: (link: SideLink) => void;
+  } = $props();
+
+  let open = $state(false);
+  let root = $state<HTMLElement | null>(null);
+  let menu = $state<HTMLElement | null>(null);
+
+  async function toggle() {
+    open = !open;
+    if (open) {
+      await tick();
+      menu?.querySelector<HTMLButtonElement>("button")?.focus();
+    }
+  }
+
+  function pick(link: SideLink) {
+    open = false;
+    onopen(link);
+  }
+
+  function onMenuKey(event: KeyboardEvent) {
+    const items = [...(menu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      open = false;
+      root?.querySelector<HTMLButtonElement>(".acct")?.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      items[(at + step + items.length) % items.length]?.focus();
+    }
+  }
+
+  function onWindowClick(event: MouseEvent) {
+    if (open && root && !root.contains(event.target as Node)) open = false;
+  }
 
   const title = $derived(name || (session === "signed-out" ? "Not signed in" : "grok.com account"));
   const detail = $derived(
@@ -16,7 +65,25 @@
   );
 </script>
 
-<div class="acct">
+<svelte:window onclick={onWindowClick} />
+
+<div class="wrap" bind:this={root}>
+{#if open && links.length > 0}
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="menu" role="menu" aria-label="grok.com account" tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
+    {#each links as link (link.id)}
+      <button type="button" role="menuitem" onclick={() => pick(link)}>{link.label}</button>
+    {/each}
+  </div>
+{/if}
+<button
+  type="button"
+  class="acct"
+  aria-haspopup="menu"
+  aria-expanded={open}
+  disabled={links.length === 0}
+  onclick={() => void toggle()}
+>
   <span class="face" aria-hidden="true">
     {#if initials}
       {initials}
@@ -30,10 +97,29 @@
     <div class="name">{title}</div>
     {#if detail}<div class="plan">{detail}</div>{/if}
   </div>
+</button>
 </div>
 
 <style>
-  .acct { display: flex; align-items: center; gap: 10px; height: 44px; margin-top: 4px; padding: 0 10px; border-top: 1px solid var(--border); }
+  .wrap { position: relative; margin-top: 4px; border-top: 1px solid var(--border); padding-top: 4px; }
+  .acct {
+    display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px;
+    font: inherit; color: var(--ink); text-align: left; background: none; border: 0;
+    border-radius: var(--radius-control); cursor: pointer;
+  }
+  .acct:hover:not(:disabled), .acct[aria-expanded="true"] { background: var(--pane); }
+  .acct:focus-visible { outline: 2px solid var(--border-strong); outline-offset: -2px; }
+  .acct:disabled { cursor: default; }
+  .menu {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 5;
+    display: grid; padding: 4px;
+    background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-control);
+  }
+  .menu button {
+    font: inherit; font-size: 14px; line-height: 20px; text-align: left; color: var(--ink);
+    background: none; border: 0; border-radius: var(--radius-control); padding: 6px 10px; cursor: pointer;
+  }
+  .menu button:hover, .menu button:focus-visible { background: var(--pane); outline: none; }
   .face {
     width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%;
     background: var(--pane); border: 1px solid var(--border-strong); font-size: 11px; font-weight: 650;

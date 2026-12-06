@@ -1,7 +1,7 @@
 // Pure checks for history parsing and sidebar composition.
 // Run: node --experimental-strip-types scripts/check-history.ts
 import assert from "node:assert/strict";
-import { avatarSlot, composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
+import { accountLinks, avatarSlot, composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
 import { parseSections } from "../src/lib/sidebarSections.ts";
 import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
@@ -113,7 +113,13 @@ assert.equal(local.others.some((link) => link.label === "Show more"), false);
 assert.equal(local.others.some((link) => link.label === "Automations"), true);
 assert.equal(local.library?.url, "https://grok.com/library");
 assert.equal(local.imagine?.url, "https://grok.com/imagine");
-assert.equal(local.nav.find((link) => link.id === "files")?.url, undefined);
+assert.equal(local.nav, undefined);
+assert.equal(local.account, undefined);
+const menuOut = accountLinks([], false);
+assert.equal(menuOut.find((link) => link.id === "files")?.url, undefined);
+assert.equal(menuOut.find((link) => link.id === "settings")?.label, "grok.com settings");
+assert.equal(menuOut.some((link) => link.id === "sign-out"), false);
+assert.equal(accountLinks([], true).some((link) => link.id === "sign-out"), true);
 assert.equal(local.top.find((link) => link.id === "new-chat")?.url, "https://grok.com/");
 assert.equal(local.bots?.some((link) => link.label === "James"), true);
 
@@ -151,7 +157,9 @@ assert.equal(domFiltered.history[0]?.items.length, 1);
 assert.equal(domFiltered.history[0]?.items[0]?.id, "needle99");
 
 const rows = buildRows(local, defaultFlags());
-assert.equal(targetOf(rows.find((row) => row.key === "link:files")!).type, "show-grok");
+assert.equal(rows.some((row) => row.key === "link:files"), false);
+const filesLink = accountLinks([], false).find((link) => link.id === "files")!;
+assert.equal(targetOf({ key: "files", kind: "link", section: "chats", depth: 0, label: filesLink.label }).type, "show-grok");
 assert.equal(targetOf(rows.find((row) => row.key === "entry:i7")!).type, "grok-click");
 assert.equal(targetOf(rows.find((row) => row.key === "link:imagine")!).type, "grok-url");
 assert.equal(targetOf(rows.find((row) => row.key === "bots:i8")!).type, "grok-click");

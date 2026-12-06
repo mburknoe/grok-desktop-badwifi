@@ -9,7 +9,7 @@
   import { bindingText, subscribe } from "../lib/shortcutStore";
   import { targetOf, type SideLink, type Target } from "../lib/sidebarNav";
   import { sidebarCommand } from "../lib/sidebarBridge";
-  import { fixedLinks } from "../lib/history/model";
+  import { accountLinks, fixedLinks } from "../lib/history/model";
   import { historySnapshot, watchHistory } from "../lib/history/runtime";
 
   let {
@@ -42,6 +42,8 @@
         ? "signed-in"
         : "unknown",
   );
+  const account = $derived(accountLinks(history.entries, session === "signed-in"));
+
   onMount(() => {
     const stopLayout = onChatLayout((prefs) => (layout = prefs));
     const stopKeys = subscribe(() => keys++);
@@ -153,7 +155,7 @@
     {#if collapsed}
       {@render meter()}
     {:else}
-      <AccountRow {session} />
+      <AccountRow {session} links={account} onopen={open} />
     {/if}
   </div>
 </aside>

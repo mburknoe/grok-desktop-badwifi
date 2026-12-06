@@ -97,6 +97,11 @@
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
   let historyText = $derived(historyMessage(history));
+  // Chats is open with nothing under it (F-024): show one quiet hint instead of a placeholder row.
+  let chatsEmpty = $derived.by(() => {
+    const at = rows.findIndex((row) => row.key === "chats");
+    return at >= 0 && !!rows[at].expanded && (rows[at + 1]?.depth ?? 0) === 0;
+  });
   // Do not page in older chats while Chats is collapsed or cut short by Show more.
   let wantsMore = $derived(
     flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
@@ -547,7 +552,7 @@
           <button type="button" class="retry" onclick={retryHistory}>Retry</button>
         </p>
       {/if}
-      {#if row.kind === "chat"}
+      {#if row.kind === "chats" && chatsEmpty && !historyQuiet}
         <p class="empty">Recent chats will appear here.</p>
       {/if}
       {#if row.kind === "new" && !store.items.some((item) => item.kind === "terminal")}
@@ -989,6 +994,7 @@
   .row:hover .title { padding-right: 14px; }
   .add {
     margin: 10px 0 4px;
+    padding: 0 10px;
     font-size: 13px;
     line-height: 16px;
     color: var(--ink-tertiary);

@@ -257,8 +257,8 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
   for (const link of model.top ?? []) rows.push(linkRow(link));
   if (model.imagine) rows.push(linkRow(model.imagine));
   if (model.library) rows.push(linkRow(model.library));
-  if (model.bots) rows.push(...sectionBlock("bots", "Bots", model.bots, sectionOpen(flags, "bots"), flags.botsOpen !== false));
-  if (model.projects) rows.push(...sectionBlock("projects", "Projects", model.projects, sectionOpen(flags, "projects"), flags.projectsOpen !== false));
+  if (model.bots?.length) rows.push(...sectionBlock("bots", "Bots", model.bots, sectionOpen(flags, "bots"), flags.botsOpen !== false));
+  if (model.projects?.length) rows.push(...sectionBlock("projects", "Projects", model.projects, sectionOpen(flags, "projects"), flags.projectsOpen !== false));
   rows.push({
     key: "chats",
     kind: "chats",
@@ -270,16 +270,8 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
   });
   const history = (model.history ?? []).filter((group) => group.items.length > 0);
   if (flags.chatsOpen) {
-    if (!hasOrg(model) && history.length === 0) {
-      rows.push({
-        key: "chat",
-        kind: "chat",
-        section: "chats",
-        depth: 1,
-        label: "Chat",
-        parentKey: "chats",
-      });
-    } else {
+    // With nothing to list, the Chats header itself opens the chat pane (F-024).
+    if (hasOrg(model) || history.length > 0) {
       for (const item of model.pinned) rows.push(itemRow(item, "chats", "pinned", undefined, 1));
       for (const folder of model.folders) {
         const key = `f:${folder.id}`;
