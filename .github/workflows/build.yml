@@ -54,6 +54,8 @@ jobs:
 
       - run: npm test
 
+      - run: npm run checks
+
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test

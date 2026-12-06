@@ -521,6 +521,7 @@ fn parse_dom(raw: &str) -> DomReport {
     }
 }
 
+#[cfg(test)]
 pub fn validate_dom(raw: &str) -> Vec<Conv> {
     parse_dom(raw).items
 }

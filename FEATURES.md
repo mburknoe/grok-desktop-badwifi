@@ -201,8 +201,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-023 Run all checks in CI
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: Claude Code
 - **Desc**: The seven `scripts/check-*.ts` regression checks run from one npm script and in CI; the one Rust dead-code warning is gone.
 - **Human**: 
 - **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Small.
