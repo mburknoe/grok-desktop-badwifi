@@ -192,6 +192,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-019.md`. Merged after mock-page and sidebar checks; CI green. Signed-in bot tint check pending on the next test build.
 - **Updated**: 2026-12-06
 
+## F-020 Theme and usage preview cards
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: Settings > View shows themes as preview cards and the usage display as small window previews, as in `docs/design/target/05-settings.png`.
+- **Human**: 
+- **Architect**: Task: `tasks/F-020.md`; PR 17, CI green. Checked headless in all built-in themes plus a custom theme; Mike reviews in the next test build. Guesses are listed in the task file.
+- **Updated**: 2026-12-06
+
 ## F-021 Chat pane offline state
 - **Status**: done
 - **Owner**: Claude Code
@@ -209,11 +217,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-023 Run all checks in CI
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: done
+- **Owner**: Claude Code
 - **Desc**: The seven `scripts/check-*.ts` regression checks run from one npm script and in CI; the one Rust dead-code warning is gone.
 - **Human**: 
-- **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Small.
+- **Architect**: Task: `tasks/F-023.md`. REVIEW-001 item 3. Merged (PR 19, CI green, checks ran in the Linux job).
 - **Updated**: 2026-12-06
 
 ## F-024 Signed-out sidebar cleanup

@@ -119,12 +119,11 @@ The current design target is [`docs/design/target/00-overview.png`](docs/design/
 
 Default usage is the sidebar bar, which becomes a ring when the sidebar is collapsed. The title-bar pill remains an option.
 
-Adopted in F-014 / F-018: 32px sidebar rows, the collapsed-sidebar icon rail, and the two-column View settings section (formerly Appearance).
+Adopted in F-014 / F-018 / F-020: 32px sidebar rows, the collapsed-sidebar icon rail, the two-column View settings section (formerly Appearance), and theme and usage pickers as preview cards.
 
 Open proposals in these mockups:
 
 - grok.com's own user message bubble is allowed in the themed chat pane
-- Theme and usage pickers as preview cards, rather than radio rows
 
 Chat width is still an open conflict: F-010 makes the conversation full-width by default, while this file and the mockups use an 800–900px reading column.
 
