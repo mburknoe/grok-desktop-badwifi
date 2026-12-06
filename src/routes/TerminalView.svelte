@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
@@ -31,6 +32,22 @@
     !session || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
   );
   const empty = $derived(!session || session.blocks.length === 0);
+  // Say up front when the CLI is missing, not only after the first Send.
+  let cliMissing = $state(false);
+  const drafting = $derived(session?.phase === "draft");
+
+  $effect(() => {
+    if (!drafting) return;
+    let live = true;
+    invoke<boolean>("terminal_cli_found")
+      .then((found) => {
+        if (live) cliMissing = !found;
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  });
 
   $effect(() => {
     session?.blocks.length;
@@ -106,7 +123,11 @@
             <p class="status">{block.text}</p>
           {/if}
         {/each}
-        {#if session.note}<p class="status">{session.note}</p>{/if}
+        {#if session.note}
+          <p class="status">{session.note}</p>
+        {:else if drafting && cliMissing}
+          <p class="status">grok is not on PATH. Install it, then run `grok login` in a terminal.</p>
+        {/if}
         {#if permission}
           <article class="tool ask">
             <header>Permission</header>
@@ -134,9 +155,13 @@
         onkeydown={onKey}
       ></textarea>
       {#if session.phase === "busy"}
-        <button type="button" class="send" onclick={onstop} aria-label="Stop">Stop</button>
+        <button type="button" class="send" onclick={onstop} aria-label="Stop" title="Stop">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" /></svg>
+        </button>
       {:else}
-        <button type="submit" class="send" disabled={locked || !draft.trim()} aria-label="Send">Send</button>
+        <button type="submit" class="send" disabled={locked || !draft.trim()} aria-label="Send" title="Send">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14V4M4.5 8.5 9 4l4.5 4.5" /></svg>
+        </button>
       {/if}
     </form>
   {/if}
@@ -200,13 +225,17 @@
   textarea {
     flex: 1; resize: none; min-height: 24px; max-height: 160px;
     background: transparent; color: var(--ink); border: 0; padding: 6px 0;
+    -webkit-appearance: none; appearance: none; box-shadow: none;
     font: inherit; font-size: 15px; line-height: 24px;
   }
+  textarea:focus { outline: none; }
+  .dock:focus-within { border-color: var(--border-strong); }
   textarea::placeholder { color: var(--ink-tertiary); }
   textarea:disabled { color: var(--ink-tertiary); }
   .send {
     width: 36px; height: 36px; border-radius: 50%; padding: 0;
     background: var(--ink); color: var(--canvas); border: 0;
+    display: grid; place-items: center; flex: none;
   }
   .send:disabled { background: var(--border); color: var(--ink-tertiary); cursor: default; }
 </style>

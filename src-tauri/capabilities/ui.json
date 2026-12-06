@@ -13,6 +13,7 @@
     "allow-terminal-store-load",
     "allow-terminal-store-save",
     "allow-terminal-default-cwd",
+    "allow-terminal-cli-found",
     "allow-chat-apply-layout",
     "allow-chat-apply-theme",
     "allow-chat-focus-composer",

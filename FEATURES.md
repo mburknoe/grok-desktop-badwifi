@@ -217,8 +217,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-025 Terminal polish
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: Claude Code
 - **Desc**: Terminal says up front when the grok CLI is missing, the Send button uses an icon, and an optional CLI path setting covers desktop launches and Windows shims.
 - **Human**: 
 - **Architect**: Task: `tasks/F-025.md`. REVIEW-001 item 6 (low).

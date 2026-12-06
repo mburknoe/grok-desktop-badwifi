@@ -11,6 +11,7 @@ fn main() {
                 "terminal_store_load",
                 "terminal_store_save",
                 "terminal_default_cwd",
+                "terminal_cli_found",
                 "chat_apply_layout",
                 "chat_apply_theme",
                 "chat_focus_composer",

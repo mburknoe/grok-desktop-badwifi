@@ -30,6 +30,7 @@ pub fn run() {
             terminal::terminal_store_load,
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
+            terminal::terminal_cli_found,
             commands::chat_apply_layout,
             commands::chat_apply_theme,
             commands::chat_focus_composer,
