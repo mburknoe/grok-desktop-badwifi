@@ -1,6 +1,6 @@
 {
   "name": "grok-desktop",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "private": true,
   "description": "Unofficial lightweight desktop client for grok.com Chat and the local grok CLI",
   "type": "module",
