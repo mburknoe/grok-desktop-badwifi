@@ -36,10 +36,12 @@ describe("pins", () => {
 describe("sidebar", () => {
   it("hides the signed-out retry line while Chats is collapsed", async () => {
     render(Sidebar, { collapsed: false, view: "chat" });
-    expect(await screen.findByText("History unavailable http 401")).toBeTruthy();
+    const line = await screen.findByText("Sign in to grok.com to see your chats.");
+    expect(line.getAttribute("title")).toBe("History unavailable: http 401");
+    expect(screen.queryByText(/http 401/)).toBeNull();
     expect(screen.getByText("Not signed in")).toBeTruthy();
     await fireEvent.click(screen.getByRole("treeitem", { name: "Chats" }));
-    expect(screen.queryByText(/History unavailable/)).toBeNull();
+    expect(screen.queryByText(/see your chats/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 

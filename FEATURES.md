@@ -184,6 +184,22 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Merged after review. Icons, chevrons, New chat, collapsed rail, and Settings View match the target; theme/usage preview cards stay a proposal. Account row shows signed-in/out only (no name/plan API). Signed-in check of pins, bots, and the named account still needed.
 - **Updated**: 2026-12-05
 
+## F-019 History copy, bot tints, wider theme fail-safe
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: Friendly signed-out history line instead of "History unavailable http 401"; themed chat pane keeps per-bot and inline accent tints; theme fail-safe checks 8 core variables plus half of the mapped --grok-* set.
+- **Human**: 
+- **Architect**: Task: `tasks/F-019.md`. Merged after mock-page and sidebar checks; CI green. Signed-in bot tint check pending on the next test build.
+- **Updated**: 2026-12-06
+
+## F-020 Theme and usage preview cards
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: Settings > View shows themes as preview cards and the usage display as small window previews, as in `docs/design/target/05-settings.png`.
+- **Human**: 
+- **Architect**: Task: `tasks/F-020.md`; PR 17, CI green. Checked headless in all built-in themes plus a custom theme; Mike reviews in the next test build. Guesses are listed in the task file.
+- **Updated**: 2026-12-06
+
 ## F-021 Chat pane offline state
 - **Status**: done
 - **Owner**: Claude Code
@@ -197,7 +213,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: unassigned
 - **Desc**: A Settings switch turns the grok.com page theme off and back on live; a theme that stops matching after navigation is dropped.
 - **Human**: 
-- **Architect**: Task: `tasks/F-022.md`. REVIEW-001 item 2. Start after the in-flight F-019 fail-safe work merges (same file).
+- **Architect**: Task: `tasks/F-022.md`. REVIEW-001 item 2. F-019 fail-safe is merged; build on it.
 - **Updated**: 2026-12-06
 
 ## F-023 Run all checks in CI
@@ -217,9 +233,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-025 Terminal polish
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: done
+- **Owner**: Claude Code
 - **Desc**: Terminal says up front when the grok CLI is missing, the Send button uses an icon, and an optional CLI path setting covers desktop launches and Windows shims.
 - **Human**: 
-- **Architect**: Task: `tasks/F-025.md`. REVIEW-001 item 6 (low).
+- **Architect**: Task: `tasks/F-025.md`. REVIEW-001 item 6 (low). Merged (PR 20, CI green). CLI path setting left for later.
 - **Updated**: 2026-12-06

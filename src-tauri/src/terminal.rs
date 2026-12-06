@@ -265,6 +265,12 @@ fn home_dir() -> Result<String, String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Whether the grok CLI is on PATH, so the Terminal can say so before the first Send.
+#[tauri::command]
+pub fn terminal_cli_found() -> bool {
+    find_grok().is_ok()
+}
+
 #[tauri::command]
 pub fn terminal_default_cwd() -> Result<String, String> {
     home_dir()

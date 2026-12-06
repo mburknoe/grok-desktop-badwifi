@@ -140,6 +140,20 @@ export function historyPhase(view: Pick<HistoryView, "status" | "reason" | "http
   return "";
 }
 
+/** Plain-language line for the sidebar when chat history can't load. The raw
+ *  phase (historyPhase) stays in the tooltip and in History diagnostics. */
+export function historyMessage(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
+  if (view.status === "off_host" || view.reason === "not on grok.com") return "Open grok.com to load your chats.";
+  if (view.reason === "http") {
+    const code = view.httpStatus;
+    if (code === 401 || code === 403) return "Sign in to grok.com to see your chats.";
+    if (code === 429) return "grok.com is busy. Try again in a moment.";
+    if (code >= 500 && code <= 599) return "grok.com isn't responding right now.";
+  }
+  if (view.reason === "request pending") return "Still loading your chats…";
+  return "Couldn't load your chats.";
+}
+
 export function listRequestWord(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
   if (view.reason === "http" || PHASES.has(view.reason)) return view.reason;
   if (view.status === "off_host") return "not on grok.com";

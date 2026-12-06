@@ -14,8 +14,15 @@
     var STYLE_ID = "gd-chat-theme";
     var STORE_KEY = "gd-chat-theme";
     var FLAG = "data-gd-theme";
-    /* All of these must exist before we touch anything. */
-    var PROBE = ["--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary"];
+    /* Fail-safe: all of PROBE must exist, and grok.com must still define most
+       of the --grok-* variables we map (COVERAGE). Otherwise a rename on
+       grok.com's side would leave a half-themed, possibly unreadable page, so
+       we stay stock instead. */
+    var PROBE = [
+      "--grok-canvas", "--grok-pane", "--grok-base", "--grok-bg-canvas", "--grok-text-primary",
+      "--grok-text-secondary", "--grok-bg-primary", "--grok-border-primary"
+    ];
+    var COVERAGE = 0.5;
     var COLORS = [
       "canvas", "pane", "elevated", "ink", "ink-secondary", "ink-tertiary",
       "border", "border-strong", "accent", "danger", "success", "warn"
@@ -119,13 +126,17 @@
     ];
 
     /* body, .dark and the grok- classes redeclare the variables for their own
-       theme. They inherit the values set on <html> instead. */
+       theme. They inherit the values set on <html> instead. An element that
+       sets variables in its own style attribute (a bot's tint, for example)
+       keeps them. */
     var ROOT = "html[data-gd-theme]";
-    var SCOPED = ["body", ".dark", '[class*="grok-"]'];
+    var SCOPED = ["body", ".dark", '[class*="grok-"]:not([style*="--"])'];
 
     function inside(root) {
       return SCOPED.map(function (s) { return root + " " + s; }).join(", ");
     }
+
+    var GROK_NAMES = MAP.map(function (m) { return m[0]; }).filter(function (n) { return n.indexOf("--grok-") === 0; });
 
     function rule(selector, lines) {
       return selector + " {\n" + lines.join("\n") + "\n}";
@@ -175,12 +186,31 @@
     var state = readSaved() || clean(__GD_THEME__);
     var matched = false;
 
+    /* Checked before our style goes in (it defines these names itself), so
+       the first pass decides and the result is kept. */
     function known(root) {
       if (matched) return true;
-      var style = window.getComputedStyle(root);
-      for (var i = 0; i < PROBE.length; i++) {
-        if (!String(style.getPropertyValue(PROBE[i])).trim()) return false;
+      var styles = [window.getComputedStyle(root)];
+      if (document.body) styles.push(window.getComputedStyle(document.body));
+      function has(name) {
+        for (var j = 0; j < styles.length; j++) {
+          if (String(styles[j].getPropertyValue(name)).trim()) return true;
+        }
+        return false;
       }
+      for (var i = 0; i < PROBE.length; i++) {
+        if (!has(PROBE[i])) return false;
+      }
+      var found = 0;
+      for (var k = 0; k < GROK_NAMES.length; k++) {
+        if (has(GROK_NAMES[k])) found++;
+      }
+      if (found < Math.ceil(GROK_NAMES.length * COVERAGE)) {
+        /* Visible in devtools for QA; not watched, so no loop. */
+        root.setAttribute("data-gd-theme-skip", found + "/" + GROK_NAMES.length);
+        return false;
+      }
+      root.removeAttribute("data-gd-theme-skip");
       matched = true;
       return true;
     }
