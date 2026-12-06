@@ -209,7 +209,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-022 Chat theme off switch
-- **Status**: in progress
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: A Settings switch turns the grok.com page theme off and back on live; a theme that stops matching after navigation is dropped.
 - **Human**: 
