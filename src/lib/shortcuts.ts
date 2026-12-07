@@ -15,6 +15,7 @@ export interface Action {
 export const GROUPS = ["Navigation", "Sidebar", "Terminal", "View"] as const;
 
 export const ACTIONS: readonly Action[] = [
+  { id: "chat.new", label: "New chat", group: "Navigation", scope: "global", def: "Ctrl+N" },
   { id: "view.chat", label: "Open Chat", group: "Navigation", scope: "global", def: "Ctrl+1" },
   { id: "view.terminal", label: "Open Terminal", group: "Navigation", scope: "global", def: "Ctrl+2" },
   { id: "view.settings", label: "Open Settings", group: "Navigation", scope: "global", def: "Ctrl+," },

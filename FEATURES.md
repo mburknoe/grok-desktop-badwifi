@@ -48,7 +48,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-004.md` (branch `f004-shortcuts`). One data-driven action registry replaces the placeholder keys. Acceptance: every app action has a default shortcut and can be rebound in Settings (applies live, conflict checks, overrides persist). Sidebar keyboard nav (Teams-style): Esc focuses the sidebar; Up/Down move across Chats and Terminal items; Left/Right collapse or expand sections; Enter opens the item; a configurable shortcut (default Enter or Tab) opens the highlighted session and focuses its chat input (the grok.com prompt, or the Terminal input). Visible focus ring per DESIGN.md. App shortcuts, including Esc, still work when the grok.com pane has focus.
   Worker: Shortcuts are rebindable in Settings and the sidebar moves from the keyboard, including Esc while grok.com is focused.
   Architect review (Dec 2): Verified on gpu1 with a signed-in grok.com pane: Esc focuses the sidebar, arrows move, Enter opens, Tab focuses the grok.com prompt or Terminal input.
-- **Updated**: 2026-12-02
+  Dec 7: added `chat.new` (Ctrl+N), same as the sidebar's New chat, in the existing pane. Defaults are listed in README.
+- **Updated**: 2026-12-07
 
 ## F-005 Local organization
 - **Status**: done

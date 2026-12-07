@@ -6,7 +6,7 @@
   import UsageMeter from "./UsageMeter.svelte";
   import type { UsageVariant } from "../lib/usage/prefs";
   import { bindingText, subscribe } from "../lib/shortcutStore";
-  import { targetOf, type SideLink, type Target } from "../lib/sidebarNav";
+  import { linkTarget, type SideLink, type Target } from "../lib/sidebarNav";
   import { sidebarCommand } from "../lib/sidebarBridge";
   import { accountLinks, fixedLinks, USAGE_URL } from "../lib/history/model";
   import { historySnapshot, watchHistory } from "../lib/history/runtime";
@@ -70,7 +70,7 @@
   }
 
   function open(link: SideLink) {
-    const target = targetOf({ key: link.id, kind: "link", section: "chats", depth: 0, label: link.label, url: link.url, clickIndex: link.clickIndex });
+    const target = linkTarget(link);
     if (target) onactivate(target, false);
   }
 

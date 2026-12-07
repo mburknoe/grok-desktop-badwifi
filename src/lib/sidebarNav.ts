@@ -560,6 +560,11 @@ export function move(model: TreeModel, place: NavPlace, dir: "up" | "down" | "le
   return onLeft(model, place.flags, row, index);
 }
 
+/** The target a fixed sidebar link opens (New chat, Imagine, Library). */
+export function linkTarget(link: SideLink): Target | null {
+  return targetOf({ key: link.id, kind: "link", section: "chats", depth: 0, label: link.label, url: link.url, clickIndex: link.clickIndex });
+}
+
 export function targetOf(row: Row): Target | null {
   if (row.kind === "item" && row.itemKind === "terminal" && row.itemId) return { type: "session", id: row.itemId };
   if (row.kind === "item" && row.itemKind === "chat" && row.itemId && row.url) {

@@ -61,6 +61,11 @@ assert.equal(moved.effective["sidebar.toggle"], "Ctrl+Shift+K");
 assert.equal(moved.effective["view.chat"], "Ctrl+1");
 assert.equal(moved.saved["nope.nope"], undefined);
 assert.ok(nativeCapture(moved.effective).includes("Escape"));
+// Ctrl+N starts a new chat. It is captured from the grok.com pane (so the page never opens a window) and runs from text fields.
+assert.equal(moved.effective["chat.new"], "Ctrl+N");
+assert.ok(nativeCapture(moved.effective).includes("Ctrl+N"));
+assert.equal(textFieldDispatch("Ctrl+N", false), "run");
+assert.equal(isReservedTyping("Ctrl+N"), false);
 assert.ok(!nativeCapture(moved.effective).includes("Enter"));
 assert.ok(!nativeCapture(moved.effective).includes("ArrowDown"));
 

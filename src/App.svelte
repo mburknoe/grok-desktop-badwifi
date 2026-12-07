@@ -9,7 +9,9 @@
   import TerminalView from "./routes/TerminalView.svelte";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
   import { openChat } from "./lib/org/runtime";
-  import type { Target } from "./lib/sidebarNav";
+  import { linkTarget, type Target } from "./lib/sidebarNav";
+  import { fixedLinks } from "./lib/history/model";
+  import { historySnapshot } from "./lib/history/runtime";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
@@ -175,6 +177,12 @@
   }
 
   async function run(id: string) {
+    if (id === "chat.new") {
+      // Same as the sidebar's New chat: it opens in the existing chat pane, never a new window.
+      const target = linkTarget(fixedLinks(historySnapshot().entries).newChat);
+      if (target) await activate(target, false);
+      return;
+    }
     if (id === "view.chat") {
       view = "chat";
       return;

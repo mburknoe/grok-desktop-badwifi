@@ -302,10 +302,12 @@ mod tests {
             "Enter".into(),
             "Ctrl+C".into(),
             "Ctrl+B".into(),
+            "Ctrl+N".into(),
             "nope".into(),
         ])
         .unwrap();
         assert!(native_wants("Escape"));
+        assert!(native_wants("ctrl+n"));
         assert!(native_wants("Ctrl+B"));
         assert!(!native_wants("Enter"));
         assert!(!native_wants("Ctrl+C"));
