@@ -1,5 +1,6 @@
 mod chat_layout;
 mod chat_load;
+mod chat_tools;
 mod chat_theme;
 mod commands;
 mod ext;
@@ -37,6 +38,10 @@ pub fn run() {
             commands::chat_apply_theme,
             commands::chat_focus_composer,
             commands::chat_reload,
+            commands::chat_find,
+            commands::chat_find_clear,
+            commands::chat_set_zoom,
+            commands::chat_copy_last,
             commands::chat_set_theme_enabled,
             commands::chat_load_state,
             org::org_store_load,

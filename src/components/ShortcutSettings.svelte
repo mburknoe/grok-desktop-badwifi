@@ -45,7 +45,7 @@
   }
 </script>
 
-<div class="shortcuts">
+<div class="shortcuts" id="gd-shortcuts">
   <div class="head">
     <h2>Keyboard shortcuts</h2>
     <button type="button" class="text" onclick={() => { message = ""; void resetAll().then(() => rev++); }}>Reset all</button>

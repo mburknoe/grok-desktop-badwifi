@@ -1860,14 +1860,14 @@ fn local_offset_secs(_unix: i64) -> i32 {
     0
 }
 
-fn decode_eval(raw: String) -> String {
-    if raw.len() > MAX_EVAL {
+fn decode_eval(raw: String, max: usize) -> String {
+    if raw.len() > max {
         return String::new();
     }
     let trimmed = raw.trim();
     if let Some(text) = trimmed.strip_prefix('"') {
         if let Ok(Value::String(decoded)) = serde_json::from_str::<Value>(trimmed) {
-            if decoded.len() > MAX_EVAL {
+            if decoded.len() > max {
                 return String::new();
             }
             return decoded;
@@ -1878,6 +1878,12 @@ fn decode_eval(raw: String) -> String {
 }
 
 fn eval_chat(app: &AppHandle, script: String) -> String {
+    eval_chat_capped(app, script, MAX_EVAL)
+}
+
+/// Run a constant script in the chat pane and return its string result, at most
+/// `max` bytes. Worker threads only: on the main thread it returns empty.
+pub(crate) fn eval_chat_capped(app: &AppHandle, script: String, max: usize) -> String {
     // A main-thread caller would block in recv_timeout while the eval waits
     // for that same thread. Return empty at once instead of freezing the UI.
     if caller_is_main_thread() {
@@ -1903,7 +1909,7 @@ fn eval_chat(app: &AppHandle, script: String) -> String {
     {
         return String::new();
     }
-    decode_eval(rx.recv_timeout(Duration::from_secs(6)).unwrap_or_default())
+    decode_eval(rx.recv_timeout(Duration::from_secs(6)).unwrap_or_default(), max)
 }
 
 #[cfg(any(

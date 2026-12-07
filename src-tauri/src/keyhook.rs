@@ -75,7 +75,12 @@ pub fn key_from_gdk(keyval: u32) -> Option<String> {
         0xff57 => "End",
         0xff08 => "Backspace",
         0xffff => "Delete",
-        0x02c => ",",
+        0x02c | 0x03c => ",",
+        0x02f | 0x03f | 0xffaf => "/",
+        0x03d | 0x02b | 0xffab => "=",
+        0x02d | 0x05f | 0xffad => "-",
+        0x03b | 0x03a => ";",
+        0xffb0 => "0",
         _ => "",
     };
     if !named.is_empty() {
@@ -108,6 +113,11 @@ pub fn key_from_vk(vk: u32) -> Option<String> {
         0x08 => "Backspace",
         0x2e => "Delete",
         0xbc => ",",
+        0xbf | 0x6f => "/",
+        0xbb | 0x6b => "=",
+        0xbd | 0x6d => "-",
+        0xba => ";",
+        0x60 => "0",
         _ => "",
     };
     if !named.is_empty() {
@@ -288,6 +298,12 @@ mod tests {
         assert_eq!(key_from_vk(0x1b).as_deref(), Some("Escape"));
         assert_eq!(key_from_vk(0x42).as_deref(), Some("b"));
         assert_eq!(key_from_vk(0xbc).as_deref(), Some(","));
+        assert_eq!(key_from_gdk(0x03a).as_deref(), Some(";"));
+        assert_eq!(key_from_gdk(0x03f).as_deref(), Some("/"));
+        assert_eq!(key_from_gdk(0x02b).as_deref(), Some("="));
+        assert_eq!(key_from_vk(0xbd).as_deref(), Some("-"));
+        assert_eq!(key_from_vk(0xba).as_deref(), Some(";"));
+        assert_eq!(chord_from_parts(true, false, true, false, &key_from_gdk(0x03a).unwrap()).as_deref(), Some("Ctrl+Shift+;"));
         assert_eq!(key_from_vk(0x22).as_deref(), Some("PageDown"));
         assert_eq!(
             chord_from_parts(true, false, true, false, &key_from_vk(0x42).unwrap()).as_deref(),
