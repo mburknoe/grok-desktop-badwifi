@@ -288,3 +288,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Reported 2026-12-07 on the CI test build.
 - **Architect**: Task: `tasks/F-031.md`. Merged 0d09010, CI green (run 47863955607); Mike to confirm on his PC.
 - **Updated**: 2026-12-07
+
+## F-032 Sidebar parity with grok.com
+- **Status**: in progress
+- **Owner**: Claude Code
+- **Desc**: Sidebar matches grok.com's: row padding and hover boxes, real chat titles, usage that refreshes quietly with a refresh icon and opens grok.com's Usage settings, named usage products, a Settings cog, the account name and initials, and grok.com's bots.
+- **Human**: Mike's seven points, 2026-12-07.
+- **Architect**: Task: `tasks/F-032.md`. grok.com's sidebar labels moved from the attribute to the text, which hid bots.
+- **Updated**: 2026-12-07

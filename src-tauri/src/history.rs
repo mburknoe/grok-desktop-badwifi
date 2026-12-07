@@ -180,7 +180,7 @@ const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[da
 
 const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
-const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button[data-panel-open]")){var direct=headerText(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button[data-panel-open]");for(var b=buttons.length-1;b>=0;b--){var hit=headerText(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=(el.getAttribute("data-sidebar-item-label")||"").slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);out.push({index:i,label:label,href:href,section:sectionOf(el)});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button[data-panel-open]")){var direct=headerText(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button[data-panel-open]");for(var b=buttons.length-1;b>=0;b--){var hit=headerText(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":sectionOf(el);out.push({index:i,label:label,href:href,section:section});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
 
 const CLICK_HEAD: &str = r#"(function(n){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var el=nodes[n];if(!el||typeof el.click!=="function")return "missing";el.click();return "ok";}catch(e){return "error";}})("#;
 
@@ -2440,15 +2440,24 @@ fn history_click_blocking(app: AppHandle, index: u32) -> Result<(), String> {
 
 #[tauri::command]
 pub fn history_open(app: AppHandle, url: String) -> Result<(), String> {
-    let target = match safe_grok_url(&url) {
-        Some(canonical) => Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?,
-        None => sign_in_url(&url).ok_or_else(|| "not a grok.com page".to_string())?,
+    let target = match (settings_url(&url), safe_grok_url(&url)) {
+        (Some(settings), _) => settings,
+        (None, Some(canonical)) => Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?,
+        (None, None) => sign_in_url(&url).ok_or_else(|| "not a grok.com page".to_string())?,
     };
     let webview = app
         .get_webview(CHAT)
         .ok_or_else(|| "chat pane is not open".to_string())?;
     webview.navigate(target).map_err(|_| "could not open that page".to_string())?;
     Ok(())
+}
+
+/// grok.com opens its settings dialog on a tab from `?_s=<tab>` (F-032: the
+/// usage bar opens Usage). Only these exact URLs keep their query.
+const SETTINGS_URLS: &[&str] = &["https://grok.com/?_s=usage"];
+
+fn settings_url(raw: &str) -> Option<Url> {
+    SETTINGS_URLS.iter().find(|allowed| **allowed == raw).and_then(|allowed| Url::parse(allowed).ok())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3254,6 +3263,13 @@ mod tests {
     }
 
     #[test]
+    fn only_the_listed_settings_url_keeps_its_query() {
+        assert_eq!(settings_url("https://grok.com/?_s=usage").map(|u| u.to_string()).as_deref(), Some("https://grok.com/?_s=usage"));
+        assert!(settings_url("https://grok.com/?_s=usage&x=1").is_none());
+        assert!(settings_url("https://evil.example/?_s=usage").is_none());
+    }
+
+    #[test]
     fn bot_kind_is_allowlisted_and_left_out_of_chat_groups() {
         let raw = r#"{"state":"ok","status":200,"payload":{"known":true,"conversations":[{"conversationId":"bot123456","title":"James","kind":"CONVERSATION_KIND_BOT","starred":true,"cookie":"secret"},{"conversationId":"chat12345","title":"Hello","kind":"CONVERSATION_KIND_OTHER","authorization":"nope"}]}}"#;
         let Fetch::Page(items, _) = validate_pull(raw) else {
@@ -3349,6 +3365,9 @@ mod tests {
         assert_eq!(entries[3].section, "");
         assert!(INVENTORY_SCRIPT.contains("data-panel-open"));
         assert!(INVENTORY_SCRIPT.contains("Bots"));
+        // grok.com now leaves the attribute empty and puts the label in the text (F-032).
+        assert!(INVENTORY_SCRIPT.contains("textContent"));
+        assert!(INVENTORY_SCRIPT.contains("data-sidebar-marquee-text"));
         assert!(!INVENTORY_SCRIPT.contains("addEventListener"));
     }
 }

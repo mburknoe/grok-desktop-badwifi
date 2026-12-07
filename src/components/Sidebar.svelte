@@ -8,7 +8,7 @@
   import { bindingText, subscribe } from "../lib/shortcutStore";
   import { targetOf, type SideLink, type Target } from "../lib/sidebarNav";
   import { sidebarCommand } from "../lib/sidebarBridge";
-  import { accountLinks, fixedLinks } from "../lib/history/model";
+  import { accountLinks, fixedLinks, USAGE_URL } from "../lib/history/model";
   import { historySnapshot, watchHistory } from "../lib/history/runtime";
   import { loadIdentity, NO_IDENTITY, type AccountIdentity } from "../lib/usage/identity";
 
@@ -43,8 +43,8 @@
         : "unknown",
   );
   const account = $derived(accountLinks(history.entries, session === "signed-in"));
-  // grok.com's settings entry, when its sidebar offers one. The usage figure opens it.
-  const usagePage = $derived(account.find((link) => link.id === "settings" && (link.url || link.clickIndex !== undefined)));
+  // The usage figure opens grok.com's own Usage settings.
+  const usagePage: SideLink = { id: "usage", label: "Usage", url: USAGE_URL };
 
   onMount(() => {
     const stopKeys = subscribe(() => keys++);
@@ -158,7 +158,7 @@
       <UsageMeter
         variant={usage}
         ontip={collapsed ? onusagetip : undefined}
-        onopen={usagePage ? () => open(usagePage) : undefined}
+        onopen={() => open(usagePage)}
       />
     </div>
   {/if}

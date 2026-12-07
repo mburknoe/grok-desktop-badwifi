@@ -78,6 +78,9 @@ const ALIASES: Record<string, readonly string[]> = {
   "sign-in": ["sign in", "log in", "login"],
 };
 
+/** grok.com's settings dialog on its Usage tab (F-032). Rust allows exactly this URL. */
+export const USAGE_URL = "https://grok.com/?_s=usage";
+
 /** grok.com's own sign-in page, used when the page offers no Sign in link. */
 export const SIGN_IN_URL = "https://accounts.x.ai/sign-in?redirect=grok-com";
 
