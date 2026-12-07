@@ -391,7 +391,12 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
       label: "New session",
       parentKey: "terminal",
     });
-    for (const item of sessions) rows.push({ ...itemRow(item, "terminal", "recent", undefined, 1), section: "terminal" });
+    for (const item of sessions) {
+      // "New session" is the button above; an untitled session must not read the same.
+      const untitled = !item.title.trim() || item.title.trim() === "New session";
+      const row = itemRow(item, "terminal", "recent", undefined, 1);
+      rows.push({ ...row, section: "terminal", label: untitled ? "Untitled session" : row.label });
+    }
   }
   return rows;
 }

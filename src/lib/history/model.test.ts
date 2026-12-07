@@ -38,7 +38,7 @@ describe("terminal sessions", () => {
     const session = rows.findIndex((row) => row.key === "i:t1");
     expect(session).toBeGreaterThan(term);
     expect(rows[session].section).toBe("terminal");
-    expect(rows[session].label).toBe("New session");
+    expect(rows[session].label).toBe("Untitled session");
     expect(rows.findIndex((row) => row.key === "i:c1")).toBeLessThan(term);
   });
 });
