@@ -74,7 +74,11 @@ const ALIASES: Record<string, readonly string[]> = {
   help: ["help"],
   upgrade: ["upgrade", "supergrok"],
   "sign-out": ["sign out", "log out", "logout"],
+  "sign-in": ["sign in", "log in", "login"],
 };
+
+/** grok.com's own sign-in page, used when the page offers no Sign in link. */
+export const SIGN_IN_URL = "https://accounts.x.ai/sign-in?redirect=grok-com";
 
 const CHROME = new Set([
   "new chat",
@@ -94,6 +98,9 @@ const CHROME = new Set([
   "sign out",
   "log out",
   "logout",
+  "sign in",
+  "log in",
+  "login",
   "workspaces",
 ]);
 
@@ -356,7 +363,14 @@ export function accountLinks(entries: InventoryEntry[], signedIn: boolean): Side
     resolve("upgrade", "Upgrade", undefined, entries),
   ];
   if (signedIn) links.push(resolve("sign-out", "Sign out", undefined, entries));
+  else links.unshift(signInLink(entries));
   return links;
+}
+
+/** Sign in: always the x.ai sign-in page grok.com itself links to. The page's
+ *  own link is not reused, since the Rust side opens only this one non-grok.com URL. */
+export function signInLink(_entries: InventoryEntry[] = []): SideLink {
+  return { id: "sign-in", label: "Sign in", url: SIGN_IN_URL };
 }
 
 /** The entries the full sidebar and the collapsed rail both show. */

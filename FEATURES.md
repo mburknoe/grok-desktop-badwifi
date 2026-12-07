@@ -249,11 +249,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-027 Sign in from the sidebar
-- **Status**: todo
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: Signed out, the account menu starts with Sign in and the empty Chats hint links to it; it loads grok.com's own sign-in in the pane.
 - **Human**: 
-- **Architect**: Task: `tasks/F-027.md`. Leftover from F-024.
+- **Architect**: Task: `tasks/F-027.md`. Leftover from F-024. Merged; opens accounts.x.ai sign-in in the pane. Real page checked in the next test build.
 - **Updated**: 2026-12-07
 
 ## F-028 Quieter usage-unavailable state

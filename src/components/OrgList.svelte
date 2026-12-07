@@ -15,7 +15,7 @@
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
   import { snapshot, watch } from "../lib/terminal/runtime";
-  import { composeSidebar, historyMessage, historyPhase } from "../lib/history/model";
+  import { composeSidebar, historyMessage, historyPhase, signInLink } from "../lib/history/model";
   import {
     historySnapshot,
     listenForHistoryRetry,
@@ -97,6 +97,12 @@
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
   let historyNote = $derived(historyPhase(history));
   let historyText = $derived(historyMessage(history));
+  let signedOut = $derived(history.reason === "http" && (history.httpStatus === 401 || history.httpStatus === 403));
+
+  function signIn() {
+    const link = signInLink(history.entries);
+    if (link.url) onactivate({ type: "grok-url", url: link.url }, false);
+  }
   // Chats is open with nothing under it (F-024): show one quiet hint instead of a placeholder row.
   let chatsEmpty = $derived.by(() => {
     const at = rows.findIndex((row) => row.key === "chats");
@@ -549,7 +555,11 @@
       {#if row.kind === "chats" && row.expanded && historyQuiet}
         <p class="empty history-note">
           <span title={historyNote ? `History unavailable: ${historyNote}` : undefined}>{historyText}</span>
-          <button type="button" class="retry" onclick={retryHistory}>Retry</button>
+          {#if signedOut}
+            <button type="button" class="retry" onclick={signIn}>Sign in</button>
+          {:else}
+            <button type="button" class="retry" onclick={retryHistory}>Retry</button>
+          {/if}
         </p>
       {/if}
       {#if row.kind === "chats" && chatsEmpty && !historyQuiet}

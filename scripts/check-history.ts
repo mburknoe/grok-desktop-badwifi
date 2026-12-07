@@ -120,6 +120,12 @@ assert.equal(menuOut.find((link) => link.id === "files")?.url, undefined);
 assert.equal(menuOut.find((link) => link.id === "settings")?.label, "grok.com settings");
 assert.equal(menuOut.some((link) => link.id === "sign-out"), false);
 assert.equal(accountLinks([], true).some((link) => link.id === "sign-out"), true);
+// F-027: Sign in leads the menu while not proven signed in, and is gone once signed in.
+assert.equal(menuOut[0].id, "sign-in");
+assert.equal(menuOut[0].url, "https://accounts.x.ai/sign-in?redirect=grok-com");
+assert.equal(accountLinks([], true).some((link) => link.id === "sign-in"), false);
+const pageSignIn = accountLinks(parseInventory(JSON.stringify({ entries: [{ index: 3, label: "Sign in", href: "https://evil.example/", section: "" }] })), false);
+assert.equal(pageSignIn[0].url, "https://accounts.x.ai/sign-in?redirect=grok-com");
 assert.equal(local.top.find((link) => link.id === "new-chat")?.url, "https://grok.com/");
 assert.equal(local.bots?.some((link) => link.label === "James"), true);
 

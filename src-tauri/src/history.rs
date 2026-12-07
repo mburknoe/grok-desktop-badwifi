@@ -210,6 +210,23 @@ fn phase2_script(slot: &str) -> String {
     PHASE2.replace("gdHistoryPullV1", slot)
 }
 
+/// The x.ai sign-in page (F-027), the one non-grok.com page the sidebar may open.
+pub fn sign_in_url(raw: &str) -> Option<Url> {
+    let raw = raw.trim();
+    if raw.len() > 300 {
+        return None;
+    }
+    let url = Url::parse(raw).ok()?;
+    let clean = url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.port().is_none()
+        && url.fragment().is_none()
+        && url.host_str().map(|h| h.to_ascii_lowercase()) == Some("accounts.x.ai".to_string())
+        && url.path() == "/sign-in";
+    clean.then_some(url)
+}
+
 pub fn safe_grok_url(raw: &str) -> Option<String> {
     let raw = raw.trim();
     if raw.is_empty() || raw.len() > 300 {
@@ -2423,8 +2440,10 @@ fn history_click_blocking(app: AppHandle, index: u32) -> Result<(), String> {
 
 #[tauri::command]
 pub fn history_open(app: AppHandle, url: String) -> Result<(), String> {
-    let canonical = safe_grok_url(&url).ok_or_else(|| "not a grok.com page".to_string())?;
-    let target = Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?;
+    let target = match safe_grok_url(&url) {
+        Some(canonical) => Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?,
+        None => sign_in_url(&url).ok_or_else(|| "not a grok.com page".to_string())?,
+    };
     let webview = app
         .get_webview(CHAT)
         .ok_or_else(|| "chat pane is not open".to_string())?;
@@ -2675,6 +2694,20 @@ fn history_projects_blocking(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn sign_in_url_allows_only_the_x_ai_sign_in_page() {
+        assert!(sign_in_url("https://accounts.x.ai/sign-in?redirect=grok-com").is_some());
+        assert!(sign_in_url("https://accounts.x.ai/sign-in").is_some());
+        assert!(sign_in_url("http://accounts.x.ai/sign-in").is_none());
+        assert!(sign_in_url("https://accounts.x.ai/account").is_none());
+        assert!(sign_in_url("https://evil.example/sign-in").is_none());
+        assert!(sign_in_url("https://accounts.x.ai.evil.example/sign-in").is_none());
+        assert!(sign_in_url("https://user@accounts.x.ai/sign-in").is_none());
+        assert!(sign_in_url("https://accounts.x.ai:8443/sign-in").is_none());
+        assert!(sign_in_url("javascript:alert(1)").is_none());
+    }
+
     use super::*;
 
     fn sample(id: &str, title: &str, modify: &str) -> Conv {
