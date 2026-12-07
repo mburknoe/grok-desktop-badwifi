@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { initOrg, keepsTerminal } from "../org/runtime";
 import {
   LOGIN_HINT,
   canLoadSession,
@@ -127,7 +128,10 @@ function loadStore(): Promise<void> {
   if (loaded) return Promise.resolve();
   loading ??= (async () => {
     try {
-      const stored = parseSessions(await invoke<string>("terminal_store_load"), now());
+      const body = await invoke<string>("terminal_store_load");
+      // Renames and pins live in organization.json. Read it before dropping anything.
+      await initOrg();
+      const stored = parseSessions(body, now(), keepsTerminal);
       // Anything started while the file was being read stays in front of it.
       const live = new Set(sessions.map((session) => session.id));
       sessions = [...sessions, ...stored.sessions.filter((session) => !live.has(session.id))];

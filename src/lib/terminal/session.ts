@@ -101,18 +101,30 @@ function revive(value: unknown, now: string): Session | null {
   };
 }
 
-/** A "New session" that was never used is not worth keeping across restarts. */
+/** Never used: not worth keeping across restarts, unless the user marked it in the sidebar. */
 function isEmpty(session: Session): boolean {
   return session.blocks.length === 0 && session.title === DEFAULT_TITLE && !session.scheduled;
 }
 
-/** Throws on text that is not JSON, so the caller does not overwrite what it could not read. */
-export function parseSessions(raw: string, now: string): { sessions: Session[]; activeId: string | null } {
+/** What the sidebar needs to list a session. */
+export function terminalRefs(sessions: readonly Session[]): { id: string; title: string; createdAt: string }[] {
+  return sessions.map((session) => ({ id: session.id, title: sessionName(session), createdAt: session.createdAt }));
+}
+
+/**
+ * Throws on text that is not JSON, so the caller does not overwrite what it could not read.
+ * `keep` says which sessions the user renamed, pinned, or filed; those are never dropped.
+ */
+export function parseSessions(
+  raw: string,
+  now: string,
+  keep: (id: string) => boolean = () => false,
+): { sessions: Session[]; activeId: string | null } {
   const parsed = JSON.parse(raw) as { sessions?: unknown; activeId?: unknown };
   const list = Array.isArray(parsed.sessions) ? parsed.sessions : [];
   const sessions = list
     .map((value) => revive(value, now))
-    .filter((session): session is Session => session !== null && !isEmpty(session));
+    .filter((session): session is Session => session !== null && (!isEmpty(session) || keep(session.id)));
   const activeId = sessions.some((session) => session.id === parsed.activeId) ? (parsed.activeId as string) : null;
   return { sessions, activeId };
 }

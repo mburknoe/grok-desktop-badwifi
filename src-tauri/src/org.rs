@@ -197,19 +197,21 @@ pub fn start_watcher(app: AppHandle) {
 
 #[tauri::command]
 pub fn org_store_load(app: AppHandle) -> Result<String, String> {
-    let path = store_path(&data_dir(&app)?);
-    match std::fs::read_to_string(&path) {
-        Ok(body) => match sanitize_store(&body) {
-            Ok(clean) => Ok(clean),
-            Err(_) => {
-                let bak = path.with_extension("json.bak");
-                let _ = std::fs::rename(&path, &bak);
-                Ok(empty_store())
-            }
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(empty_store()),
-        Err(_) => Ok(empty_store()),
-    }
+    read_store(&store_path(&data_dir(&app)?))
+}
+
+/// A bad file is moved aside. A file that cannot be read right now (locked, no
+/// permission) is an error, so the caller does not replace it with an empty one.
+fn read_store(path: &std::path::Path) -> Result<String, String> {
+    let clean = match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8(bytes).ok().and_then(|body| sanitize_store(&body).ok()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(empty_store()),
+        Err(error) => return Err(error.to_string()),
+    };
+    Ok(clean.unwrap_or_else(|| {
+        let _ = std::fs::rename(path, path.with_extension("json.bak"));
+        empty_store()
+    }))
 }
 
 #[tauri::command]
@@ -460,6 +462,22 @@ mod tests {
 
     fn parsed(raw: &str) -> Url {
         Url::parse(raw).unwrap()
+    }
+
+    #[test]
+    fn an_unreadable_store_is_an_error_not_an_empty_store() {
+        let dir = std::env::temp_dir().join(format!("gd-org-read-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(STORE_NAME);
+        assert_eq!(read_store(&path).unwrap(), empty_store());
+        // A directory in the way stands in for a locked or forbidden file.
+        std::fs::create_dir_all(&path).unwrap();
+        assert!(read_store(&path).is_err());
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::write(&path, b"{half").unwrap();
+        assert_eq!(read_store(&path).unwrap(), empty_store());
+        assert!(dir.join("organization.json.bak").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
