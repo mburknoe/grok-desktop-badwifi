@@ -282,9 +282,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 
 
 ## F-031 Windows click freeze
-- **Status**: in progress
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: Every click froze the Windows app for seconds and flashed a console: the usage fetch ran curl.exe synchronously on the main thread on every window focus. Now async, single-flight, throttled, and windowless.
 - **Human**: Reported 2026-12-07 on the CI test build.
-- **Architect**: Task: `tasks/F-031.md`.
+- **Architect**: Task: `tasks/F-031.md`. Merged 0d09010, CI green (run 47863955607); Mike to confirm on his PC.
 - **Updated**: 2026-12-07
