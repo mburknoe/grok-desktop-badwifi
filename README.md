@@ -15,6 +15,14 @@ Every shortcut can be changed in Settings → Keyboard shortcuts. They also work
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+N | New chat |
+| Alt+Up / Alt+Down | Previous / next chat in the sidebar |
+| Shift+Esc | Focus the message box |
+| Ctrl+F | Find in page |
+| Ctrl+R or F5 | Reload the chat |
+| Ctrl+Shift+C | Copy the last answer |
+| Ctrl+Shift+; | Copy the last code block |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / zoom out / reset |
+| Ctrl+/ | Show all shortcuts (Settings) |
 | Ctrl+1 / Ctrl+2 | Open Chat / Open Terminal |
 | Ctrl+, | Open Settings |
 | Ctrl+B / Ctrl+Shift+B | Toggle sidebar / Toggle grok.com sidebar |

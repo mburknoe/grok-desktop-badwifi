@@ -1,6 +1,7 @@
 // Action registry and chord rules. No Tauri imports: node can test this file directly.
 // Canonical chord: modifiers in order Ctrl, Alt, Shift, Meta, then the key.
-// Letters are uppercase (Ctrl+Shift+B). The comma key is ",".
+// Letters are uppercase (Ctrl+Shift+B). Punctuation keys are their unshifted
+// US character: "," "/" "=" "-" ";" (Ctrl+Shift+; not Ctrl+:).
 
 export type Scope = "global" | "sidebar";
 
@@ -12,15 +13,24 @@ export interface Action {
   def: string;
 }
 
-export const GROUPS = ["Navigation", "Sidebar", "Terminal", "View"] as const;
+export const GROUPS = ["Navigation", "Chat", "Sidebar", "Terminal", "View"] as const;
 
 export const ACTIONS: readonly Action[] = [
-  { id: "chat.new", label: "New chat", group: "Navigation", scope: "global", def: "Ctrl+N" },
   { id: "view.chat", label: "Open Chat", group: "Navigation", scope: "global", def: "Ctrl+1" },
   { id: "view.terminal", label: "Open Terminal", group: "Navigation", scope: "global", def: "Ctrl+2" },
   { id: "view.settings", label: "Open Settings", group: "Navigation", scope: "global", def: "Ctrl+," },
   { id: "sidebar.toggle", label: "Toggle sidebar", group: "Navigation", scope: "global", def: "Ctrl+B" },
   { id: "sidebar.grok", label: "Toggle grok.com sidebar", group: "Navigation", scope: "global", def: "Ctrl+Shift+B" },
+  { id: "help.shortcuts", label: "Show keyboard shortcuts", group: "Navigation", scope: "global", def: "Ctrl+/" },
+  { id: "chat.new", label: "New chat", group: "Chat", scope: "global", def: "Ctrl+N" },
+  { id: "chat.prev", label: "Previous chat", group: "Chat", scope: "global", def: "Alt+ArrowUp" },
+  { id: "chat.next", label: "Next chat", group: "Chat", scope: "global", def: "Alt+ArrowDown" },
+  { id: "chat.focusInput", label: "Focus message box", group: "Chat", scope: "global", def: "Shift+Escape" },
+  { id: "chat.find", label: "Find in page", group: "Chat", scope: "global", def: "Ctrl+F" },
+  { id: "chat.reload", label: "Reload chat", group: "Chat", scope: "global", def: "Ctrl+R" },
+  { id: "chat.reloadKey", label: "Reload chat (second key)", group: "Chat", scope: "global", def: "F5" },
+  { id: "chat.copyAnswer", label: "Copy last answer", group: "Chat", scope: "global", def: "Ctrl+Shift+C" },
+  { id: "chat.copyCode", label: "Copy last code block", group: "Chat", scope: "global", def: "Ctrl+Shift+;" },
   { id: "sidebar.focus", label: "Focus sidebar", group: "Sidebar", scope: "sidebar", def: "Escape" },
   { id: "sidebar.up", label: "Move up", group: "Sidebar", scope: "sidebar", def: "ArrowUp" },
   { id: "sidebar.down", label: "Move down", group: "Sidebar", scope: "sidebar", def: "ArrowDown" },
@@ -35,6 +45,9 @@ export const ACTIONS: readonly Action[] = [
   { id: "schedule.pause", label: "Pause all scheduled tasks", group: "Terminal", scope: "global", def: "Ctrl+Shift+S" },
   { id: "theme.cycle", label: "Cycle theme", group: "View", scope: "global", def: "Ctrl+Shift+Y" },
   { id: "usage.toggle", label: "Hide or show usage", group: "View", scope: "global", def: "Ctrl+Shift+U" },
+  { id: "view.zoomIn", label: "Zoom in", group: "View", scope: "global", def: "Ctrl+=" },
+  { id: "view.zoomOut", label: "Zoom out", group: "View", scope: "global", def: "Ctrl+-" },
+  { id: "view.zoomReset", label: "Reset zoom", group: "View", scope: "global", def: "Ctrl+0" },
 ];
 
 let pluginActions: Action[] = [];
@@ -58,7 +71,10 @@ export function allActions(): readonly Action[] {
 }
 
 const NAV_KEYS = new Set(["Escape", "Tab", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-const TYPING_EXTRA = new Set([",", "Space", "Backspace", "Delete"]);
+const TYPING_EXTRA = new Set([",", "/", "=", "-", ";", "Space", "Backspace", "Delete"]);
+const PUNCT = new Set([",", "/", "=", "-", ";"]);
+/** Shifted US punctuation back to its key, so Ctrl+Shift+; is not Ctrl+Shift+:. */
+const UNSHIFT: Record<string, string> = { "?": "/", "+": "=", _: "-", ":": ";", "<": "," };
 const CLIP: Record<string, string> = {
   Escape: "Esc",
   ArrowUp: "Up",
@@ -92,6 +108,11 @@ const KEY_ALIAS: Record<string, string> = {
   tab: "Tab",
   comma: ",",
   ",": ",",
+  slash: "/",
+  equal: "=",
+  equals: "=",
+  minus: "-",
+  semicolon: ";",
   home: "Home",
   end: "End",
   backspace: "Backspace",
@@ -114,6 +135,7 @@ function knownKey(token: string): string | null {
   if (/^[a-z]$/.test(token)) return token.toUpperCase();
   if (/^[A-Z]$/.test(token)) return token;
   if (/^[0-9]$/.test(token)) return token;
+  if (PUNCT.has(token)) return token;
   if (/^f([1-9]|1[0-2])$/i.test(token)) return token[0].toUpperCase() + token.slice(1).toLowerCase();
   const alias = KEY_ALIAS[token.toLowerCase()];
   if (alias) return alias;
@@ -162,7 +184,11 @@ export function isReservedTyping(chord: string): boolean {
     if (has("Shift") && mods.length === 1 && (isTypingKey(key) || key === "Enter")) return true;
     return false;
   }
-  if (has("Ctrl") && !has("Alt") && !has("Meta") && ["C", "V", "X", "A", "Z"].includes(key)) return true;
+  // Ctrl+C/V/X/A/Z edit text, with or without Shift. Ctrl+Shift+C has no editing
+  // meaning in a webview, so it stays bindable (Copy last answer).
+  if (has("Ctrl") && !has("Alt") && !has("Meta") && ["C", "V", "X", "A", "Z"].includes(key)) {
+    return !(key === "C" && has("Shift"));
+  }
   return false;
 }
 
@@ -180,7 +206,7 @@ export function textFieldDispatch(chord: string, renaming: boolean): "run" | "sk
   if (mods.includes("Ctrl") || mods.includes("Alt") || mods.includes("Meta")) {
     return isReservedTyping(parsed) ? "skip" : "run";
   }
-  if (key === "Escape") return "run";
+  if (key === "Escape" || /^F([1-9]|1[0-2])$/.test(key)) return "run";
   return "skip";
 }
 
@@ -193,6 +219,9 @@ export function isAllowedFor(action: Action, chord: string): boolean {
   const parsed = parseChord(chord);
   if (!parsed || isReservedTyping(parsed)) return false;
   if (hasCommandMod(parsed)) return true;
+  const { mods, key } = splitChord(parsed);
+  // F keys, and Esc with Shift, are not typing and reach the app from any pane.
+  if (/^F([1-9]|1[0-2])$/.test(key) || (key === "Escape" && mods.length > 0)) return true;
   if (action.scope !== "sidebar") return false;
   return NAV_KEYS.has(splitChord(parsed).key);
 }
@@ -203,7 +232,7 @@ export function rejectReason(action: Action, chord: string): string | null {
   if (isReservedTyping(parsed)) return "That combination is reserved for typing.";
   if (!isAllowedFor(action, parsed)) {
     return action.scope === "global"
-      ? "Use Ctrl, Alt, or the Super key."
+      ? "Use Ctrl, Alt, the Super key, or an F key."
       : "Use a modifier, or Esc, an arrow, Enter, or Tab.";
   }
   return null;
@@ -280,7 +309,7 @@ export function chordFromKeyboard(event: {
   if (["Control", "Shift", "Alt", "Meta", "OS", "Hyper"].includes(raw)) return null;
   let token = raw;
   if (raw === " " || raw === "Spacebar") token = "Space";
-  else if (raw.length === 1) token = raw.toLowerCase() === "," ? "," : raw.toLowerCase();
+  else if (raw.length === 1) token = UNSHIFT[raw] ?? raw.toLowerCase();
   const key = knownKey(token) ?? knownKey(raw);
   if (!key) return null;
   return parseChord(
@@ -300,6 +329,7 @@ export function nativeCapture(effective: Record<string, string>): string[] {
       continue;
     }
     if (mods.some((mod) => mod === "Ctrl" || mod === "Alt" || mod === "Meta")) out.push(chord);
+    else if (key === "Escape" || /^F([1-9]|1[0-2])$/.test(key)) out.push(chord);
   }
   return out;
 }

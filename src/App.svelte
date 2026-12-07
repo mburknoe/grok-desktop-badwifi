@@ -8,9 +8,12 @@
   import SettingsView from "./routes/SettingsView.svelte";
   import TerminalView from "./routes/TerminalView.svelte";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
-  import { openChat } from "./lib/org/runtime";
-  import { linkTarget, type Target } from "./lib/sidebarNav";
-  import { fixedLinks } from "./lib/history/model";
+  import { buildRows, defaultFlags, linkTarget, stepChat, type Target } from "./lib/sidebarNav";
+  import { composeSidebar, fixedLinks } from "./lib/history/model";
+  import { activeChatUrl, openChat, orgSnapshot } from "./lib/org/runtime";
+  import { reloadChat } from "./lib/chatLoad";
+  import { applyZoom, copyLast, loadZoom, stepZoom, zoomLabel } from "./lib/chatTools";
+  import FindBar from "./components/FindBar.svelte";
   import { historySnapshot } from "./lib/history/runtime";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
@@ -45,6 +48,32 @@
   let sessions = $state<Session[]>([]);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
+  let findOpen = $state(false);
+  let findTarget = $state<"chat" | "app">("chat");
+  let findBar = $state<{ focus: () => void } | null>(null);
+  let zoom = $state(loadZoom());
+  let flashText = $state("");
+  let flashTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function flash(text: string) {
+    flashText = text;
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => (flashText = ""), 2500);
+  }
+
+  async function focusUi() {
+    try {
+      await invoke("shortcuts_focus_ui");
+    } catch {
+      // Already the focused webview, or outside the shell.
+    }
+  }
+
+  // Find follows the pane it was opened on.
+  $effect(() => {
+    const next = view === "chat" ? "chat" : "app";
+    if (findOpen && next !== findTarget) findOpen = false;
+  });
 
   onMount(() => {
     setShortcutHandler((id) => {
@@ -70,6 +99,7 @@
       permissions = next.permissions;
     });
     void initTerminal();
+    if (zoom !== 1) void applyZoom(zoom);
     return () => {
       stop();
       stopUsage();
@@ -176,7 +206,85 @@
     if (focus) await focusComposer();
   }
 
+  async function openShortcutList() {
+    if (view !== "settings") {
+      if (view === "chat" || view === "terminal") back = view;
+      view = "settings";
+    }
+    await focusUi();
+    await tick();
+    document.getElementById("gd-shortcuts")?.scrollIntoView({ block: "start" });
+  }
+
+  async function stepChats(dir: -1 | 1) {
+    const rows = buildRows(composeSidebar(orgSnapshot(), historySnapshot(), ""), {
+      ...defaultFlags(),
+      chatsMore: true,
+      historyClosed: [],
+    });
+    const target = stepChat(rows, view === "chat" ? activeChatUrl() : "", dir);
+    if (target) await activate(target, false);
+    else flash(dir > 0 ? "Already at the last chat in the sidebar" : "Already at the first chat in the sidebar");
+  }
+
+  async function openFind() {
+    findTarget = view === "chat" ? "chat" : "app";
+    if (findOpen) {
+      await focusUi();
+      findBar?.focus();
+      return;
+    }
+    findOpen = true;
+    await focusUi();
+  }
+
+  async function setZoom(dir: -1 | 0 | 1) {
+    zoom = stepZoom(zoom, dir);
+    await applyZoom(zoom);
+    flash(zoomLabel(zoom));
+  }
+
   async function run(id: string) {
+    if (id === "help.shortcuts") {
+      await openShortcutList();
+      return;
+    }
+    if (id === "chat.prev" || id === "chat.next") {
+      // Sidebar order: previous is the chat above, next the one below.
+      await stepChats(id === "chat.next" ? 1 : -1);
+      return;
+    }
+    if (id === "chat.focusInput") {
+      if (view === "terminal") {
+        await focusComposer();
+        return;
+      }
+      view = "chat";
+      await tick();
+      try {
+        await invoke("chat_focus_composer");
+      } catch {
+        // Focus stays where it was.
+      }
+      return;
+    }
+    if (id === "chat.find") {
+      await openFind();
+      return;
+    }
+    if (id === "chat.reload" || id === "chat.reloadKey") {
+      view = "chat";
+      await reloadChat();
+      return;
+    }
+    if (id === "chat.copyAnswer" || id === "chat.copyCode") {
+      flash(await copyLast(id === "chat.copyAnswer" ? "answer" : "code"));
+      return;
+    }
+    if (id === "view.zoomIn" || id === "view.zoomOut" || id === "view.zoomReset") {
+      await setZoom(id === "view.zoomIn" ? 1 : id === "view.zoomOut" ? -1 : 0);
+      return;
+    }
     if (id === "chat.new") {
       // Same as the sidebar's New chat: it opens in the existing chat pane, never a new window.
       const target = linkTarget(fixedLinks(historySnapshot().entries).newChat);
@@ -280,9 +388,14 @@
     {#if usage === "pill"}
       <div class="titlestrip"><UsageMeter variant="pill" /></div>
     {/if}
+    {#if findOpen}
+      <FindBar bind:this={findBar} target={findTarget} onclose={() => (findOpen = false)} />
+    {/if}
+    {#if view === "settings" || view === "terminal"}
+      <div class="zoomed" style:zoom={zoom === 1 ? null : String(zoom)}>
     {#if view === "settings"}
       <SettingsView onclose={() => (view = back)} />
-    {:else if view === "terminal"}
+    {:else}
       <TerminalView
         session={active}
         permission={active ? permissions[active.id] ?? null : null}
@@ -293,12 +406,14 @@
         oncwd={(cwd) => active && setCwd(active.id, cwd)}
         onnew={() => { void newSession(); }}
       />
+    {/if}
+      </div>
     {:else}
       <ChatView />
     {/if}
     <StatusLine
       sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
-      tip={collapsed ? usageTip : ""}
+      tip={flashText || (collapsed ? usageTip : "")}
     />
   </main>
 </div>
@@ -306,6 +421,7 @@
 <style>
   .shell { display: flex; height: 100%; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .zoomed { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .titlestrip {
     height: var(--title-strip-height);
     flex: none;

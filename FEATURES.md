@@ -48,7 +48,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-004.md` (branch `f004-shortcuts`). One data-driven action registry replaces the placeholder keys. Acceptance: every app action has a default shortcut and can be rebound in Settings (applies live, conflict checks, overrides persist). Sidebar keyboard nav (Teams-style): Esc focuses the sidebar; Up/Down move across Chats and Terminal items; Left/Right collapse or expand sections; Enter opens the item; a configurable shortcut (default Enter or Tab) opens the highlighted session and focuses its chat input (the grok.com prompt, or the Terminal input). Visible focus ring per DESIGN.md. App shortcuts, including Esc, still work when the grok.com pane has focus.
   Worker: Shortcuts are rebindable in Settings and the sidebar moves from the keyboard, including Esc while grok.com is focused.
   Architect review (Dec 2): Verified on gpu1 with a signed-in grok.com pane: Esc focuses the sidebar, arrows move, Enter opens, Tab focuses the grok.com prompt or Terminal input.
-  Dec 7: added `chat.new` (Ctrl+N), same as the sidebar's New chat, in the existing pane. Defaults are listed in README.
+  Dec 7: added `chat.new` (Ctrl+N), same as the sidebar's New chat, in the existing pane. More chat shortcuts in F-035. Defaults are listed in README.
 - **Updated**: 2026-12-07
 
 ## F-005 Local organization
@@ -312,4 +312,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: Bots show on slow pages, the usage bar says why it has no figure, the account row stops borrowing the CLI name when grok.com isn't confirmed, a ring with no CLI login hides, Terminal sessions list under Terminal, untitled chats read "Chat on <date>".
 - **Human**: Mike, 2026-12-07: "buggy in linux", checked on GPU1 (CachyOS, niri, webkit2gtk 2.54.4).
 - **Architect**: Task: `tasks/F-034.md`. Bots and usage causes are best guesses (late websocket bot list; expired CLI token on GPU1); the new usage line will confirm.
+- **Updated**: 2026-12-07
+
+## F-035 Chat keyboard shortcuts
+- **Status**: in progress
+- **Owner**: Claude Code
+- **Desc**: Ctrl+/ shortcut list, Alt+Up/Down previous/next chat, Shift+Esc message box, Ctrl+F find bar, Ctrl+R/F5 reload, Ctrl+Shift+C / Ctrl+Shift+; copy last answer / code block, Ctrl+= / - / 0 zoom. Ctrl+K / Ctrl+Shift+K search waits on Mike's design pick.
+- **Human**: Mike, 2026-12-07: "all of them please" (the recommended list after Ctrl+N).
+- **Architect**: Task: `tasks/F-035.md`. Copy reads grok.com's DOM with guessed selectors; needs Mike's signed-in check.
 - **Updated**: 2026-12-07

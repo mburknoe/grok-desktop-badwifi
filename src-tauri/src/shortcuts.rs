@@ -61,7 +61,7 @@ fn canonical_key(token: &str) -> Option<String> {
         if c.is_ascii_alphabetic() {
             return Some(c.to_ascii_uppercase().to_string());
         }
-        if c.is_ascii_digit() || c == ',' {
+        if c.is_ascii_digit() || matches!(c, ',' | '/' | '=' | '-' | ';') {
             return Some(c.to_string());
         }
     }
@@ -78,6 +78,10 @@ fn canonical_key(token: &str) -> Option<String> {
         "return" | "enter" => "Enter",
         "tab" => "Tab",
         "comma" => ",",
+        "slash" => "/",
+        "equal" | "equals" => "=",
+        "minus" => "-",
+        "semicolon" => ";",
         "home" => "Home",
         "end" => "End",
         "backspace" => "Backspace",
@@ -157,7 +161,7 @@ fn split<'a>(chord: &'a str) -> (Vec<&'a str>, &'a str) {
 fn is_typing_key(key: &str) -> bool {
     let c = key.chars().next();
     match c {
-        Some(ch) if key.len() == 1 && (ch.is_ascii_alphanumeric() || ch == ',') => true,
+        Some(ch) if key.len() == 1 && (ch.is_ascii_alphanumeric() || matches!(ch, ',' | '/' | '=' | '-' | ';')) => true,
         _ => matches!(key, "Space" | "Backspace" | "Delete"),
     }
 }
@@ -177,7 +181,12 @@ pub fn is_reserved_typing(chord: &str) -> bool {
         }
         return false;
     }
-    has("Ctrl") && !has("Alt") && !has("Meta") && matches!(key, "C" | "V" | "X" | "A" | "Z")
+    // Ctrl+Shift+C has no editing meaning in a webview, so it stays bindable.
+    has("Ctrl") && !has("Alt") && !has("Meta") && matches!(key, "C" | "V" | "X" | "A" | "Z") && !(key == "C" && has("Shift"))
+}
+
+fn is_function_key(key: &str) -> bool {
+    key.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| (1..=12).contains(&n))
 }
 
 /// Second filter on chords the chat webview may consume. Unmodified Enter never qualifies.
@@ -193,6 +202,9 @@ pub fn accept_capture(chord: &str) -> bool {
         return false;
     }
     if mods.iter().any(|item| matches!(*item, "Ctrl" | "Alt" | "Meta")) {
+        return true;
+    }
+    if is_function_key(key) {
         return true;
     }
     matches!(key, "Escape" | "Tab" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight")
@@ -315,6 +327,15 @@ mod tests {
     #[test]
     fn reserved_typing_is_rejected_and_nav_keys_are_kept() {
         assert!(is_reserved_typing("Ctrl+C"));
+        assert!(!is_reserved_typing("Ctrl+Shift+C"));
+        assert!(is_reserved_typing("/"));
+        assert!(is_reserved_typing("Shift+;"));
+        assert_eq!(canonicalize("ctrl+shift+;").as_deref(), Some("Ctrl+Shift+;"));
+        assert_eq!(canonicalize("Ctrl+-").as_deref(), Some("Ctrl+-"));
+        assert!(accept_capture("F5"));
+        assert!(accept_capture("Shift+Escape"));
+        assert!(accept_capture("Ctrl+/"));
+        assert!(!accept_capture("="));
         assert!(is_reserved_typing("Ctrl+Shift+V"));
         assert!(is_reserved_typing("b"));
         assert!(is_reserved_typing("Shift+Enter"));

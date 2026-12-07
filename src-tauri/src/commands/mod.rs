@@ -64,3 +64,34 @@ pub fn chat_reload(app: tauri::AppHandle) -> Result<(), String> {
 pub fn chat_load_state() -> crate::chat_load::State {
     crate::chat_load::current()
 }
+
+/// Find text in the grok.com pane (window.find). Returns whether it matched.
+#[tauri::command]
+pub async fn chat_find(app: tauri::AppHandle, text: String, backwards: bool, restart: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::chat_tools::find(&app, &text, backwards, restart))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Clear the find selection in the grok.com pane.
+#[tauri::command]
+pub fn chat_find_clear(app: tauri::AppHandle) {
+    crate::chat_tools::find_clear(&app);
+}
+
+/// Zoom the grok.com pane. Returns the factor applied (clamped to 50%..200%).
+#[tauri::command]
+pub fn chat_set_zoom(app: tauri::AppHandle, factor: f64) -> Result<f64, String> {
+    crate::chat_tools::set_zoom(&app, factor)
+}
+
+/// Copy the last answer ("answer") or code block ("code") on the grok.com page to
+/// the clipboard. Returns the characters copied; 0 when there is none. The page
+/// text never reaches the `ui` webview.
+#[tauri::command]
+pub async fn chat_copy_last(app: tauri::AppHandle, kind: String) -> Result<usize, String> {
+    let kind = crate::chat_tools::CopyKind::parse(&kind).ok_or_else(|| "unknown kind".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || crate::chat_tools::copy_last(&app, kind))
+        .await
+        .map_err(|e| e.to_string())?
+}

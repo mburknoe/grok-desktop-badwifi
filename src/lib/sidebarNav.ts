@@ -570,6 +570,26 @@ export function move(model: TreeModel, place: NavPlace, dir: "up" | "down" | "le
   return onLeft(model, place.flags, row, index);
 }
 
+/** The chat Alt+Up / Alt+Down moves to: the neighbor of `currentUrl` among the
+ *  rows' grok.com conversations, in sidebar order. Not on a listed chat: the first one.
+ *  At either end: null. */
+export function stepChat(rows: readonly Row[], currentUrl: string, dir: -1 | 1): Target | null {
+  const chats: { url: string; target: Target }[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const target = targetOf(row);
+    if (!target) continue;
+    const url = target.type === "chat-item" ? target.url : target.type === "grok-url" ? target.url : "";
+    if (!url || !/^https:\/\/grok\.com\/c\/[A-Za-z0-9_-]+/.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    chats.push({ url, target });
+  }
+  if (chats.length === 0) return null;
+  const at = chats.findIndex((chat) => chat.url === currentUrl);
+  if (at < 0) return chats[0].target;
+  return chats[at + dir]?.target ?? null;
+}
+
 /** The target a fixed sidebar link opens (New chat, Imagine, Library). */
 export function linkTarget(link: SideLink): Target | null {
   return targetOf({ key: link.id, kind: "link", section: "chats", depth: 0, label: link.label, url: link.url, clickIndex: link.clickIndex });

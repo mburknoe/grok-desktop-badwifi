@@ -24,11 +24,23 @@ const ENABLED_FILE: &str = "plugins-enabled.json";
 const BUILTINS: [&str; 4] = ["dark", "ayu-dark", "light", "system"];
 
 /// Action ids from `src/lib/shortcuts.ts`. A plugin command may name one of these, and nothing else.
-const ACTIONS: [&str; 19] = [
+const ACTIONS: [&str; 31] = [
     "chat.new",
+    "chat.prev",
+    "chat.next",
+    "chat.focusInput",
+    "chat.find",
+    "chat.reload",
+    "chat.reloadKey",
+    "chat.copyAnswer",
+    "chat.copyCode",
+    "help.shortcuts",
     "view.chat",
     "view.terminal",
     "view.settings",
+    "view.zoomIn",
+    "view.zoomOut",
+    "view.zoomReset",
     "sidebar.toggle",
     "sidebar.grok",
     "sidebar.focus",
