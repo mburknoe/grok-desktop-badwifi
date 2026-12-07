@@ -330,6 +330,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-036.md`. Related: F-034 (done) moved unpinned sessions under Terminal on Linux; F-041 (todo) will give sessions hub IDs, so keep IDs stable.
 - **Updated**: 2026-12-07
 
+## F-037 Settings pages with direct search
+- **Status**: in progress
+- **Owner**: Claude Code (Herdr worker f037)
+- **Desc**: Settings becomes pages with a left nav (Appearance, Chat, Terminal & Agents, Scheduled, Shortcuts, Plugins, Updates, About) and a search field that filters every setting across pages, shows results with breadcrumbs, and jumps to and outlines the match. Pages are deep-linkable (`#settings/<page>`); narrow windows get a tab strip. No setting is removed.
+- **Human**: Mike, 2026-12-07: "Let's break the settings page down into multiple navigable pages with direct search." Approved the mockups the same day. Usage display stays on Appearance; Scheduled is its own page.
+- **Architect**: Task: `tasks/F-037.md`. Mockups: `docs/design/target/settings-pages/`. Terminal & Agents shows inert "Coming later" sections for F-040 and F-042.
+- **Updated**: 2026-12-07
+
 ## F-040 Multi-agent Terminal
 - **Status**: todo
 - **Owner**: unassigned
