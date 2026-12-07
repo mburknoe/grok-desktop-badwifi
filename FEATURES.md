@@ -323,7 +323,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-036 Terminal sessions: sidebar list, persistence, names, clean transcript
-- **Status**: in progress
+- **Status**: review
 - **Owner**: Claude Code (Herdr worker f036)
 - **Desc**: Terminal sessions show in the sidebar Terminal section with their name, survive an app restart and reopen with their history, and can be renamed and deleted. Agent stderr/log lines stop appearing in the transcript, and agent messages render markdown (bold, code, lists).
 - **Human**: Mike, 2026-12-07 (Windows): "terminal sessions are not persistent and not being named in the app". The Terminal header showed "Identify current Windows version", but the sidebar Terminal section listed only New session.
