@@ -331,7 +331,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-037 Settings pages with direct search
-- **Status**: in progress
+- **Status**: review
 - **Owner**: Claude Code (Herdr worker f037)
 - **Desc**: Settings becomes pages with a left nav (Appearance, Chat, Terminal & Agents, Scheduled, Shortcuts, Plugins, Updates, About) and a search field that filters every setting across pages, shows results with breadcrumbs, and jumps to and outlines the match. Pages are deep-linkable (`#settings/<page>`); narrow windows get a tab strip. No setting is removed.
 - **Human**: Mike, 2026-12-07: "Let's break the settings page down into multiple navigable pages with direct search." Approved the mockups the same day. Usage display stays on Appearance; Scheduled is its own page.
