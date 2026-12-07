@@ -105,16 +105,19 @@
       </span>
     </button>
   {/each}
-  <button type="button" class="folder" onclick={() => void openThemesFolder()}>Open themes folder</button>
+  <button
+    type="button"
+    class="folder"
+    title={dir || "Themes folder unavailable"}
+    onclick={() => void openThemesFolder()}>Open themes folder</button>
 </div>
 
-<div class="foot">
-  <p class="path">{dir || "Themes folder unavailable"}</p>
-  <button type="button" class="act" onclick={() => void reloadThemes()}>Reload themes</button>
-</div>
-{#if notes.length === 0}
-  <p class="quiet">Drop a .json theme in that folder, then reload. A bad file is skipped.</p>
-{:else}
+<p class="foot">
+  <span>Drop a .json theme in that folder, then</span>
+  <button type="button" class="act" onclick={() => void reloadThemes()}>reload themes</button>.
+  <span>A bad file is skipped.</span>
+</p>
+{#if notes.length > 0}
   {#each notes.slice(0, 8) as note, i (`${note.file}-${i}`)}
     <p class="quiet">{noteLine(note)}</p>
   {/each}
@@ -161,18 +164,13 @@
     color: var(--ink-secondary); font-size: 13px; line-height: 16px; font-weight: 525; text-align: center;
   }
   .folder:hover { color: var(--ink); background: var(--pane); }
-  .foot { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
-  .path {
-    flex: 1; min-width: 0; margin: 0;
-    font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 425;
-    color: var(--ink-secondary); word-break: break-all;
+  .foot {
+    margin: 10px 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary);
   }
   .act {
-    flex: none; width: auto; cursor: pointer;
-    background: none; color: var(--ink); border: 1px solid var(--border-strong);
-    border-radius: var(--radius-control); padding: 4px 10px;
-    font-size: 13px; line-height: 16px; font-weight: 525;
+    background: none; border: 0; padding: 0; cursor: pointer;
+    font: inherit; color: var(--ink-secondary); text-decoration: underline; text-underline-offset: 2px;
   }
-  .act:hover { background: var(--pane); }
+  .act:hover { color: var(--ink); }
   .quiet { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
 </style>

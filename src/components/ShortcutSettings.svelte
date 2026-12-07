@@ -85,7 +85,7 @@
 </div>
 
 <style>
-  .shortcuts { max-width: 560px; margin-bottom: 28px; }
+  .shortcuts { margin-bottom: 28px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   h2 {
     margin: 0; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
@@ -107,7 +107,7 @@
     background: none; border: 0; border-radius: var(--radius-control); cursor: pointer;
     text-align: left; padding: 8px 8px;
   }
-  .row:hover { background: var(--canvas); }
+  li:hover { border-color: var(--border-strong); }
   .name { font-size: 14px; line-height: 20px; font-weight: 425; color: var(--ink); }
   .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .chip {

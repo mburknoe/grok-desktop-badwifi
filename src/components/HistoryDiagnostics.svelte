@@ -48,7 +48,7 @@
 </script>
 
 <div class="diag">
-  <h2>History diagnostics</h2>
+  <div class="name sub">History diagnostics</div>
   <p class="hint">Labels only. No chat titles and no request bodies.</p>
   <button type="button" class="act" onclick={() => void refresh()} disabled={busy}>Refresh</button>
   <p class="line"><span class="name">List request</span> {listRequest}</p>
@@ -66,8 +66,7 @@
 </div>
 
 <style>
-  .diag { max-width: 460px; margin-bottom: 28px; }
-  h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
+  .diag { margin-bottom: 28px; }
   .hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .act {
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
@@ -78,6 +77,7 @@
   .act:disabled { color: var(--ink-tertiary); cursor: default; border-color: var(--border); }
   .line { margin: 0 0 4px; font-size: 13px; line-height: 18px; color: var(--ink); }
   .name { font-weight: 525; color: var(--ink-secondary); }
+  .sub { margin: 0 0 4px; font-size: 13px; line-height: 16px; }
   .paths { margin: 8px 0 4px; font-size: 13px; line-height: 16px; }
   .path { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--ink-secondary); word-break: break-all; }
 </style>

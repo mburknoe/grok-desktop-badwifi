@@ -32,9 +32,8 @@
 <div class="plugins">
   <h2>Plugins</h2>
   <p class="hint">Off until you turn one on. A plugin can add themes and commands. It does not run its own code.</p>
-  <p class="path">{dir || "Plugins folder unavailable"}</p>
   <div class="actions">
-    <button type="button" class="act" onclick={() => void openPluginsFolder()}>Open folder</button>
+    <button type="button" class="act" title={dir || "Plugins folder unavailable"} onclick={() => void openPluginsFolder()}>Open folder</button>
     <button type="button" class="act" onclick={() => void reloadPlugins()}>Reload plugins</button>
   </div>
 
@@ -77,14 +76,9 @@
 </div>
 
 <style>
-  .plugins { max-width: 460px; margin-bottom: 28px; }
+  .plugins { margin-bottom: 28px; }
   h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
   .hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .path {
-    margin: 0 0 8px;
-    font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 425;
-    color: var(--ink-secondary); word-break: break-all;
-  }
   .actions { display: flex; gap: 8px; margin-bottom: 8px; }
   .act, .text {
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);

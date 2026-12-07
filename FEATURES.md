@@ -241,11 +241,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-06
 
 ## F-026 Settings layout parity
-- **Status**: todo
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: Settings matches `05-settings.png`: the version card shows an "Update available" badge and Restart to update; a "Last checked" line with the update channel; the themes-folder path folds into the Open themes folder tile; Plugins, Scheduled and Shortcuts use the same card style and width; History diagnostics sits under a collapsed Troubleshooting section.
 - **Human**: 
-- **Architect**: Task: `tasks/F-026.md`. Round 2 audit (2026-12-07).
+- **Architect**: Task: `tasks/F-026.md`. Round 2 audit (2026-12-07). Merged; checked headless in Dark and Light. Badge shows once a newer build is published.
 - **Updated**: 2026-12-07
 
 ## F-027 Sign in from the sidebar

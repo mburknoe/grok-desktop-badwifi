@@ -20,6 +20,8 @@ export interface UpdateView {
   canRestart: boolean;
   enabled: boolean;
   prerelease: boolean;
+  /** Unix seconds of the last check that reached GitHub this session. */
+  checkedAt: number | null;
 }
 
 const PHASES: readonly UpdateView["phase"][] = [
@@ -41,6 +43,7 @@ export const IDLE_UPDATE: UpdateView = {
   canRestart: false,
   enabled: true,
   prerelease: false,
+  checkedAt: null,
 };
 
 type Listener = (view: UpdateView) => void;
@@ -74,6 +77,8 @@ function accept(value: unknown): UpdateView | null {
   }
   if (typeof row.canRestart !== "boolean" || typeof row.enabled !== "boolean") return null;
   if (typeof row.prerelease !== "boolean") return null;
+  const at = (row as { checkedAt?: unknown }).checkedAt;
+  const checkedAt = typeof at === "number" && Number.isFinite(at) && at > 0 ? Math.floor(at) : null;
   return {
     phase: row.phase,
     version: row.version,
@@ -81,6 +86,7 @@ function accept(value: unknown): UpdateView | null {
     canRestart: row.canRestart,
     enabled: row.enabled,
     prerelease: row.prerelease,
+    checkedAt,
   };
 }
 
@@ -123,4 +129,17 @@ export function checkForUpdates(): Promise<void> {
   return invoke<unknown>("update_check_now")
     .then(apply)
     .catch(() => {});
+}
+
+/** "Last checked 2 minutes ago". `now` and `at` in seconds. */
+export function checkedAgo(at: number | null, now: number): string {
+  if (at === null) return "Not checked yet";
+  const secs = Math.max(0, now - at);
+  if (secs < 60) return "Last checked just now";
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `Last checked ${mins} minute${mins === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Last checked ${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `Last checked ${days} day${days === 1 ? "" : "s"} ago`;
 }

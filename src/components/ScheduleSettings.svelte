@@ -294,7 +294,7 @@
 </div>
 
 <style>
-  .scheduled { max-width: 520px; margin-bottom: 28px; }
+  .scheduled { margin-bottom: 28px; }
   h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
   .hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .hint.bad { color: var(--warn); }

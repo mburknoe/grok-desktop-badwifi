@@ -21,6 +21,7 @@
     installWhenConvenient,
     setPrerelease,
     setUpdatesEnabled,
+    checkedAgo,
     subscribeUpdates,
     type UpdateView,
   } from "../lib/updates";
@@ -34,13 +35,15 @@
   let updatesOn = $state(true);
   let upd = $state<UpdateView>({ ...IDLE_UPDATE });
   let appVersion = $state("");
+  let troubleOpen = $state(false);
+  let nowSecs = $state(Math.floor(Date.now() / 1000));
   const checking = $derived(upd.phase === "checking" || upd.phase === "downloading");
   const updateText = $derived.by(() => {
     const v = upd.version ?? "";
     switch (upd.phase) {
       case "checking": return "Checking…";
       case "downloading": return v ? `Downloading ${v}…` : "Downloading…";
-      case "ready": return v ? `Update ${v} is ready.` : "Update is ready.";
+      case "ready": return v ? `${v} is downloaded and ready to install.` : "An update is downloaded and ready to install.";
       case "available":
         return `${v ? `Update ${v} is available.` : "An update is available."} This install cannot replace itself. Download it from GitHub Releases.`;
       case "installed": return "Installed. Reopen the app to run it.";
@@ -62,7 +65,9 @@
       upd = view;
     });
     void getVersion().then((v) => (appVersion = v)).catch(() => {});
+    const tick = setInterval(() => (nowSecs = Math.floor(Date.now() / 1000)), 30_000);
     return () => {
+      clearInterval(tick);
       stopLayout();
       stopUpdates();
     };
@@ -197,6 +202,7 @@
     </div>
   </div>
 
+  <ShortcutSettings />
   </div>
 
   <div class="col">
@@ -238,9 +244,14 @@
         <span class="track"><span class="knob"></span></span>
       </button>
     </div>
-    <div class="opt">
+    <div class="opt stack">
       <div class="copy">
-        <div class="name">Version {appVersion || "…"}</div>
+        <div class="name">
+          Version {appVersion || "…"}
+          {#if updatesOn && (upd.phase === "ready" || upd.phase === "available")}
+            <span class="badge">Update available</span>
+          {/if}
+        </div>
         <p class="hint" role="status" aria-live="polite">
           {updatesOn ? updateText || "Check now to see if a newer build is out." : "Turn on automatic updates to check."}
         </p>
@@ -261,18 +272,24 @@
         </button>
       </div>
     </div>
-  </div>
-
-  </div>
+    <div class="opt plain">
+      <div class="copy">
+        <div class="name quiet-name">{checkedAgo(upd.checkedAt, nowSecs)}</div>
+        <p class="hint">Channel: {upd.prerelease ? "test builds" : "stable"} · github.com/mburknoe/grok-desktop-badwifi</p>
+      </div>
+    </div>
   </div>
 
   <PluginSettings />
 
   <ScheduleSettings />
 
-  <HistoryDiagnostics />
-
-  <ShortcutSettings />
+  <details class="group trouble" bind:open={troubleOpen}>
+    <summary>Troubleshooting</summary>
+    {#if troubleOpen}<HistoryDiagnostics />{/if}
+  </details>
+  </div>
+  </div>
 </section>
 
 <style>
@@ -292,6 +309,20 @@
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 56px; max-width: 1140px; }
   .col { min-width: 0; }
   .cols .group { max-width: none; }
+  .trouble summary {
+    cursor: pointer; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
+    margin-bottom: 8px;
+  }
+  .trouble summary:hover { color: var(--ink); }
+  .trouble summary { list-style: none; display: flex; align-items: center; gap: 6px; border-radius: var(--radius-control); }
+  .trouble summary::-webkit-details-marker { display: none; }
+  .trouble summary::before {
+    content: ""; width: 6px; height: 6px; margin: 0 2px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg); transition: transform 120ms;
+  }
+  .trouble[open] summary::before { transform: rotate(45deg); }
+  .trouble summary:focus:not(:focus-visible) { outline: none; }
   h2 {
     margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
   }
@@ -330,6 +361,15 @@
   }
   .switch:disabled { opacity: 0.4; cursor: default; }
   .actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .opt.stack { flex-direction: column; gap: 10px; }
+  .opt.stack .actions { justify-content: flex-start; }
+  .opt.plain { background: none; }
+  .quiet-name { font-weight: 425; color: var(--ink-secondary); }
+  .badge {
+    display: inline-block; margin-left: 6px; padding: 0 6px; vertical-align: 1px;
+    border: 1px solid var(--success); border-radius: 999px;
+    font-size: 11px; line-height: 15px; font-weight: 525; color: var(--success);
+  }
   .primary, .ghost {
     border-radius: var(--radius-control); padding: 6px 12px; cursor: pointer;
     font-size: 14px; line-height: 20px; font-weight: 525; white-space: nowrap;

@@ -9,8 +9,8 @@
 //! Deb and RPM use the plugin's privilege prompt, which this app does not raise.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -43,6 +43,16 @@ const TEST_FEED: &str =
 const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
 
 static PRERELEASE: AtomicBool = AtomicBool::new(false);
+/// Unix seconds of the last check that reached the feed. 0 = not this session.
+static LAST_CHECKED: AtomicU64 = AtomicU64::new(0);
+
+fn mark_checked() {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    LAST_CHECKED.store(now, Ordering::SeqCst);
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -101,6 +111,8 @@ pub struct UpdateView {
     pub can_restart: bool,
     pub enabled: bool,
     pub prerelease: bool,
+    /// Unix seconds of the last check that reached GitHub, if any this session.
+    pub checked_at: Option<u64>,
 }
 
 /// Versions shown in the bar. Anything else becomes "no version" rather than raw text.
@@ -334,6 +346,10 @@ fn view_of(enabled: bool, phase: &str, version: Option<&str>, will_install: bool
         can_restart,
         enabled,
         prerelease: PRERELEASE.load(Ordering::SeqCst),
+        checked_at: match LAST_CHECKED.load(Ordering::SeqCst) {
+            0 => None,
+            secs => Some(secs),
+        },
     }
 }
 
@@ -721,7 +737,11 @@ async fn run(app: &AppHandle, mode: Mode) {
         }
         set_view(true, if manual { "failed" } else { "idle" }, None, false);
     };
-    match probe(app).await {
+    let probed = probe(app).await;
+    if !matches!(probed, Probe::Unreachable) {
+        mark_checked();
+    }
+    match probed {
         Probe::Current => {
             if let Some(dir) = dir.as_ref() {
                 clear_package(dir);
