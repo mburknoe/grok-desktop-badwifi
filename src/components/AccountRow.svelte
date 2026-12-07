@@ -62,8 +62,10 @@
     if (open && root && !root.contains(event.target as Node)) open = false;
   }
 
-  // Signed out of grok.com wins over a CLI name: the pane is what the row is about.
-  const shownName = $derived(session === "signed-out" ? "" : name);
+  // The CLI login lives outside the app's profile, so its name shows only once
+  // grok.com itself has confirmed a session (a good list, live or cached).
+  // Offline or signed out, the row never borrows the CLI's name.
+  const shownName = $derived(session === "signed-in" ? name : "");
   const title = $derived(shownName || (session === "signed-out" ? "Not signed in" : "grok.com account"));
   const detail = $derived(
     shownName ? "" : session === "signed-out" ? "Sign in on grok.com" : session === "signed-in" ? "Signed in" : "",

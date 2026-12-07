@@ -112,7 +112,15 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
   });
 }
 
-async function pullInventory(): Promise<void> {
+// grok.com fills its bot list over a websocket after the page is ready, so a
+// slow page (software rendering on Linux, bad Wi-Fi) can be read before the
+// bots arrive. Without bots, read the sidebar again a few times.
+const BOT_RETRY_MS = [2_500, 6_000, 15_000, 30_000];
+let botTimer: ReturnType<typeof setTimeout> | null = null;
+let botTries = 0;
+
+async function pullInventory(fromRetry = false): Promise<void> {
+  if (!fromRetry) botTries = 0;
   try {
     const raw = await invoke<string>("history_inventory");
     view = { ...view, entries: mergeInventory(view.entries, parseInventory(raw)) };
@@ -120,6 +128,19 @@ async function pullInventory(): Promise<void> {
   } catch {
     // Fixed entries still show. A miss falls back to Show grok.com sidebar.
   }
+  scheduleBotRetry();
+}
+
+function scheduleBotRetry(): void {
+  if (botTimer) clearTimeout(botTimer);
+  botTimer = null;
+  const hasBots = view.entries.some((entry) => entry.section === "bots");
+  if (hasBots || view.status !== "ok" || botTries >= BOT_RETRY_MS.length) return;
+  const wait = BOT_RETRY_MS[botTries++];
+  botTimer = setTimeout(() => {
+    botTimer = null;
+    void enqueue(() => pullInventory(true));
+  }, wait);
 }
 
 async function pullPinned(): Promise<void> {

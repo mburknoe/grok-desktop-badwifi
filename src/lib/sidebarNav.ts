@@ -242,7 +242,10 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
   return rows;
 }
 
-export function buildRows(model: TreeModel, flags: Flags): Row[] {
+export function buildRows(source: TreeModel, flags: Flags): Row[] {
+  // Unpinned, unfiled Terminal sessions belong under Terminal, not in Chats › Recent.
+  const sessions = source.recent.filter((item) => item.kind === "terminal");
+  const model = sessions.length > 0 ? { ...source, recent: source.recent.filter((item) => item.kind !== "terminal") } : source;
   const rows: Row[] = [];
   for (const link of model.top ?? []) rows.push(linkRow(link));
   if (model.imagine) rows.push(linkRow(model.imagine));
@@ -388,6 +391,7 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
       label: "New session",
       parentKey: "terminal",
     });
+    for (const item of sessions) rows.push({ ...itemRow(item, "terminal", "recent", undefined, 1), section: "terminal" });
   }
   return rows;
 }
@@ -488,6 +492,7 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     return { flags: next, index: indexForKey(buildRows(model, next), which, index) };
   }
   if (row.kind === "item" && row.group === "pinned") return collapseChats(model, flags);
+  if (row.kind === "item" && row.parentKey === "terminal") return collapseTerminal(model, flags);
   if (row.kind === "item" && row.group === "recent") {
     const next = { ...flags, recentOpen: false };
     return { flags: next, index: indexForKey(buildRows(model, next), "recent", index) };

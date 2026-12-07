@@ -11,6 +11,34 @@ export interface AccountUsage {
   remaining: number | null;
   resetAt: string | null;
   breakdown?: ProductShare[];
+  /** Why there is no figure (Rust sends a fixed word). Absent on a good figure. */
+  reason?: UsageReason;
+}
+
+export const USAGE_REASONS = ["no-login", "expired", "rejected", "offline", "server", "bad-response"] as const;
+export type UsageReason = (typeof USAGE_REASONS)[number];
+
+/** Short visible line for a missing figure, and the longer tooltip text. */
+export function usageMissText(usage: Pick<AccountUsage, "state" | "reason">): { short: string; long: string } {
+  switch (usage.reason) {
+    case "no-login":
+      return { short: "Run grok login for usage", long: "Usage comes from the grok CLI. Run grok login in a terminal, then refresh." };
+    case "expired":
+      return {
+        short: "grok CLI sign-in expired",
+        long: "The grok CLI sign-in on this computer has expired. Run grok (or grok login) in a terminal, then refresh.",
+      };
+    case "rejected":
+      return { short: "grok CLI sign-in rejected", long: "grok.com turned down the grok CLI sign-in. Run grok login in a terminal, then refresh." };
+    case "offline":
+      return { short: "Usage offline", long: "Couldn't reach grok.com for usage. It retries on its own, or refresh." };
+    case "server":
+    case "bad-response":
+      return { short: "Usage unavailable", long: "grok.com didn't return usage right now. It retries on its own, or refresh." };
+  }
+  return usage.state === "not signed in"
+    ? { short: "Run grok login for usage", long: "Usage comes from the grok CLI. Run grok login in a terminal, then refresh." }
+    : { short: "Usage unavailable", long: "Usage unavailable right now. It retries on its own, or refresh." };
 }
 
 export interface ProductShare {
@@ -63,7 +91,10 @@ export function normalizeAccount(raw: unknown): AccountUsage {
   const state = record.state === "ok" || record.state === "not signed in" || record.state === "unavailable"
     ? record.state
     : "unavailable";
-  if (state !== "ok") return { ...EMPTY_ACCOUNT, state };
+  if (state !== "ok") {
+    const reason = USAGE_REASONS.find((word) => word === record.reason);
+    return reason ? { ...EMPTY_ACCOUNT, state, reason } : { ...EMPTY_ACCOUNT, state };
+  }
   const used = num(record.used);
   if (used === null) return { ...EMPTY_ACCOUNT };
   return {

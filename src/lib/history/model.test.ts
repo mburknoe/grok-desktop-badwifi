@@ -15,3 +15,39 @@ describe("historyMessage", () => {
     expect(historyMessage(view("unavailable", "bad shape"))).toBe("Couldn't load your chats.");
   });
 });
+
+import { apiTitle } from "./model";
+import { buildRows, defaultFlags } from "../sidebarNav";
+import { normalizeAccount, usageMissText } from "../usage/format";
+
+describe("untitled chats", () => {
+  it("are named after their start date, as on grok.com", () => {
+    expect(apiTitle({ title: "Plan", createTime: "2026-12-06T10:00:00Z" })).toBe("Plan");
+    expect(apiTitle({ title: " ", createTime: "2026-12-06T10:00:00Z" })).toMatch(/^Chat on .*2026/);
+    expect(apiTitle({ title: "", createTime: "" })).toBe("");
+  });
+});
+
+describe("terminal sessions", () => {
+  it("sit under Terminal, not in Chats › Recent", () => {
+    const rows = buildRows(
+      { pinned: [], folders: [], recent: [{ id: "t1", title: "", kind: "terminal" }, { id: "c1", title: "Hi", kind: "chat" }] },
+      defaultFlags(),
+    );
+    const term = rows.findIndex((row) => row.key === "terminal");
+    const session = rows.findIndex((row) => row.key === "i:t1");
+    expect(session).toBeGreaterThan(term);
+    expect(rows[session].section).toBe("terminal");
+    expect(rows[session].label).toBe("New session");
+    expect(rows.findIndex((row) => row.key === "i:c1")).toBeLessThan(term);
+  });
+});
+
+describe("usage without a figure", () => {
+  it("says why in a short line", () => {
+    expect(usageMissText(normalizeAccount({ state: "unavailable", reason: "expired" })).short).toBe("grok CLI sign-in expired");
+    expect(usageMissText(normalizeAccount({ state: "not signed in", reason: "no-login" })).short).toBe("Run grok login for usage");
+    expect(usageMissText(normalizeAccount({ state: "unavailable", reason: "offline" })).short).toBe("Usage offline");
+    expect(normalizeAccount({ state: "unavailable", reason: "<script>" }).reason).toBeUndefined();
+  });
+});

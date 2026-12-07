@@ -8,6 +8,7 @@
     segments = [],
     resetAt = null,
     unavailable = "Usage unavailable",
+    caption = "",
     onactivate,
     onrefresh,
     busy = false,
@@ -19,6 +20,8 @@
     segments?: UsageSegment[];
     resetAt?: string | null;
     unavailable?: string;
+    /** Sidebar bar only: a short visible line that says why there is no figure. */
+    caption?: string;
     onactivate?: () => void;
     /** Sidebar bar only: a small refresh button beside the figure. */
     onrefresh?: () => void;
@@ -45,7 +48,7 @@
     return segment ? `${segment.label} · ${percentLabel(segment.pct)} — ${segment.description}` : reset;
   });
   // No figure: no number at all (F-028). The track or ring goes faint and the tip says why.
-  const shown = $derived(total === null ? "" : percentLabel(total));
+  const shown = $derived(total === null ? (variant === "bar" ? caption : "") : percentLabel(total));
   const totalName = $derived(total === null ? unavailable : `${shown} of the weekly limit used. ${reset}`);
   const used = $derived(segments.reduce((sum, segment) => sum + segment.pct, 0));
   const rest = $derived(Math.max(0, 100 - used));
@@ -257,7 +260,8 @@
 
   /* No figure (F-028): faint, dashed, no text. Still hoverable for the reason. */
   .off .track { opacity: 0.6; }
-  .off.bar .pct { display: none; }
+  .off.bar .pct { font-family: var(--font-ui); font-size: 11px; color: var(--ink-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .off.bar .pct:hover { color: var(--ink-secondary); }
   .off .empty { stroke-dasharray: 2 4; }
   .off.ring .pct, .off .ring .pct { width: 28px; height: 28px; border-radius: 50%; }
   .off.pill .pct { display: none; }

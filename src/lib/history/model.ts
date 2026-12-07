@@ -342,7 +342,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     if (item.kind === "bot") continue;
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
-    const title = chatTitle(org, item.title);
+    const title = chatTitle(org, apiTitle(item));
     if (history.source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
@@ -350,7 +350,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     if (item.kind === "bot" || !item.starred || hidden.has(item.id)) continue;
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
-    const title = chatTitle(org, item.title);
+    const title = chatTitle(org, apiTitle(item));
     if (history.source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
@@ -494,7 +494,7 @@ function historyRow(
   if (!item || item.kind === "bot") return null;
   if (pinnedSeen.has(item.id)) return null;
   const org = findChat(store, item.id);
-  const title = chatTitle(org, item.title);
+  const title = chatTitle(org, apiTitle(item));
   const inOrg = !!org && (org.pinned || (!!org.folderId && folderIds.has(org.folderId)));
   if (inOrg && matches(displayTitle(org), query)) return null;
   if (item.starred) return null;
@@ -521,11 +521,23 @@ function keepOrg(item: OrgItem, byId: Map<string, HistoryItem>, hidden: Set<stri
   return matches(displayTitle(item), query);
 }
 
+/** grok.com names an untitled chat after its start date ("Chat on 12/6/2026"); so do we. */
+export function apiTitle(item: Pick<HistoryItem, "title" | "createTime">): string {
+  const title = item.title.trim();
+  if (title) return title;
+  const at = Date.parse(item.createTime);
+  return Number.isFinite(at) ? `Chat on ${new Date(at).toLocaleDateString()}` : "";
+}
+
+function apiTitleOf(item: HistoryItem | undefined): string | undefined {
+  return item ? apiTitle(item) : undefined;
+}
+
 function toTree(item: OrgItem, byId: Map<string, HistoryItem>): TreeItem {
   const conv = item.kind === "chat" ? (item.url ? conversationIdFromUrl(item.url) : historyId(item.id) ? item.id : null) : null;
   return {
     id: item.id,
-    title: item.kind === "chat" ? chatTitle(item, conv ? byId.get(conv)?.title : undefined) : displayTitle(item),
+    title: item.kind === "chat" ? chatTitle(item, conv ? apiTitleOf(byId.get(conv)) : undefined) : displayTitle(item),
     kind: item.kind,
     url: item.url,
     starred: conv ? byId.get(conv)?.starred === true : false,

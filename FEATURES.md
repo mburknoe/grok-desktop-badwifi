@@ -305,3 +305,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike's feedback on the F-032 build, 2026-12-07.
 - **Architect**: Task: `tasks/F-033.md`. Theme cause: grok.com's wrapper now has inline layout variables. Merged; Mike to confirm on his PC.
 - **Updated**: 2026-12-07
+
+## F-034 Linux fixes from the GPU1 run
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: Bots show on slow pages, the usage bar says why it has no figure, the account row stops borrowing the CLI name when grok.com isn't confirmed, a ring with no CLI login hides, Terminal sessions list under Terminal, untitled chats read "Chat on <date>".
+- **Human**: Mike, 2026-12-07: "buggy in linux", checked on GPU1 (CachyOS, niri, webkit2gtk 2.54.4).
+- **Architect**: Task: `tasks/F-034.md`. Bots and usage causes are best guesses (late websocket bot list; expired CLI token on GPU1); the new usage line will confirm.
+- **Updated**: 2026-12-07

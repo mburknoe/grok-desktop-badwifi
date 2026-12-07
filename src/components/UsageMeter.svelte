@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import SegmentedUsage from "./SegmentedUsage.svelte";
   import { fetchAccountUsage } from "../lib/usage/account";
-  import type { AccountUsage } from "../lib/usage/format";
+  import { usageMissText, type AccountUsage } from "../lib/usage/format";
   import type { UsageVariant } from "../lib/usage/prefs";
   import { toSegmented } from "../lib/usage/segments";
 
@@ -31,6 +31,9 @@
   // After a miss: try again soon, then back off. Bad Wi-Fi at launch heals by itself.
   const RETRY_MS = [8_000, 20_000, 60_000, 180_000];
   const meter = $derived(account ? toSegmented(account) : null);
+  const miss = $derived(account ? usageMissText(account) : { short: "", long: "" });
+  // No grok CLI login at all: a ring has no room to say so, so it stays out of the way.
+  const hidden = $derived(variant !== "bar" && account?.state === "not signed in" && account.reason === "no-login");
 
   /** Never blocks: the fetch runs in Rust off the main thread, and the last figure stays up meanwhile. */
   function load(force: boolean) {
@@ -84,17 +87,14 @@
   });
 </script>
 
-{#if account}
+{#if account && !hidden}
   <SegmentedUsage
     {variant}
     total={meter?.total ?? null}
     segments={meter?.segments ?? []}
     resetAt={account.resetAt}
-    unavailable={account.state === "not signed in"
-      ? "Usage needs the grok CLI. Run grok login in a terminal, then refresh."
-      : busy
-        ? "Checking usage…"
-        : "Usage unavailable right now. It retries on its own, or refresh."}
+    unavailable={busy && account.state !== "not signed in" ? "Checking usage…" : miss.long}
+    caption={miss.short}
     {busy}
     onrefresh={() => load(true)}
     onactivate={onopen && meter ? onopen : () => load(true)}

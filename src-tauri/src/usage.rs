@@ -37,6 +37,17 @@ pub struct AccountUsage {
     pub reset_at: Option<String>,
     /// Per-product shares of the same percentage. Empty when the API gave none.
     pub breakdown: Vec<ProductShare>,
+    /// Why there is no figure, as a fixed word the UI turns into a line:
+    /// "no-login", "expired", "rejected", "offline", "server", "bad-response".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
+}
+
+impl AccountUsage {
+    fn because(mut self, reason: &'static str) -> Self {
+        self.reason = Some(reason);
+        self
+    }
 }
 
 /// `product` is one of our fixed keys. For "other", `name` is the product's
@@ -76,6 +87,7 @@ fn unavailable() -> AccountUsage {
         remaining: None,
         reset_at: None,
         breakdown: Vec::new(),
+        reason: None,
     }
 }
 
@@ -87,6 +99,7 @@ fn not_signed_in() -> AccountUsage {
         remaining: None,
         reset_at: None,
         breakdown: Vec::new(),
+        reason: None,
     }
 }
 
@@ -105,6 +118,7 @@ fn with_numbers(used: f64, limit: Option<f64>, reset_at: Option<String>) -> Acco
         remaining,
         reset_at,
         breakdown: Vec::new(),
+        reason: None,
     }
 }
 
@@ -505,9 +519,17 @@ pub fn parse_billing_body(body: &str) -> AccountUsage {
 
 fn interpret(http: RawHttp) -> AccountUsage {
     match http.status {
-        200 => parse_billing_body(&http.body),
-        401 | 403 => not_signed_in(),
-        _ => unavailable(),
+        200 => {
+            let usage = parse_billing_body(&http.body);
+            if usage.state == STATE_OK {
+                usage
+            } else {
+                usage.because("bad-response")
+            }
+        }
+        401 | 403 => not_signed_in().because("rejected"),
+        0 => unavailable().because("offline"),
+        _ => unavailable().because("server"),
     }
 }
 
@@ -516,10 +538,10 @@ fn interpret(http: RawHttp) -> AccountUsage {
 fn fetch_at(path: &Path, now_unix: i64, transport: &dyn Fn(&str) -> RawHttp) -> AccountUsage {
     let meta = match std::fs::metadata(path) {
         Ok(m) => m,
-        Err(_) => return not_signed_in(),
+        Err(_) => return not_signed_in().because("no-login"),
     };
     if !meta.is_file() {
-        return not_signed_in();
+        return not_signed_in().because("no-login");
     }
     if meta.len() > MAX_AUTH_BYTES {
         return unavailable();
@@ -535,8 +557,8 @@ fn fetch_at(path: &Path, now_unix: i64, transport: &dyn Fn(&str) -> RawHttp) -> 
     };
     let token = match pick_login(&value, now_unix) {
         Pick::Ready(token) => token,
-        Pick::Expired => return unavailable(),
-        Pick::Missing => return not_signed_in(),
+        Pick::Expired => return unavailable().because("expired"),
+        Pick::Missing => return not_signed_in().because("no-login"),
     };
     drop(value);
     drop(bytes);
@@ -852,6 +874,18 @@ mod tests {
     }
 
     #[test]
+    fn missing_figures_carry_a_reason() {
+        assert_eq!(interpret(RawHttp { status: 0, body: String::new() }).reason, Some("offline"));
+        assert_eq!(interpret(RawHttp { status: 503, body: String::new() }).reason, Some("server"));
+        let rejected = interpret(RawHttp { status: 401, body: String::new() });
+        assert_eq!((rejected.state.as_str(), rejected.reason), ("not signed in", Some("rejected")));
+        assert_eq!(interpret(RawHttp { status: 200, body: "{}".into() }).reason, Some("bad-response"));
+        assert_eq!(interpret(RawHttp { status: 200, body: r#"{"config":{"creditUsagePercent":12}}"#.into() }).reason, None);
+        let missing = fetch_at(Path::new("/nonexistent/gd/auth.json"), 1_700_000_000, &|_| panic!("no file, no call"));
+        assert_eq!(missing.reason, Some("no-login"));
+    }
+
+    #[test]
     fn epoch_and_offset_parse() {
         assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(parse_rfc3339("2026-12-08T00:00:00Z"), Some(1_796_688_000));
@@ -1040,6 +1074,7 @@ mod tests {
         ));
         let expired_usage = fetch_at(&expired.0, 1_796_688_000, &|_| panic!("expired token must not be sent"));
         assert_eq!(expired_usage.state, "unavailable");
+        assert_eq!(expired_usage.reason, Some("expired"));
         assert_omits(&render(&expired_usage));
 
         let newline = write_auth(&format!(
