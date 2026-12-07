@@ -151,7 +151,8 @@ assert.equal(targetOf(extRows.find((row) => row.key === "entry:i0")!).type, "sho
 assert.equal(targetOf(extRows.find((row) => row.key === "link:projects")!).type, "grok-url");
 place = { flags: open, index: extKeys.indexOf("i:abcd1234") };
 place = move(extended, place, "left");
-assert.equal(place.flags.historyClosed?.includes("today"), true);
-assert.equal(buildRows(extended, place.flags).some((row) => row.key === "i:abcd1234"), false);
+// F-033: date groups do not fold. Left moves to the group label; the chat stays listed.
+assert.equal(buildRows(extended, place.flags)[place.index].key, "h:today");
+assert.equal(buildRows(extended, place.flags).some((row) => row.key === "i:abcd1234"), true);
 
 console.log("check-shortcuts: ok");

@@ -901,7 +901,9 @@
   .navrow.tall:hover, .navrow.primary:hover { background: var(--row-hover); }
   .navrow.tall.on { background: var(--row-active); }
   .navrow.on { font-weight: 525; }
-  .navrow:focus, .hitrow:focus { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+  /* Keyboard focus only: a mouse click must not leave a box around the row (F-033). */
+  .navrow:focus, .hitrow:focus { outline: none; }
+  .navrow:focus-visible, .hitrow:focus-visible { outline: 1px solid var(--border-strong); outline-offset: -1px; }
   .folder-draft { margin: 8px 0 4px; }
   .menu p.label {
     margin: 0;

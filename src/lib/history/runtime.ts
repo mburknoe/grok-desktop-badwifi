@@ -1,10 +1,74 @@
 // Asks Rust to pull history. The grok.com page is never given a way to call us.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { emptyHistory, parseHistoryPayload, parseInventory, parsePinned, parseProjects, type HistoryView } from "./model";
+import {
+  emptyHistory,
+  mergeHistory,
+  mergeInventory,
+  parseHistoryPayload,
+  parseInventory,
+  parsePinned,
+  parseProjects,
+  type HistoryView,
+} from "./model";
 
 const listeners = new Set<() => void>();
-let view: HistoryView = emptyHistory();
+// F-033: the last good sidebar is kept on this device, so it shows at once on
+// launch and stays steady while grok.com pages load. Titles, ids and times only,
+// the same fields the org store already keeps. A sign-out clears it.
+const CACHE_KEY = "grok-desktop.sidebar-cache";
+const CACHE_DAYS = 30;
+
+function loadCache(): HistoryView {
+  const empty = emptyHistory();
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return empty;
+    const saved = JSON.parse(raw) as { at?: number; list?: string; pinned?: string; projects?: string; entries?: string };
+    if (typeof saved.at !== "number" || Date.now() - saved.at > CACHE_DAYS * 86_400_000) return empty;
+    const list = parseHistoryPayload(saved.list ?? "");
+    if (list.status !== "ok") return empty;
+    return {
+      ...empty,
+      ...list,
+      nextPageToken: "",
+      pinned: parsePinned(saved.pinned ?? ""),
+      projects: parseProjects(saved.projects ?? ""),
+      entries: parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots" && entry.href),
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveCache(): void {
+  try {
+    if (view.status !== "ok") {
+      if (view.reason === "http" && (view.httpStatus === 401 || view.httpStatus === 403)) localStorage.removeItem(CACHE_KEY);
+      return;
+    }
+    const list = JSON.stringify({
+      status: "ok",
+      source: view.source,
+      conversations: view.items.slice(0, 200).map((item) => ({ ...item, kind: item.kind })),
+      groups: view.groups.map((group) => ({ ...group, ids: group.ids.slice(0, 200) })),
+    });
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        at: Date.now(),
+        list,
+        pinned: JSON.stringify({ status: "ok", conversations: view.pinned }),
+        projects: JSON.stringify({ status: "ok", projects: view.projects }),
+        entries: JSON.stringify({ entries: view.entries.filter((entry) => entry.section === "bots" && entry.href) }),
+      }),
+    );
+  } catch {
+    // A full or blocked store only costs the instant start.
+  }
+}
+
+let view: HistoryView = loadCache();
 let chain: Promise<void> = Promise.resolve();
 let search = "";
 
@@ -27,12 +91,7 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       if (!raw) return;
       if (nextSearch !== search) return;
       const parsed = parseHistoryPayload(raw);
-      view = {
-        ...view,
-        ...parsed,
-        pinned: parsed.status === "ok" ? view.pinned : [],
-        projects: parsed.status === "ok" ? view.projects : [],
-      };
+      view = mergeHistory(view, parsed, pageToken);
       emit();
       if (reason === "startup" || reason === "route" || (parsed.status === "ok" && reason !== "page")) {
         await pullInventory();
@@ -43,18 +102,11 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       }
     } catch {
       if (nextSearch !== search) return;
-      view = {
-        ...view,
-        status: "unavailable",
-        source: "none",
-        reason: "error",
-        httpStatus: 0,
-        items: pageToken ? view.items : [],
-        groups: pageToken ? view.groups : [],
-        nextPageToken: "",
-        pinned: pageToken ? view.pinned : [],
-        projects: pageToken ? view.projects : [],
-      };
+      view = mergeHistory(
+        view,
+        { status: "unavailable", source: "none", reason: "error", httpStatus: 0, items: [], groups: [], nextPageToken: "" },
+        pageToken,
+      );
       emit();
     }
   });
@@ -63,7 +115,7 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
 async function pullInventory(): Promise<void> {
   try {
     const raw = await invoke<string>("history_inventory");
-    view = { ...view, entries: parseInventory(raw) };
+    view = { ...view, entries: mergeInventory(view.entries, parseInventory(raw)) };
     emit();
   } catch {
     // Fixed entries still show. A miss falls back to Show grok.com sidebar.
@@ -138,6 +190,12 @@ function enqueue(task: () => Promise<void>): Promise<void> {
   return job;
 }
 
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
 function emit(): void {
   for (const listener of listeners) listener();
+  // A search result is not the sidebar; only the plain list is kept.
+  if (search) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveCache, 1000);
 }

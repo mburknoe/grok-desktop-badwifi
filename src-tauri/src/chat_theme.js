@@ -127,10 +127,13 @@
 
     /* body, .dark and the grok- classes redeclare the variables for their own
        theme. They inherit the values set on <html> instead. An element that
-       sets variables in its own style attribute (a bot's tint, for example)
-       keeps them. */
+       sets one of our color variables in its own style attribute (a bot's
+       tint, for example) keeps it. F-033: only those names count. grok.com's
+       theme wrapper now carries layout variables (--grok-space-*, fonts) in
+       its style attribute, and the old "any --" test let it keep stock colors. */
     var ROOT = "html[data-gd-theme]";
-    var SCOPED = ["body", ".dark", '[class*="grok-"]:not([style*="--"])'];
+    var OWN_COLOR = MAP.map(function (m) { return ':not([style*="' + m[0] + ':"])'; }).join("");
+    var SCOPED = ["body", ".dark", '[class*="grok-"]' + OWN_COLOR];
 
     function inside(root) {
       return SCOPED.map(function (s) { return root + " " + s; }).join(", ");

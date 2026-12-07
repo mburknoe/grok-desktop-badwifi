@@ -183,16 +183,6 @@ function linkRow(link: SideLink, parentKey?: string): Row {
   };
 }
 
-function historyOpen(flags: Flags, id: string): boolean {
-  return !(flags.historyClosed ?? []).includes(id);
-}
-
-function setHistory(flags: Flags, id: string, collapsed: boolean): Flags {
-  const closed = new Set(flags.historyClosed ?? []);
-  if (collapsed) closed.add(id);
-  else closed.delete(id);
-  return { ...flags, historyClosed: [...closed] };
-}
 
 function sectionOpen(flags: Flags, which: "bots" | "projects" | "chats"): boolean {
   if (which === "bots") return flags.botsMore === true;
@@ -304,7 +294,7 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
         const visible = take(group.items);
         if (visible.length === 0) continue;
         const key = `h:${group.id}`;
-        const open = historyOpen(flags, group.id);
+        // F-033: date groups are plain labels, as on grok.com. They do not fold.
         rows.push({
           key,
           kind: "hgroup",
@@ -313,12 +303,10 @@ export function buildRows(model: TreeModel, flags: Flags): Row[] {
           label: group.label,
           parentKey: "chats",
           groupId: group.id,
-          collapsible: true,
-          expanded: open,
+          collapsible: false,
+          expanded: true,
         });
-        if (open) {
-          for (const item of visible) rows.push(itemRow(item, key, "history"));
-        }
+        for (const item of visible) rows.push(itemRow(item, key, "history"));
       }
       const visibleRecent = take(model.recent);
       if (visibleRecent.length > 0) {
@@ -444,10 +432,9 @@ function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveR
     return { flags: next, index: indexForKey(rebuilt, row.key, index) };
   }
   if (row.kind === "hgroup" && row.groupId) {
-    const next = setHistory(flags, row.groupId, false);
-    const rebuilt = buildRows(model, next);
+    const rebuilt = buildRows(model, flags);
     const child = firstChild(rebuilt, row.key);
-    return { flags: next, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
+    return { flags, index: child >= 0 ? child : indexForKey(rebuilt, row.key, index) };
   }
   if (row.kind === "bots" || row.kind === "projects") {
     const next = setSection(flags, row.kind, true);
@@ -506,9 +493,7 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     return { flags: next, index: indexForKey(buildRows(model, next), "recent", index) };
   }
   if (row.kind === "item" && row.group === "history" && row.parentKey) {
-    const id = row.parentKey.startsWith("h:") ? row.parentKey.slice(2) : row.parentKey;
-    const next = setHistory(flags, id, true);
-    return { flags: next, index: indexForKey(buildRows(model, next), row.parentKey, index) };
+    return { flags, index: indexForKey(buildRows(model, flags), row.parentKey, index) };
   }
   if (row.kind === "item" && row.group === "folder" && row.folderId) {
     const nextModel = setFolder(model, row.folderId, true);
@@ -538,13 +523,7 @@ function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveRe
     }
     return collapseChats(model, flags);
   }
-  if (row.kind === "hgroup" && row.groupId) {
-    if (row.expanded) {
-      const next = setHistory(flags, row.groupId, true);
-      return { flags: next, index: indexForKey(buildRows(model, next), row.key, index) };
-    }
-    return collapseChats(model, flags);
-  }
+  if (row.kind === "hgroup" && row.groupId) return collapseChats(model, flags);
   if (row.kind === "account" || row.kind === "other") {
     const open = row.kind === "account" ? flags.accountOpen !== false : flags.otherOpen !== false;
     if (open && row.expanded) {

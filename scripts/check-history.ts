@@ -1,7 +1,7 @@
 // Pure checks for history parsing and sidebar composition.
 // Run: node --experimental-strip-types scripts/check-history.ts
 import assert from "node:assert/strict";
-import { accountLinks, avatarSlot, composeSidebar, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
+import { accountLinks, avatarSlot, composeSidebar, emptyHistory, mergeHistory, mergeInventory, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
 import { parseSections } from "../src/lib/sidebarSections.ts";
 import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
@@ -309,5 +309,22 @@ assert.equal(moved.flags.chatsMore, true);
   assert.deepEqual(parseSections(null), allOpen);
   assert.deepEqual(parseSections("not json"), allOpen);
   assert.deepEqual(parseSections("null"), allOpen);
+}
+// F-033: the sidebar keeps its last good list through page loads and network blips.
+{
+  const good = { ...emptyHistory(), status: "ok" as const, source: "api" as const, items: [{ id: "abcd1234", title: "Kept", starred: false, createTime: "", modifyTime: "", workspaceIds: [] }] };
+  const blip = { status: "unavailable" as const, source: "none" as const, reason: "error", httpStatus: 0, items: [], groups: [], nextPageToken: "" };
+  assert.equal(mergeHistory(good, blip, "").items.length, 1);
+  assert.equal(mergeHistory(good, blip, "").status, "ok");
+  const out = mergeHistory(good, { ...blip, reason: "http", httpStatus: 401 }, "");
+  assert.equal(out.items.length, 0);
+  assert.equal(out.httpStatus, 401);
+  assert.equal(mergeHistory(emptyHistory(), blip, "").status, "unavailable");
+  const bot = { index: 1, label: "Archi", href: "https://grok.com/bot/a1", section: "bots" as const };
+  const other = { index: 0, label: "Imagine", href: "https://grok.com/imagine", section: "" as const };
+  assert.deepEqual(mergeInventory([bot], [other]), [other, bot]);
+  assert.deepEqual(mergeInventory([bot, other], []), [bot, other]);
+  const bot2 = { ...bot, label: "CeeBee", href: "https://grok.com/bot/b2" };
+  assert.deepEqual(mergeInventory([bot], [other, bot2]), [other, bot2]);
 }
 console.log("check-history: ok");

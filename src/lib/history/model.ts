@@ -141,6 +141,39 @@ export function emptyHistory(): HistoryView {
   };
 }
 
+/** Signed out: the only failure that should empty the sidebar. */
+export function signedOutReply(view: Pick<HistoryView, "reason" | "httpStatus">): boolean {
+  return view.reason === "http" && (view.httpStatus === 401 || view.httpStatus === 403);
+}
+
+/**
+ * F-033: the sidebar does not follow every page load. A good pull replaces the
+ * list; a sign-out empties it; anything else (page still loading, a sign-in
+ * hop, bad Wi-Fi) keeps the last good list on screen.
+ */
+export function mergeHistory(
+  prev: HistoryView,
+  parsed: Omit<HistoryView, "entries" | "pinned" | "projects">,
+  pageToken: string,
+): HistoryView {
+  if (parsed.status === "ok") return { ...prev, ...parsed };
+  if (signedOutReply(parsed)) {
+    return { ...prev, ...parsed, items: [], groups: [], nextPageToken: "", pinned: [], projects: [], entries: prev.entries.filter((e) => e.section !== "bots") };
+  }
+  const haveList = prev.status === "ok" && (prev.items.length > 0 || prev.projects.length > 0);
+  if (haveList) return pageToken ? { ...prev, nextPageToken: "" } : prev;
+  return { ...prev, ...parsed };
+}
+
+/** Bots stay until a page shows a new set: grok.com only renders them on some pages. */
+export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[]): InventoryEntry[] {
+  if (fresh.length === 0) return prev;
+  const freshBots = fresh.filter((entry) => entry.section === "bots");
+  if (freshBots.length > 0) return fresh;
+  const keptBots = prev.filter((entry) => entry.section === "bots" && entry.href);
+  return [...fresh, ...keptBots];
+}
+
 export function historyPhase(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
   if (view.reason === "http") {
     if (view.httpStatus >= 100 && view.httpStatus <= 599) return `http ${view.httpStatus}`;

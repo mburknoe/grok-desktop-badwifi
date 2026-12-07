@@ -99,8 +99,20 @@ describe("chat theme page script", () => {
     run();
     const css = document.getElementById("gd-chat-theme")?.textContent ?? "";
     const scoped = css.split("\n}\n").find((block) => block.includes("--grok-canvas: inherit"))!;
-    expect(scoped.split("{")[0]).toContain('[class*="grok-"]:not([style*="--"])');
+    const selector = scoped.split("{")[0];
+    expect(selector).toContain(':not([style*="--grok-accent:"])');
     expect(scoped).toContain("--grok-accent: inherit !important;");
+    const grokPart = selector.split(",").map((part) => part.trim()).find((part) => part.includes('[class*="grok-"]'))!;
+    const local = grokPart.replace(/^html\[data-gd-theme\]\s+/, "");
+    const tinted = document.createElement("div");
+    tinted.className = "grok-bot";
+    tinted.setAttribute("style", "--grok-accent:#f00");
+    expect(tinted.matches(local)).toBe(false);
+    // F-033: grok.com's theme wrapper has layout variables inline; it must still be themed.
+    const wrapper = document.createElement("div");
+    wrapper.className = "grok-vx5nx5 dark";
+    wrapper.setAttribute("style", "--grok-space-1:4px;--grok-radius-lg:12px");
+    expect(wrapper.matches(local)).toBe(true);
   });
 
   it("maps colors when they exist, and updates live", () => {

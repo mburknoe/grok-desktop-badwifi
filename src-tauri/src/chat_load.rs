@@ -63,9 +63,11 @@ fn step(track: &mut Track, event: Event) -> Option<State> {
                 track.state = State::Ready;
             }
         }
-        Event::Failed => {
-            track.failed = true;
-            track.state = State::Failed;
+        Event::Failed(gen) => {
+            if gen == track.generation {
+                track.failed = true;
+                track.state = State::Failed;
+            }
         }
         Event::Stalled(gen) => {
             if gen == track.generation && track.state == State::Loading && !track.failed {
@@ -80,9 +82,15 @@ fn step(track: &mut Track, event: Event) -> Option<State> {
 enum Event {
     Started,
     Finished,
-    Failed,
+    /// A failure for this load generation, confirmed after `CONFIRM`.
+    Failed(u64),
     Stalled(u64),
 }
+
+/// F-033: a load failure is only shown if no newer load started meanwhile. grok.com
+/// often replaces a navigation with another (redirects, sign-in hops), and the
+/// first one then reports a failure that the user never sees as one.
+const CONFIRM: Duration = Duration::from_millis(2500);
 
 fn handle(app: &AppHandle, event: Event) {
     let (changed, gen) = {
@@ -120,7 +128,12 @@ pub fn finished(app: &AppHandle) {
 }
 
 pub fn failed(app: &AppHandle) {
-    handle(app, Event::Failed);
+    let gen = lock().generation;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CONFIRM);
+        handle(&app, Event::Failed(gen));
+    });
 }
 
 pub fn current() -> State {
@@ -263,7 +276,9 @@ pub fn attach(app: &AppHandle) {
             let mut status = COREWEBVIEW2_WEB_ERROR_STATUS(0);
             let _ = unsafe { args.WebErrorStatus(&mut status) };
             // 14 = OPERATION_CANCELED (our own deny or a superseded navigation).
-            if status.0 != 14 {
+            // 0 = UNKNOWN: WebView2 reports it for aborted or replaced loads and for
+            // HTTP error pages, which grok.com shows itself (F-033).
+            if status.0 != 14 && status.0 != 0 {
                 failed(&app);
             }
             Ok(())
@@ -302,7 +317,8 @@ mod tests {
     fn a_failure_beats_the_finish_that_follows_it() {
         let mut t = fresh();
         step(&mut t, Event::Started);
-        assert_eq!(step(&mut t, Event::Failed), Some(State::Failed));
+        let gen = t.generation;
+        assert_eq!(step(&mut t, Event::Failed(gen)), Some(State::Failed));
         assert_eq!(step(&mut t, Event::Finished), None);
         assert_eq!(t.state, State::Failed);
         // Retry: a new load that finishes clears it.
@@ -325,12 +341,23 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_for_a_replaced_load_is_ignored() {
+        let mut t = fresh();
+        step(&mut t, Event::Started);
+        let old = t.generation;
+        step(&mut t, Event::Started);
+        assert_eq!(step(&mut t, Event::Failed(old)), None);
+        assert_eq!(step(&mut t, Event::Finished), Some(State::Ready));
+    }
+
+    #[test]
     fn failure_after_ready_is_reported() {
         let mut t = fresh();
         step(&mut t, Event::Started);
         step(&mut t, Event::Finished);
         step(&mut t, Event::Started);
-        assert_eq!(step(&mut t, Event::Failed), Some(State::Failed));
+        let gen = t.generation;
+        assert_eq!(step(&mut t, Event::Failed(gen)), Some(State::Failed));
     }
 
     #[test]

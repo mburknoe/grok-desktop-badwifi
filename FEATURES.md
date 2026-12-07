@@ -296,3 +296,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike's seven points, 2026-12-07.
 - **Architect**: Task: `tasks/F-032.md`. grok.com's sidebar labels moved from the attribute to the text, which hid bots. Merged; checked headless and in the real app offline. Bots and the account name need Mike's signed-in look.
 - **Updated**: 2026-12-07
+
+## F-033 Steady sidebar and page theme
+- **Status**: done
+- **Owner**: Claude Code
+- **Desc**: The sidebar keeps its last good list through page loads and network blips (cached for instant start), bots stay put, date groups no longer fold, the grok.com page theme works again, and replaced loads no longer show "Can't reach grok.com".
+- **Human**: Mike's feedback on the F-032 build, 2026-12-07.
+- **Architect**: Task: `tasks/F-033.md`. Theme cause: grok.com's wrapper now has inline layout variables. Merged; Mike to confirm on his PC.
+- **Updated**: 2026-12-07
