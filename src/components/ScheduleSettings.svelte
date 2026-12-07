@@ -177,16 +177,15 @@
 </script>
 
 <div class="scheduled">
-  <h2>Scheduled</h2>
   <p class="hint">A schedule starts a normal Terminal session with this prompt. It runs while the app is open. Nothing is approved for you.</p>
   {#if view.note}
     <p class="hint">{view.note}</p>
   {/if}
   <div class="actions">
-    <button type="button" class="act" disabled={busy} onclick={() => void toggleScheduledPause()}>
+    <button type="button" class="act" data-setting="scheduled.pause" disabled={busy} onclick={() => void toggleScheduledPause()}>
       {view.paused ? "Resume scheduled tasks" : "Pause all scheduled tasks"}
     </button>
-    <button type="button" class="act" disabled={busy || view.schedules.length >= 20 || editing === "new"} onclick={openNew}>
+    <button type="button" class="act" data-setting="scheduled.new" disabled={busy || view.schedules.length >= 20 || editing === "new"} onclick={openNew}>
       New schedule
     </button>
   </div>
@@ -259,9 +258,9 @@
   {/if}
 
   {#each view.schedules as item (item.id)}
-    <div class="opt">
+    <div class="opt" data-setting={`schedule.${item.id}`}>
       <div class="copy">
-        <div class="name" id={`gd-schedule-${item.id}`}>{item.name}</div>
+        <div class="name" data-title={`schedule.${item.id}`} id={`gd-schedule-${item.id}`}>{item.name}</div>
         <p class="hint">{describeWhen(item.when)}</p>
         <p class="hint">Next {nextLabel(item)} · {formatResult(item.lastResult)}</p>
         <p class="prompt">{item.prompt}</p>
@@ -295,7 +294,6 @@
 
 <style>
   .scheduled { margin-bottom: 28px; }
-  h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
   .hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .hint.bad { color: var(--warn); }
   .actions, .rowacts, .kinds, .days, .clock { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -328,7 +326,7 @@
   .opt {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
-    padding: 10px 12px; margin-top: 8px;
+    padding: 12px 14px; margin-top: 8px;
   }
   .copy { min-width: 0; }
   .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }

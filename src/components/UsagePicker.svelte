@@ -110,4 +110,7 @@
   }
   .mp i, .mb i { height: 100%; border-radius: 2px; }
   .mr { position: absolute; left: 50%; bottom: 3px; width: 11px; height: 11px; transform: translateX(-50%); }
+  @container settings (max-width: 759px) {
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>

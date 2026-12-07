@@ -6,6 +6,7 @@
   import UsageMeter from "./components/UsageMeter.svelte";
   import ChatView from "./routes/ChatView.svelte";
   import SettingsView from "./routes/SettingsView.svelte";
+  import { goToSettings, watchSettingsHash } from "./lib/settings/pages";
   import TerminalView from "./routes/TerminalView.svelte";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
   import { buildRows, defaultFlags, linkTarget, stepChat, type Target } from "./lib/sidebarNav";
@@ -113,13 +114,19 @@
     };
   });
 
+  function openSettings() {
+    if (view === "settings") return;
+    back = view;
+    view = "settings";
+  }
+
   function toggleSettings() {
     if (view === "settings") view = back;
-    else {
-      if (view === "chat" || view === "terminal") back = view;
-      view = "settings";
-    }
+    else openSettings();
   }
+
+  // F-037: #settings/<page> links.
+  onMount(() => watchSettingsHash(openSettings));
 
   function stepSession(dir: number) {
     if (sessions.length === 0) {
@@ -214,13 +221,9 @@
   }
 
   async function openShortcutList() {
-    if (view !== "settings") {
-      if (view === "chat" || view === "terminal") back = view;
-      view = "settings";
-    }
+    goToSettings("shortcuts");
+    openSettings();
     await focusUi();
-    await tick();
-    document.getElementById("gd-shortcuts")?.scrollIntoView({ block: "start" });
   }
 
   async function stepChats(dir: -1 | 1) {
@@ -412,7 +415,7 @@
     {#if view === "settings" || view === "terminal"}
       <div class="zoomed" style:zoom={zoom === 1 ? null : String(zoom)}>
     {#if view === "settings"}
-      <SettingsView onclose={() => (view = back)} />
+      <SettingsView onclose={() => (view = back)} onchat={() => (view = "chat")} />
     {:else}
       <TerminalView
         session={active}

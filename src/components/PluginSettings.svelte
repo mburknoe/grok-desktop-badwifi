@@ -30,11 +30,10 @@
 </script>
 
 <div class="plugins">
-  <h2>Plugins</h2>
   <p class="hint">Off until you turn one on. A plugin can add themes and commands. It does not run its own code.</p>
   <div class="actions">
-    <button type="button" class="act" title={dir || "Plugins folder unavailable"} onclick={() => void openPluginsFolder()}>Open folder</button>
-    <button type="button" class="act" onclick={() => void reloadPlugins()}>Reload plugins</button>
+    <button type="button" class="act" data-setting="plugins.folder" title={dir || "Plugins folder unavailable"} onclick={() => void openPluginsFolder()}>Open folder</button>
+    <button type="button" class="act" data-setting="plugins.reload" onclick={() => void reloadPlugins()}>Reload plugins</button>
   </div>
 
   {#if plugins.length === 0}
@@ -42,9 +41,9 @@
   {/if}
 
   {#each plugins as plugin (plugin.id)}
-    <div class="opt">
+    <div class="opt" data-setting={`plugin.${plugin.id}`}>
       <div class="copy">
-        <div class="name" id={`gd-plugin-${plugin.id}`}>{plugin.name}</div>
+        <div class="name" data-title={`plugin.${plugin.id}`} id={`gd-plugin-${plugin.id}`}>{plugin.name}</div>
         <p class="hint">{plugin.version}</p>
         {#each plugin.commands as command (command.id)}
           <div class="cmd">
@@ -53,7 +52,7 @@
           </div>
         {/each}
         {#if plugin.commands.length === 0}
-          <p class="hint">No commands. Themes from this plugin show under View when it is on.</p>
+          <p class="hint">No commands. Themes from this plugin show under Appearance when it is on.</p>
         {/if}
       </div>
       <button
@@ -77,7 +76,6 @@
 
 <style>
   .plugins { margin-bottom: 28px; }
-  h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
   .hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .actions { display: flex; gap: 8px; margin-bottom: 8px; }
   .act, .text {
@@ -90,7 +88,7 @@
   .opt {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
-    padding: 10px 12px; margin-top: 8px;
+    padding: 12px 14px; margin-top: 8px;
   }
   .copy { min-width: 0; }
   .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }

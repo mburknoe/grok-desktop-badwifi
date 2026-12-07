@@ -50,8 +50,8 @@
         ? "grok CLI found. Terminal sessions use it."
         : "grok CLI not found. Install it, or point to it below."}
   </p>
-  <div class="opt">
-    <label class="name" for="gd-cli-path">grok CLI path</label>
+  <div class="opt block" data-setting="terminal.cli">
+    <label class="name" data-title="terminal.cli" for="gd-cli-path">grok CLI path</label>
     <p class="hint">Optional. Leave empty to search PATH. Use the full path to the grok program{navigator.userAgent.includes("Windows") ? " (grok.exe)" : ""}.</p>
     <form
       class="row"
@@ -78,12 +78,12 @@
 </div>
 
 <style>
-  .group { margin-bottom: 28px; }
+  .group { margin-bottom: 26px; }
   h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary); }
   .hint { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
   .opt {
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
-    padding: 10px 12px; margin-top: 8px;
+    padding: 12px 14px; margin-top: 8px;
   }
   .opt .hint { margin: 4px 0 0; }
   .name { display: block; font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }

@@ -121,6 +121,8 @@ Default usage is the sidebar bar, which becomes a ring when the sidebar is colla
 
 Adopted in F-014 / F-018 / F-020: 32px sidebar rows, the collapsed-sidebar icon rail, the two-column View settings section (formerly Appearance), and theme and usage pickers as preview cards.
 
+Settings is paged, with a left nav and cross-page search (F-037); match [`docs/design/target/settings-pages/`](docs/design/target/settings-pages/), which replaces the two-column view above.
+
 Open proposals in these mockups:
 
 - grok.com's own user message bubble is allowed in the themed chat pane

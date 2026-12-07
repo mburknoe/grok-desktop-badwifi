@@ -1,352 +1,494 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { radioGroupKeydown } from "../lib/radioKeys";
+  // F-037: Settings as pages, with a left nav and a search across every setting.
+  // Every page stays mounted (only the current one is shown), so a half-typed
+  // schedule survives a page change and search can point at any control.
+  import { onMount, tick, untrack } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  import "./settings.css";
+  import AgentsPreview from "../components/AgentsPreview.svelte";
+  import ChatSettings from "../components/ChatSettings.svelte";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
+  import Icon from "../components/Icon.svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
   import TerminalSettings from "../components/TerminalSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
+  import UpdateSettings from "../components/UpdateSettings.svelte";
   import UsagePicker from "../components/UsagePicker.svelte";
+  import { onExt, pluginFolder } from "../lib/ext";
+  import { scheduleSnapshot, watchSchedules } from "../lib/scheduleRuntime";
   import {
-    MAX_WIDTH_MAX,
-    MAX_WIDTH_MIN,
-    READING_WIDTH,
-    chatWidthMode,
-    commitChatLayout,
-    withChatWidthMode,
-    type ChatWidthMode,
-    loadChatLayout,
-    onChatLayout,
-    type ChatLayoutPrefs,
-  } from "../lib/chatLayout";
-  import { getVersion } from "@tauri-apps/api/app";
-  import {
-    IDLE_UPDATE,
-    checkForUpdates,
-    installWhenConvenient,
-    setPrerelease,
-    setUpdatesEnabled,
-    checkedAgo,
-    subscribeUpdates,
-    type UpdateView,
-  } from "../lib/updates";
+    SETTINGS_PAGES,
+    clearHash,
+    escStep,
+    onSettingsRequest,
+    pageFromHash,
+    pageLabel,
+    saveLastPage,
+    showHash,
+    type PageId,
+  } from "../lib/settings/pages";
+  import { buildIndex, crumb, markParts, search, type Entry } from "../lib/settings/search";
+  import { allActions } from "../lib/shortcuts";
+  import { isRecording, subscribe as onShortcuts } from "../lib/shortcutStore";
+  import { customThemes, onTheme } from "../lib/theme";
+  import { subscribeUpdates } from "../lib/updates";
 
-  let { onclose }: { onclose: () => void } = $props();
+  /** Matches the container query below. */
+  const NARROW = 760;
 
-  // F-030: Mike wants the width as a choice, full width by default.
-  const WIDTHS: { id: ChatWidthMode; label: string }[] = [
-    { id: "full", label: "Full width" },
-    { id: "reading", label: "Reading column" },
-    { id: "stock", label: "grok.com default" },
-  ];
-  const WIDTH_HINT: Record<ChatWidthMode, string> = {
-    full: "Wide tables and code use the whole pane.",
-    reading: `Text in a ${READING_WIDTH}px column, as in the mockups.`,
-    stock: "grok.com's own layout, unchanged.",
-  };
+  let { onclose, onchat }: { onclose: () => void; onchat: () => void } = $props();
 
-  const initialLayout = loadChatLayout();
-  let layout = $state<ChatLayoutPrefs>(initialLayout);
-  let maxDraft = $state(initialLayout.maxWidth === null ? "" : String(initialLayout.maxWidth));
-  let maxInvalid = $state(false);
-  let updatesOn = $state(true);
-  let upd = $state<UpdateView>({ ...IDLE_UPDATE });
-  let appVersion = $state("");
+  let page = $state<PageId>(pageFromHash(window.location.hash));
+  let query = $state("");
+  let picked = $state(0);
+  let searchFocused = $state(false);
   let troubleOpen = $state(false);
-  let nowSecs = $state(Math.floor(Date.now() / 1000));
-  const checking = $derived(upd.phase === "checking" || upd.phase === "downloading");
-  const updateText = $derived.by(() => {
-    const v = upd.version ?? "";
-    switch (upd.phase) {
-      case "checking": return "Checking…";
-      case "downloading": return v ? `Downloading ${v}…` : "Downloading…";
-      case "ready": return v ? `${v} is downloaded and ready to install.` : "An update is downloaded and ready to install.";
-      case "available":
-        return `${v ? `Update ${v} is available.` : "An update is available."} This install cannot replace itself. Download it from GitHub Releases.`;
-      case "installed": return "Installed. Reopen the app to run it.";
-      case "current": return "You are on the latest version.";
-      case "none": return "No newer build is published yet.";
-      case "failed": return "Could not reach GitHub. Try again in a moment.";
-      default: return "";
-    }
+  let rev = $state(0);
+  let canRestart = $state(false);
+
+  let root: HTMLElement;
+  let box: HTMLInputElement;
+  let list: HTMLElement | undefined = $state();
+  let scroller: HTMLElement;
+
+  const index = $derived.by(() => {
+    rev;
+    return buildIndex({
+      actions: allActions(),
+      themes: customThemes().map((theme) => theme.name),
+      plugins: pluginFolder().plugins,
+      schedules: scheduleSnapshot().schedules,
+      canRestart,
+    });
+  });
+  const searching = $derived(query.trim() !== "");
+  const results = $derived(search(index, query));
+  const selected = $derived<Entry | null>(results[Math.min(picked, results.length - 1)] ?? null);
+  // While searching, the page follows the selected result without becoming the saved page.
+  const shown = $derived<PageId>(selected?.page ?? page);
+
+  $effect(() => {
+    saveLastPage(page);
+    showHash(page);
+    // The narrow tab strip scrolls sideways.
+    navButton(page)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 
-  onMount(() => {
-    const stopLayout = onChatLayout((prefs) => {
-      layout = prefs;
-      maxDraft = prefs.maxWidth === null ? "" : String(prefs.maxWidth);
-      maxInvalid = false;
+  $effect(() => {
+    shown;
+    untrack(() => {
+      if (scroller) scroller.scrollTop = 0;
     });
-    const stopUpdates = subscribeUpdates((view) => {
-      updatesOn = view.enabled;
-      upd = view;
+  });
+
+  // Outline the selected result, and underline the name of every result on the page.
+  function paint(entry: Entry | null, tag: string, matches: readonly Entry[]): void {
+    const el = entry ? target(entry) : null;
+    for (const old of scroller.querySelectorAll("[data-gd-hit]")) if (old !== el) old.removeAttribute("data-gd-hit");
+    const ids = new Set(matches.map((match) => match.id));
+    for (const title of scroller.querySelectorAll("[data-title]")) {
+      title.toggleAttribute("data-gd-mark", ids.has(title.getAttribute("data-title")!));
+    }
+    if (!entry) return;
+    if (el && el.getAttribute("data-gd-hit") !== tag) {
+      el.setAttribute("data-gd-hit", tag);
+      el.scrollIntoView?.({ block: "nearest" });
+    }
+  }
+
+  /** For a quoted attribute selector; plugin ids come from a manifest. */
+  function quote(value: string): string {
+    return value.replace(/["\\]/g, "\\$&");
+  }
+
+  function target(entry: Entry): HTMLElement | null {
+    for (const id of [entry.id, entry.fallback]) {
+      if (!id) continue;
+      const el = scroller.querySelector<HTMLElement>(`[data-setting="${quote(id)}"]`);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  const tag = $derived(selected ? `Result ${results.indexOf(selected) + 1} of ${results.length}` : "");
+
+  $effect(() => {
+    const entry = selected;
+    const text = tag;
+    const matches = results;
+    shown;
+    let live = true;
+    // Plugins and schedules can arrive after the search was typed.
+    const watcher = new MutationObserver(() => paint(entry, text, matches));
+    void tick().then(() => {
+      if (!live) return;
+      paint(entry, text, matches);
+      watcher.observe(scroller, { childList: true, subtree: true });
     });
-    void getVersion().then((v) => (appVersion = v)).catch(() => {});
-    const tick = setInterval(() => (nowSecs = Math.floor(Date.now() / 1000)), 30_000);
     return () => {
-      clearInterval(tick);
-      stopLayout();
-      stopUpdates();
+      live = false;
+      watcher.disconnect();
     };
   });
 
-  const widthMode = $derived(chatWidthMode(layout));
-
-  function setWidth(mode: ChatWidthMode) {
-    setLayout(withChatWidthMode(layout, mode));
-    maxDraft = layout.maxWidth === null ? "" : String(layout.maxWidth);
-    maxInvalid = false;
+  function open(id: PageId) {
+    query = "";
+    page = id;
   }
 
-  function setLayout(next: ChatLayoutPrefs) {
-    layout = commitChatLayout(next);
+  function navButton(id: PageId): HTMLElement | null {
+    return list?.querySelector<HTMLElement>(`[data-page="${id}"]`) ?? null;
   }
 
-  function onMax(raw: string) {
-    maxDraft = raw;
-    const trimmed = raw.trim();
-    if (trimmed === "") {
-      maxInvalid = false;
-      setLayout({ ...layout, maxWidth: null });
+  /** Keep a result: leave search on its page and focus its control. */
+  async function keep(entry: Entry) {
+    query = "";
+    page = entry.page;
+    if (entry.id === "about.history") troubleOpen = true;
+    await tick();
+    const el = target(entry);
+    if (!el) {
+      navButton(entry.page)?.focus();
       return;
     }
-    if (!/^\d+$/.test(trimmed)) {
-      maxInvalid = true;
-      return;
+    const usable = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary";
+    const control = el.matches(usable)
+      ? el
+      : (el.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? el.querySelector<HTMLElement>(usable));
+    if (control) {
+      control.focus();
+    } else {
+      el.tabIndex = -1;
+      el.focus();
     }
-    const n = Number(trimmed);
-    if (n < MAX_WIDTH_MIN || n > MAX_WIDTH_MAX) {
-      maxInvalid = true;
-      return;
-    }
-    maxInvalid = false;
-    setLayout({ ...layout, maxWidth: n });
+    el.scrollIntoView?.({ block: "nearest" });
   }
+
+  function onSearchKey(event: KeyboardEvent) {
+    if (!searching) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (results.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      picked = (Math.min(picked, results.length - 1) + step + results.length) % results.length;
+      void tick().then(() => document.getElementById(`gd-result-${picked}`)?.scrollIntoView?.({ block: "nearest" }));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (selected) void keep(selected);
+    }
+  }
+
+  function onNavKey(event: KeyboardEvent) {
+    const at = SETTINGS_PAGES.findIndex((item) => navButton(item.id) === document.activeElement);
+    if (at < 0) return;
+    // The narrow tab strip runs sideways; the column opens a page with Right.
+    const across = root.clientWidth > 0 && root.clientWidth < NARROW;
+    const count = SETTINGS_PAGES.length;
+    let next: number | null = null;
+    if (event.key === "ArrowDown" || (across && event.key === "ArrowRight")) next = (at + 1) % count;
+    else if (event.key === "ArrowUp" || (across && event.key === "ArrowLeft")) next = (at - 1 + count) % count;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = count - 1;
+    else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      open(SETTINGS_PAGES[at].id);
+      return;
+    }
+    if (next === null) return;
+    event.preventDefault();
+    navButton(SETTINGS_PAGES[next].id)?.focus();
+  }
+
+  function isTextField(el: EventTarget | null): boolean {
+    return el instanceof Element && el.closest("input:not([type='radio']):not([type='checkbox']), textarea, select, [contenteditable='true']") !== null;
+  }
+
+  // Capture phase, so Esc and / are settled here before the app shortcuts see them.
+  function onKey(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const el = event.target;
+    if (event.key === "/" && !isTextField(el) && !isRecording()) {
+      event.preventDefault();
+      event.stopPropagation();
+      box.focus();
+      box.select();
+      return;
+    }
+    if (event.key !== "Escape" || event.shiftKey) return;
+    // The sidebar, the find bar and their menus keep their own Esc.
+    const ours = el === document.body || el === window || (el instanceof Node && root.contains(el));
+    if (!ours) return;
+    const step = escStep({ recording: isRecording(), query, inField: el !== box && isTextField(el) });
+    if (step === "ignore") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (step === "clear") query = "";
+    else if (step === "blur") navButton(page)?.focus();
+    else onchat();
+  }
+
+  onMount(() => {
+    const bump = () => rev++;
+    const stops = [
+      onShortcuts(bump),
+      onExt(bump),
+      onTheme(bump),
+      watchSchedules(bump),
+      subscribeUpdates((view) => (canRestart = view.canRestart)),
+      onSettingsRequest((id) => {
+        open(id);
+        void tick().then(() => navButton(id)?.focus({ preventScroll: true }));
+      }),
+    ];
+    void (async () => {
+      try {
+        // Opened by a shortcut from the grok.com pane, keys would still go to that pane.
+        await invoke("shortcuts_focus_ui");
+      } catch {
+        // Already the focused webview, or outside the shell.
+      }
+      await tick();
+      navButton(page)?.focus({ preventScroll: true });
+    })();
+    return () => {
+      for (const stop of stops) stop();
+      clearHash();
+    };
+  });
 </script>
 
-<section class="settings">
-  <header>
-    <button class="back" onclick={onclose} aria-label="Back">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M10 3 5 8l5 5" />
-      </svg>
-    </button>
-    <h1>Settings</h1>
-  </header>
+<svelte:window onkeydowncapture={onKey} />
 
-  <div class="cols">
-  <div class="col">
-  <div class="group">
-    <h2>View</h2>
-    <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
-    <ThemePicker />
-    <div class="opt usage">
-      <div class="name" id="gd-usage-name">Usage display</div>
-      <p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p>
-      <UsagePicker />
-    </div>
-  </div>
+<section class="settings" bind:this={root}>
+  <div class="layout">
+    <nav class="sn" aria-label="Settings">
+      <div class="top">
+        <button type="button" class="back" onclick={onclose} aria-label="Back" title="Back">
+          <Icon name="back" size={16} />
+        </button>
+        <h1>Settings</h1>
+      </div>
+      <div class="find">
+        <Icon name="search" size={15} />
+        <input
+          bind:this={box}
+          type="text"
+          role="combobox"
+          aria-label="Search settings"
+          aria-expanded={searching && results.length > 0}
+          aria-controls="gd-settings-results"
+          aria-autocomplete="list"
+          aria-activedescendant={selected ? `gd-result-${results.indexOf(selected)}` : undefined}
+          placeholder="Search settings"
+          autocomplete="off"
+          spellcheck="false"
+          value={query}
+          oninput={(e) => {
+            query = e.currentTarget.value;
+            picked = 0;
+          }}
+          onkeydown={onSearchKey}
+          onfocus={() => (searchFocused = true)}
+          onblur={() => (searchFocused = false)}
+        />
+        {#if query}
+          <button type="button" class="clear" aria-label="Clear search" onclick={() => { query = ""; box.focus(); }}>
+            <Icon name="close" size={13} />
+          </button>
+        {:else}
+          <kbd aria-hidden="true">/</kbd>
+        {/if}
+      </div>
 
-  <div class="group">
-    <h2>Chat pane</h2>
-    <p class="hint">Full width, the hidden grok.com sidebar and the page theme are on until you change them.</p>
+      <div class="count" role="status" aria-live="polite">
+        {#if searching}{results.length === 0 ? "No results" : results.length === 1 ? "1 result" : `${results.length} results`}{/if}
+      </div>
+      <ul id="gd-settings-results" class="results" role="listbox" aria-label="Search results" hidden={!searching}>
+        {#each results as entry, i (entry.id)}
+          <!-- Keys are handled on the combobox, which keeps focus. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li
+            id={`gd-result-${i}`}
+            role="option"
+            aria-selected={entry === selected}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => void keep(entry)}
+          >
+            <span class="rt">
+              <span>{#each markParts(entry.title, query) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+              {#if entry.later}<span class="later">Coming later</span>{/if}
+            </span>
+            <span class="rc">{crumb(entry)}</span>
+          </li>
+        {/each}
+      </ul>
 
-    <div class="opt">
-      <div class="copy wide">
-        <div class="name" id="gd-chat-width">Chat width</div>
-        <p class="hint">{WIDTH_HINT[widthMode]}</p>
-        <!-- svelte-ignore a11y_interactive_supports_focus -->
-        <div class="seg" role="radiogroup" aria-labelledby="gd-chat-width" tabindex="-1"
-          onkeydown={(e) => radioGroupKeydown(e, WIDTHS.length, (i) => setWidth(WIDTHS[i].id))}>
-          {#each WIDTHS as option (option.id)}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ul class="pages" bind:this={list} onkeydown={onNavKey} hidden={searching}>
+        {#each SETTINGS_PAGES as item (item.id)}
+          <li>
             <button
               type="button"
-              role="radio"
-              aria-checked={widthMode === option.id}
-              tabindex={widthMode === option.id ? 0 : -1}
-              class:on={widthMode === option.id}
-              onclick={() => setWidth(option.id)}
-            >{option.label}</button>
-          {/each}
+              data-page={item.id}
+              aria-current={page === item.id ? "page" : undefined}
+              tabindex={page === item.id ? 0 : -1}
+              onclick={() => open(item.id)}
+            >
+              <Icon name={item.icon} size={16} />
+              <span>{item.label}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+
+      <dl class="legend">
+        <div><dt>Move</dt><dd><kbd>↑ ↓</kbd></dd></div>
+        <div><dt>Open</dt><dd><kbd>Enter</kbd></dd></div>
+        <div><dt>Back to chat</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+    </nav>
+
+    <!-- Using a control on a previewed page keeps that page. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="pg gd-settings" bind:this={scroller} onpointerdown={() => (page = shown)} onfocusin={() => (page = shown)}>
+      {#each SETTINGS_PAGES as item (item.id)}
+        <div class="sheet" data-sheet={item.id} hidden={shown !== item.id}>
+          <header>
+            <h2>{pageLabel(item.id)}</h2>
+            <span class="crumb">Settings › {pageLabel(item.id)}</span>
+          </header>
+          <div class="body" class:wide={item.id === "terminal"} data-setting={`page.${item.id}`} data-frame="outside">
+            {#if item.id === "appearance"}
+              <div class="blk">
+                <h2 data-title="appearance.theme">Theme</h2>
+                <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
+                <ThemePicker />
+              </div>
+              <div class="blk">
+                <div class="opt block" data-setting="appearance.usage">
+                  <div class="name" id="gd-usage-name" data-title="appearance.usage">Usage display</div>
+                  <p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p>
+                  <UsagePicker />
+                </div>
+              </div>
+            {:else if item.id === "chat"}
+              <ChatSettings />
+            {:else if item.id === "terminal"}
+              <TerminalSettings />
+              <AgentsPreview />
+            {:else if item.id === "scheduled"}
+              <ScheduleSettings />
+            {:else if item.id === "shortcuts"}
+              <ShortcutSettings active={shown === "shortcuts" && !searchFocused} />
+            {:else if item.id === "plugins"}
+              <PluginSettings />
+            {:else if item.id === "updates"}
+              <UpdateSettings />
+            {:else}
+              <details class="trouble" data-setting="about.history" data-frame="outside" bind:open={troubleOpen}>
+                <summary data-title="about.history">Troubleshooting</summary>
+                {#if troubleOpen}<HistoryDiagnostics />{/if}
+              </details>
+            {/if}
+          </div>
         </div>
-        {#if widthMode === "full"}
-          <label class="max">
-            <span>Max width</span>
-            <input
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Fill pane"
-              aria-describedby="gd-max-hint"
-              value={maxDraft}
-              oninput={(e) => onMax(e.currentTarget.value)}
-            />
-          </label>
-          <p class="hint" id="gd-max-hint" class:bad={maxInvalid}>
-            {maxInvalid
-              ? `Use ${MAX_WIDTH_MIN}–${MAX_WIDTH_MAX}, or leave empty to fill the pane.`
-              : "Optional. Empty fills the pane. A number caps the column, in pixels."}
-          </p>
-        {/if}
-      </div>
+      {/each}
     </div>
-
-    <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-hide-sidebar">Hide grok.com sidebar</div>
-        <p class="hint">
-          Our sidebar already has its chats, projects and account entries. Turn this off to see grok.com's own sidebar too. A shortcut for it is under Shortcuts.
-        </p>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={layout.hideSidebar}
-        role="switch"
-        aria-checked={layout.hideSidebar}
-        aria-labelledby="gd-hide-sidebar"
-        onclick={() => setLayout({ ...layout, hideSidebar: !layout.hideSidebar })}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
-    </div>
-
-    <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-theme-page">Theme the grok.com page</div>
-        <p class="hint">The chat page follows the app theme. Turn off if grok.com looks wrong after one of its updates.</p>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={layout.themePage}
-        role="switch"
-        aria-checked={layout.themePage}
-        aria-labelledby="gd-theme-page"
-        onclick={() => setLayout({ ...layout, themePage: !layout.themePage })}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
-    </div>
-  </div>
-
-  <ShortcutSettings />
-  </div>
-
-  <div class="col">
-  <div class="group">
-    <h2>Updates</h2>
-    <p class="hint">New builds come from GitHub Releases for Windows and Linux.</p>
-    <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-quiet-updates">Automatic updates</div>
-        <p class="hint">Checks on launch and every few hours, downloads in the background, and shows a small prompt at the bottom of the window. An update also installs the next time you open the app.</p>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={updatesOn}
-        role="switch"
-        aria-checked={updatesOn}
-        aria-labelledby="gd-quiet-updates"
-        onclick={() => void setUpdatesEnabled(!updatesOn)}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
-    </div>
-    <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-test-builds">Include test builds</div>
-        <p class="hint">Alpha and beta milestone builds. Turn off to follow stable releases only.</p>
-      </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={upd.prerelease}
-        role="switch"
-        aria-checked={upd.prerelease}
-        aria-labelledby="gd-test-builds"
-        disabled={!updatesOn}
-        onclick={() => void setPrerelease(!upd.prerelease)}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
-    </div>
-    <div class="opt stack">
-      <div class="copy">
-        <div class="name">
-          Version {appVersion || "…"}
-          {#if updatesOn && (upd.phase === "ready" || upd.phase === "available")}
-            <span class="badge">Update available</span>
-          {/if}
-        </div>
-        <p class="hint" role="status" aria-live="polite">
-          {updatesOn ? updateText || "Check now to see if a newer build is out." : "Turn on automatic updates to check."}
-        </p>
-      </div>
-      <div class="actions">
-        {#if upd.canRestart}
-          <button type="button" class="primary" onclick={() => void installWhenConvenient()}>
-            Restart to update
-          </button>
-        {/if}
-        <button
-          type="button"
-          class="ghost"
-          disabled={!updatesOn || checking}
-          onclick={() => void checkForUpdates()}
-        >
-          Check for updates
-        </button>
-      </div>
-    </div>
-    <div class="opt plain">
-      <div class="copy">
-        <div class="name quiet-name">{checkedAgo(upd.checkedAt, nowSecs)}</div>
-        <p class="hint">Channel: {upd.prerelease ? "test builds" : "stable"} · github.com/mburknoe/grok-desktop-badwifi</p>
-      </div>
-    </div>
-  </div>
-
-  <TerminalSettings />
-
-  <PluginSettings />
-
-  <ScheduleSettings />
-
-  <details class="group trouble" bind:open={troubleOpen}>
-    <summary>Troubleshooting</summary>
-    {#if troubleOpen}<HistoryDiagnostics />{/if}
-  </details>
-  </div>
   </div>
 </section>
 
 <style>
   .settings {
-    flex: 1; min-height: 0; overflow: auto;
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
     background: var(--canvas); color: var(--ink);
-    padding: 20px 28px 32px;
+    container: settings / inline-size;
   }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
-  h1 { margin: 0; font-size: 20px; font-weight: 525; line-height: 26px; }
-  .back {
-    background: none; border: 0; border-radius: var(--radius-control);
-    padding: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ink-secondary);
+  .layout { flex: 1; min-height: 0; display: flex; }
+  [hidden] { display: none !important; }
+
+  .sn {
+    width: 220px; flex: none; display: flex; flex-direction: column; min-height: 0;
+    padding: 14px 10px 12px; border-right: 1px solid var(--border);
   }
+  .top { display: flex; align-items: center; gap: 6px; height: 32px; padding-left: 2px; margin-bottom: 10px; flex: none; }
+  h1 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 525; }
+  .back, .clear {
+    flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none;
+    border-radius: var(--radius-control); cursor: pointer; color: var(--ink-secondary);
+  }
+  .back { width: 28px; height: 28px; }
   .back:hover { background: var(--pane); color: var(--ink); }
-  .group { max-width: 460px; margin-bottom: 28px; }
-  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); column-gap: 56px; max-width: 1140px; }
-  .col { min-width: 0; }
-  .cols .group { max-width: none; }
+  .clear { width: 18px; height: 18px; color: var(--ink-tertiary); }
+  .clear:hover { color: var(--ink); }
+
+  .find {
+    flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px;
+    border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--pane);
+    color: var(--ink-tertiary); margin-bottom: 12px;
+  }
+  .find:focus-within { border-color: var(--border-strong); color: var(--ink); }
+  .find input {
+    flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none;
+    color: var(--ink); font: inherit; font-size: 13px;
+  }
+  .find input::placeholder { color: var(--ink-tertiary); }
+  kbd {
+    font-family: var(--font-ui); font-size: 11px; line-height: 16px; color: var(--ink-tertiary);
+    border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; white-space: nowrap;
+  }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  .pages { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto; }
+  .pages button {
+    width: 100%; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px;
+    border: 0; border-radius: var(--radius-control); background: none; cursor: pointer;
+    color: var(--ink-secondary); font-size: 14px; text-align: left; white-space: nowrap;
+  }
+  .pages button :global(svg) { color: var(--ink-tertiary); }
+  .pages button:hover { color: var(--ink); }
+  .pages button[aria-current="page"] { background: var(--pane); color: var(--ink); font-weight: 525; }
+  .pages button[aria-current="page"] :global(svg) { color: var(--ink); }
+  .pages button:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+  .count { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); padding: 0 10px; }
+  .count:not(:empty) { margin: -2px 0 6px; }
+  .results { min-height: 0; overflow-y: auto; }
+  .results li { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border-radius: var(--radius-control); cursor: pointer; }
+  .results li[aria-selected="true"] { background: var(--pane); }
+  .results li:hover { background: var(--pane); }
+  .rt { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .results li[aria-selected="true"] .rt { font-weight: 525; }
+  .rc { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+  .later {
+    flex: none; height: 18px; padding: 0 6px; border: 1px dashed var(--border-strong); border-radius: 9px;
+    font-size: 11px; line-height: 16px; font-weight: 525; color: var(--ink-tertiary); white-space: nowrap;
+  }
+  mark {
+    background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px; text-decoration-color: var(--ink-secondary);
+  }
+
+  .legend {
+    margin: auto 0 0; flex: none; display: grid; gap: 2px; padding: 10px 10px 0;
+    border-top: 1px solid var(--border); font-size: 12px; line-height: 18px; color: var(--ink-tertiary);
+  }
+  .legend div { display: flex; justify-content: space-between; gap: 8px; }
+  .legend dd { margin: 0; }
+
+  .pg { flex: 1; min-width: 0; overflow: auto; padding: 22px 40px 32px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  header h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 525; }
+  .crumb { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); white-space: nowrap; }
+  .body { max-width: 680px; }
+  .body.wide { max-width: 720px; }
   .trouble summary {
-    cursor: pointer; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
-    margin-bottom: 8px;
+    list-style: none; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; cursor: pointer;
+    border-radius: var(--radius-control);
+    font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
   }
   .trouble summary:hover { color: var(--ink); }
-  .trouble summary { list-style: none; display: flex; align-items: center; gap: 6px; border-radius: var(--radius-control); }
   .trouble summary::-webkit-details-marker { display: none; }
   .trouble summary::before {
     content: ""; width: 6px; height: 6px; margin: 0 2px;
@@ -354,74 +496,28 @@
     transform: rotate(-45deg); transition: transform 120ms;
   }
   .trouble[open] summary::before { transform: rotate(45deg); }
-  .trouble summary:focus:not(:focus-visible) { outline: none; }
-  h2 {
-    margin: 0 0 4px; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
+
+  /* Narrow window: a top row (back, title, search), then a page tab strip. */
+  @container settings (max-width: 759px) {
+    .layout { flex-direction: column; }
+    .sn {
+      width: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px;
+      padding: 14px 20px 0; border-right: 0; border-bottom: 1px solid var(--border);
+    }
+    .top { margin: 0; padding: 0; }
+    .find { margin: 0; }
+    .pages, .results, .count { grid-column: 1 / -1; }
+    .pages { flex-direction: row; gap: 2px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+    .pages button {
+      height: auto; padding: 8px 10px 9px; border-radius: 0; border-bottom: 2px solid transparent;
+      font-size: 13px; line-height: 16px;
+    }
+    .pages button :global(svg) { display: none; }
+    .pages button[aria-current="page"] { background: none; border-bottom-color: var(--ink); }
+    .count:not(:empty) { margin: 10px 0 4px; }
+    .results { max-height: 180px; padding-bottom: 8px; }
+    .legend { display: none; }
+    .pg { padding: 22px 24px 32px; }
+    header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
-  .hint { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .opt {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
-    background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
-    padding: 10px 12px; margin-top: 8px;
-  }
-  .copy { min-width: 0; }
-  .copy.wide { flex: 1; }
-  .seg {
-    display: flex; margin-top: 10px; padding: 2px; gap: 2px;
-    border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas);
-  }
-  .seg button {
-    flex: 1; min-width: 0; padding: 5px 8px; cursor: pointer;
-    background: none; border: 0; border-radius: calc(var(--radius-control) - 2px);
-    color: var(--ink-secondary); font-size: 13px; line-height: 18px; font-weight: 525; white-space: nowrap;
-  }
-  .seg button:hover { color: var(--ink); }
-  .seg button.on { background: var(--pane); color: var(--ink); box-shadow: 0 0 0 1px var(--border-strong); }
-  .usage { display: block; margin-top: 14px; padding: 12px 14px 14px; }
-  .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }
-  .opt .hint { margin: 4px 0 0; }
-  .max {
-    display: flex; align-items: center; gap: 8px; margin-top: 10px;
-    font-size: 13px; line-height: 16px; font-weight: 525; color: var(--ink-secondary);
-  }
-  .max input {
-    width: 7.5rem; background: var(--canvas); color: var(--ink);
-    border: 1px solid var(--border); border-radius: var(--radius-control);
-    padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 425;
-  }
-  .max input:disabled { color: var(--ink-tertiary); }
-  .hint.bad { color: var(--warn); }
-  .switch {
-    flex: none; background: none; border: 0; padding: 2px; cursor: pointer;
-  }
-  .track {
-    display: block; width: 36px; height: 20px; border-radius: 999px;
-    border: 1px solid var(--border-strong); background: var(--canvas);
-    position: relative;
-  }
-  .knob {
-    position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
-    background: var(--ink);
-  }
-  .switch:disabled { opacity: 0.4; cursor: default; }
-  .actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-  .opt.stack { flex-direction: column; gap: 10px; }
-  .opt.stack .actions { justify-content: flex-start; }
-  .opt.plain { background: none; }
-  .quiet-name { font-weight: 425; color: var(--ink-secondary); }
-  .badge {
-    display: inline-block; margin-left: 6px; padding: 0 6px; vertical-align: 1px;
-    border: 1px solid var(--success); border-radius: 999px;
-    font-size: 11px; line-height: 15px; font-weight: 525; color: var(--success);
-  }
-  .primary, .ghost {
-    border-radius: var(--radius-control); padding: 6px 12px; cursor: pointer;
-    font-size: 14px; line-height: 20px; font-weight: 525; white-space: nowrap;
-  }
-  .primary { background: var(--ink); color: var(--canvas); border: 1px solid var(--ink); }
-  .ghost { background: none; color: var(--ink); border: 1px solid var(--border-strong); }
-  .ghost:hover:not(:disabled) { background: var(--canvas); }
-  .ghost:disabled { color: var(--ink-tertiary); cursor: default; }
-  .switch.on .track { background: var(--ink); border-color: var(--ink); }
-  .switch.on .knob { background: var(--canvas); transform: translateX(16px); }
 </style>

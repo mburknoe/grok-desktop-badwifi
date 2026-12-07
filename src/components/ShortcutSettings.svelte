@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { GROUPS, allActions } from "../lib/shortcuts";
   import {
     armRecorder,
     bindingChips,
+    cancelRecorder,
     getEffective,
     resetAction,
     resetAll,
@@ -11,11 +12,25 @@
     tryRebind,
   } from "../lib/shortcutStore";
 
+  // False while another settings page is shown: an armed row must not keep taking keys.
+  let { active = true }: { active?: boolean } = $props();
+
   let rev = $state(0);
   let armed = $state<string | null>(null);
   let message = $state("");
 
   onMount(() => subscribe(() => rev++));
+  onDestroy(() => disarm());
+
+  function disarm() {
+    if (!armed) return;
+    cancelRecorder();
+    armed = null;
+  }
+
+  $effect(() => {
+    if (!active) disarm();
+  });
 
   function shown(id: string): string[] {
     rev;
@@ -45,10 +60,10 @@
   }
 </script>
 
-<div class="shortcuts" id="gd-shortcuts">
+<div class="shortcuts">
   <div class="head">
     <h2>Keyboard shortcuts</h2>
-    <button type="button" class="text" onclick={() => { message = ""; void resetAll().then(() => rev++); }}>Reset all</button>
+    <button type="button" class="text" data-setting="shortcuts.resetAll" onclick={() => { message = ""; void resetAll().then(() => rev++); }}>Reset all</button>
   </div>
   <p class="hint">Click a row, then press the new combination. Esc cancels. Typing keys are refused.</p>
   {#if message}<p class="msg">{message}</p>{/if}
@@ -57,9 +72,9 @@
     <h3>{group}</h3>
     <ul>
       {#each allActions().filter((action) => action.group === group) as action (action.id)}
-        <li class:armed={armed === action.id}>
+        <li class:armed={armed === action.id} data-setting={`shortcut.${action.id}`}>
           <button type="button" class="row" aria-label={`Change ${action.label}`} onclick={() => arm(action.id)}>
-            <span class="name">{action.label}</span>
+            <span class="name" data-title={`shortcut.${action.id}`}>{action.label}</span>
             <span class="keys">
               {#if armed === action.id}
                 <span class="wait">Press keys</span>
@@ -85,7 +100,7 @@
 </div>
 
 <style>
-  .shortcuts { margin-bottom: 28px; }
+  .shortcuts { margin-bottom: 26px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   h2 {
     margin: 0; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);

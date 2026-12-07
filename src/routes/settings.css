@@ -1,0 +1,91 @@
+/* Shared look of the settings pages (F-037), scoped under the page area. Tokens only.
+   :where() keeps these weaker than a component's own scoped rules. */
+:where(.gd-settings) .blk { margin-bottom: 26px; }
+:where(.gd-settings) .blk > h2 {
+  margin: 0 0 4px; display: flex; align-items: center; gap: 4px;
+  font-size: 13px; line-height: 16px; font-weight: 650; color: var(--ink-secondary);
+}
+:where(.gd-settings) .hint { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+:where(.gd-settings) .opt {
+  position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
+  padding: 12px 14px; margin-top: 8px;
+}
+:where(.gd-settings) .opt.block { display: block; }
+:where(.gd-settings) .opt.stack { flex-direction: column; gap: 10px; }
+:where(.gd-settings) .opt.plain { background: none; }
+:where(.gd-settings) .opt .hint { margin: 4px 0 0; }
+:where(.gd-settings) .opt .hint.bad { color: var(--warn); }
+:where(.gd-settings) .copy { min-width: 0; }
+:where(.gd-settings) .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }
+:where(.gd-settings) .quiet-name { font-weight: 425; color: var(--ink-secondary); }
+
+:where(.gd-settings) .seg {
+  display: inline-flex; flex-wrap: wrap; margin-top: 10px; padding: 2px; gap: 2px;
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas);
+}
+:where(.gd-settings) .seg button {
+  padding: 5px 12px; cursor: pointer; background: none; border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  color: var(--ink-secondary); font-size: 13px; line-height: 18px; font-weight: 525; white-space: nowrap;
+}
+:where(.gd-settings) .seg button:hover { color: var(--ink); }
+:where(.gd-settings) .seg button.on { background: var(--pane); color: var(--ink); box-shadow: 0 0 0 1px var(--border-strong); }
+:where(.gd-settings) .maxrow { position: relative; margin-top: 10px; }
+:where(.gd-settings) .max {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; line-height: 16px; font-weight: 525; color: var(--ink-secondary);
+}
+:where(.gd-settings) .max input {
+  width: 7.5rem; background: var(--canvas); color: var(--ink);
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 425;
+}
+
+:where(.gd-settings) .switch { flex: none; background: none; border: 0; padding: 2px; cursor: pointer; }
+:where(.gd-settings) .switch:disabled { opacity: 0.4; cursor: default; }
+:where(.gd-settings) .switch .track {
+  display: block; width: 36px; height: 20px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--canvas); position: relative;
+}
+:where(.gd-settings) .switch .knob {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink);
+}
+:where(.gd-settings) .switch.on .track { background: var(--ink); border-color: var(--ink); }
+:where(.gd-settings) .switch.on .knob { background: var(--canvas); transform: translateX(16px); }
+
+:where(.gd-settings) .actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+:where(.gd-settings) .primary, :where(.gd-settings) .ghost {
+  position: relative; border-radius: var(--radius-control); padding: 6px 12px; cursor: pointer;
+  font-size: 14px; line-height: 20px; font-weight: 525; white-space: nowrap;
+}
+:where(.gd-settings) .primary { background: var(--ink); color: var(--canvas); border: 1px solid var(--ink); }
+:where(.gd-settings) .ghost { background: none; color: var(--ink); border: 1px solid var(--border-strong); }
+:where(.gd-settings) .ghost:hover:not(:disabled) { background: var(--canvas); }
+:where(.gd-settings) .ghost:disabled { color: var(--ink-tertiary); cursor: default; }
+:where(.gd-settings) .badge {
+  display: inline-block; margin-left: 6px; padding: 0 6px; vertical-align: 1px;
+  border: 1px solid var(--success); border-radius: 999px;
+  font-size: 11px; line-height: 15px; font-weight: 525; color: var(--success);
+}
+
+/* A search hit. The attribute carries the "Result n of m" text. */
+.gd-settings [data-setting] { position: relative; scroll-margin: 24px; }
+.gd-settings [data-gd-hit] {
+  border-color: var(--ink) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+/* Things with no frame of their own get one drawn around them. */
+.gd-settings [data-frame="outside"][data-gd-hit] {
+  box-shadow: none; outline: 1px solid var(--ink); outline-offset: 8px; border-radius: var(--radius-control);
+}
+.gd-settings [data-gd-hit]::after {
+  content: attr(data-gd-hit); position: absolute; top: -10px; right: 12px; z-index: 1;
+  height: 18px; padding: 0 7px; border-radius: 9px; background: var(--ink); color: var(--canvas);
+  font-size: 11px; line-height: 18px; font-weight: 525; white-space: nowrap; pointer-events: none;
+}
+.gd-settings [data-frame="outside"][data-gd-hit]::after { top: -17px; right: 4px; }
+.gd-settings [data-gd-mark] {
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+  text-decoration-color: var(--ink-secondary);
+}

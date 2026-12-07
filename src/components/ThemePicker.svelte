@@ -47,6 +47,12 @@
     current = loadTheme();
   }
 
+  // Two columns in a narrow window; Up and Down follow what is on screen.
+  function columns(group: HTMLElement): number {
+    const tracks = getComputedStyle(group).gridTemplateColumns.split(" ");
+    return tracks.every((track) => track.endsWith("px")) ? tracks.length : COLUMNS;
+  }
+
   function pick(id: string) {
     current = id;
     applyTheme(id);
@@ -69,7 +75,9 @@
   role="radiogroup"
   aria-label="Theme"
   tabindex="-1"
-  onkeydown={(e) => radioGroupKeydown(e, COLUMNS, (i) => pick(cards[i].id))}
+  onkeydown={(e) => radioGroupKeydown(e, columns(e.currentTarget), (i) => pick(cards[i].id))}
+  data-setting="appearance.theme"
+  data-frame="outside"
 >
   {#each cards as card (card.id)}
     {@const on = current === card.id}
@@ -108,6 +116,7 @@
   <button
     type="button"
     class="folder"
+    data-setting="appearance.folder"
     title={dir || "Themes folder unavailable"}
     onclick={() => void openThemesFolder()}>Open themes folder</button>
 </div>
@@ -125,13 +134,14 @@
 
 <style>
   .cards {
+    position: relative;
     /* Resolved here, in the app's theme, so a card in another theme still gets a visible ring. */
     --gd-ring: var(--ink);
     --gd-ring-soft: var(--border-strong);
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   }
   .card, .folder {
-    min-width: 0; cursor: pointer; text-align: left;
+    position: relative; min-width: 0; cursor: pointer; text-align: left;
     border: 1px solid var(--border); border-radius: var(--radius-control);
   }
   .card {
@@ -173,4 +183,7 @@
   }
   .act:hover { color: var(--ink); }
   .quiet { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+  @container settings (max-width: 759px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>
