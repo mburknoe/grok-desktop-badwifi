@@ -33,6 +33,14 @@ Design: `docs/architecture/agent-hub.md` (F-040 to F-044).
 - The grok.com chat is bridged only with a person in the loop (xAI terms forbid automated access). Grok Bots are reached through official routine webhooks plus MCP, after the remote hub exists.
 - The remote control hub is an opt-in, user-hosted server (LAN or Tailscale) with device pairing and no cloud. It comes later.
 
+## App icons (F-038)
+
+- **Decision (Mike, 2026-12-07):** the default app icon is the bottom-left icon of Mike's first icon sheet: an angular, geometric G-like mark with a slash, on a dark rounded tile with gold outline and accents. Mike's 1024 upscaled master of the default is the solid-gold style and is used as-is as the default.
+- **Assets:** `assets/icons/<name>/` holds each variant as `icon.png` (with rounded background) and `mark.png` (no background). The source sheets go in `assets/icons/source/`, and `assets/icons/icons.json` lists the variants and the default.
+- **OS icon:** fixed at build time. `src-tauri/icons` (ico, icns, png sizes) is generated from the 1024 default master and used for the window, taskbar and .exe on Windows and Linux.
+- **In-app only:** Settings › Appearance › App icon lets the user pick any variant. The choice changes the mark inside the app only: sidebar header, About, empty-state logo and similar places. It is saved with the other settings.
+- **Later follow-up:** live OS-level icon switching on Windows or Linux is out of scope for v1 because it is fragile in Tauri.
+
 ## Keyboard and focus
 - A central action registry holds default bindings and user overrides. The native UI owns global shortcuts.
 - When the grok.com child webview has focus, Esc and the other app shortcuts must still reach the app, via a minimal init-script key forwarder or native accelerators. The forwarder sends only key events, never page content. Conflicts with grok.com's own Esc behavior are handled so the app still receives Esc for sidebar focus.

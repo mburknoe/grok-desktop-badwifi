@@ -338,6 +338,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-037.md`. Mockups: `docs/design/target/settings-pages/`. Terminal & Agents shows inert "Coming later" sections for F-040 and F-042.
 - **Updated**: 2026-12-07
 
+## F-038 In-app icon selection
+- **Status**: planned
+- **Owner**: unassigned
+- **Desc**: Choose the app mark inside the app (Settings › Appearance › App icon) from the icon variants Mike made. The chosen mark is used in-app: sidebar header, About, empty-state logo and similar places. The system, window, taskbar and .exe icon stays fixed to the default.
+- **Human**: Mike, 2026-12-07: default is the bottom-left icon of sheet 1, an angular geometric G-like mark with a slash, dark background with gold outline and accents. Mike's upscaled 1024 master of the default is the solid-gold style. No live OS-level icon switching in v1.
+- **Architect**: Task: `tasks/F-038.md`. Depends on F-037 (Settings pages). Assets in `assets/icons/`. Blocked until the source sheets and the master are on the box (they had not arrived when this was filed).
+- **Updated**: 2026-12-07
+
 ## F-040 Multi-agent Terminal
 - **Status**: todo
 - **Owner**: unassigned
