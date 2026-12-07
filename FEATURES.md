@@ -327,7 +327,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: unassigned
 - **Desc**: Terminal starts sessions with any ACP agent: built-ins for Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen and Kimi, plus user agent manifests. New session gets an agent picker, and each session shows its agent.
 - **Human**: Mike, 2026-12-07: support other ACP agents in Terminal; test Claude here; users can add their own as plugins.
-- **Architect**: Task: `tasks/F-040.md`. Phase 1 of `docs/architecture/agent-hub.md`. Grok and Claude tested; others detected on PATH, no auto-install.
+- **Architect**: Task: `tasks/F-040.md`. Phase 1 of `docs/architecture/agent-hub.md`. Grok and Claude tested; others detected on PATH, no auto-install. Mike, 2026-12-07: on Windows, `.cmd` adapter shims may run via node (resolve the shim to `node <script>`). This overrides F-029's shim refusal only for agents in the registry.
 - **Updated**: 2026-12-07
 
 ## F-041 Session hub and IDs
@@ -355,9 +355,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-044 Remote control hub
-- **Status**: todo
+- **Status**: todo (post-alpha / horizon, not an alpha feature)
 - **Owner**: unassigned
 - **Desc**: A "Remote control hub" toggle starts a small server in the app so your own devices on your LAN or Tailscale can watch and drive sessions after pairing (QR code). Your data stays on your machine; no cloud.
 - **Human**: Mike, 2026-12-07: the user runs the server; Tailscale or VPN; toggle in the app.
-- **Architect**: Phase 5 (later). Design in `docs/architecture/agent-hub.md` section 7. Takes over the remote-terminal half of F-009.
+- **Architect**: Post-alpha / horizon: Mike, 2026-12-07, keep it on the horizon, not an alpha feature. Phase 5 (later). Design in `docs/architecture/agent-hub.md` section 7. Takes over the remote-terminal half of F-009.
 - **Updated**: 2026-12-07
