@@ -6,21 +6,54 @@
   import type { UsageVariant } from "../lib/usage/prefs";
   import { toSegmented } from "../lib/usage/segments";
 
-  let { variant, ontip }: { variant: UsageVariant; ontip?: (text: string) => void } = $props();
+  let {
+    variant,
+    ontip,
+    onopen,
+  }: {
+    variant: UsageVariant;
+    ontip?: (text: string) => void;
+    /** Clicking the figure opens grok.com's own usage page. Absent: a click refreshes. */
+    onopen?: () => void;
+  } = $props();
 
   let account = $state<AccountUsage | null>(null);
+  let busy = $state(false);
   let ticket = 0;
   let lastLoad = 0;
+  let misses = 0;
+  let retryTimer = 0;
   // Focus fires on every click that moves between the sidebar and the chat
   // pane, so a focus refresh runs at most once a minute.
   const FOCUS_GAP_MS = 60_000;
+  // A figure older than this is fetched again in the background.
+  const STALE_MS = 5 * 60_000;
+  // After a miss: try again soon, then back off. Bad Wi-Fi at launch heals by itself.
+  const RETRY_MS = [8_000, 20_000, 60_000, 180_000];
   const meter = $derived(account ? toSegmented(account) : null);
 
+  /** Never blocks: the fetch runs in Rust off the main thread, and the last figure stays up meanwhile. */
   function load(force: boolean) {
     const mine = ++ticket;
     lastLoad = Date.now();
+    busy = true;
+    window.clearTimeout(retryTimer);
     void fetchAccountUsage(force).then((next) => {
-      if (mine === ticket) account = next;
+      if (mine !== ticket) return;
+      busy = false;
+      const good = next.state === "ok" && next.used !== null;
+      if (good) {
+        misses = 0;
+        account = next;
+        return;
+      }
+      // Keep a good figure through a passing failure; a sign-out still shows.
+      if (!account || account.state !== "ok" || next.state === "not signed in") account = next;
+      if (next.state === "unavailable") {
+        const wait = RETRY_MS[Math.min(misses, RETRY_MS.length - 1)];
+        misses++;
+        retryTimer = window.setTimeout(() => load(false), wait);
+      }
     });
   }
 
@@ -35,11 +68,16 @@
     const onVis = () => {
       if (document.visibilityState === "visible") onFocus();
     };
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === "visible" && Date.now() - lastLoad >= STALE_MS) load(false);
+    }, 60_000);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
     load(false);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(retryTimer);
+      window.clearInterval(tick);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
     };
@@ -53,9 +91,13 @@
     segments={meter?.segments ?? []}
     resetAt={account.resetAt}
     unavailable={account.state === "not signed in"
-      ? "Usage needs the grok CLI. Run grok login in a terminal, then click here."
-      : "Usage unavailable right now. Click to try again."}
-    onactivate={() => load(true)}
+      ? "Usage needs the grok CLI. Run grok login in a terminal, then refresh."
+      : busy
+        ? "Checking usage…"
+        : "Usage unavailable right now. It retries on its own, or refresh."}
+    {busy}
+    onrefresh={() => load(true)}
+    onactivate={onopen && meter ? onopen : () => load(true)}
     {ontip}
   />
 {/if}

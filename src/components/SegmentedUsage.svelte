@@ -9,6 +9,8 @@
     resetAt = null,
     unavailable = "Usage unavailable",
     onactivate,
+    onrefresh,
+    busy = false,
     ontip,
   }: {
     variant: UsageVariant;
@@ -18,6 +20,10 @@
     resetAt?: string | null;
     unavailable?: string;
     onactivate?: () => void;
+    /** Sidebar bar only: a small refresh button beside the figure. */
+    onrefresh?: () => void;
+    /** A background refresh is running. Only the refresh icon shows it. */
+    busy?: boolean;
     /** When set, the host shows the tooltip text and none is drawn here. */
     ontip?: (text: string) => void;
   } = $props();
@@ -126,7 +132,23 @@
         <button type="button" class="part rest" aria-label={restName} {...target(-1)}></button>
       {/if}
     </div>
-    <button type="button" class="pct" aria-label={totalName} {...target(-1)}>{shown}</button>
+    <div class="head">
+      {#if variant === "bar" && onrefresh}
+        <button
+          type="button"
+          class="refresh"
+          class:spin={busy}
+          aria-label={busy ? "Refreshing usage" : "Refresh usage"}
+          title={busy ? "Refreshing usage" : "Refresh usage"}
+          onclick={() => onrefresh?.()}
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M13.5 2.5v3h-3" />
+          </svg>
+        </button>
+      {/if}
+      <button type="button" class="pct" aria-label={totalName} {...target(-1)}>{shown}</button>
+    </div>
   {/if}
   {#if !ontip}
     <span class="tip" id={tipId} role="tooltip" hidden={!tip}>{tip}</span>
@@ -175,7 +197,17 @@
 
   /* Sidebar footer: percentage at the right, 4px bar underneath. */
   .bar { display: flex; flex-direction: column-reverse; gap: 4px; width: 100%; }
-  .bar .pct { align-self: flex-end; }
+  .head { display: contents; }
+  .bar .head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 16px; }
+  .refresh {
+    margin-right: auto; width: 16px; height: 16px; display: grid; place-items: center;
+    border-radius: 4px; color: var(--ink-tertiary);
+  }
+  .refresh:hover { color: var(--ink); }
+  .refresh:focus-visible { outline: 1px solid var(--border-strong); }
+  .refresh.spin svg { animation: spin 900ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .refresh.spin svg { animation: none; } }
 
   .ring { position: relative; width: 44px; height: 44px; }
   .ring svg { display: block; }

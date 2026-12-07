@@ -95,11 +95,31 @@ export function labelVar(color: string | undefined): string {
   return found ? `var(${found.token})` : "var(--canvas)";
 }
 
+/** "Chat 1a2b3c4d" was stored as a stand-in title before a real one arrived. Never show it. */
+export function isPlaceholderTitle(title: string): boolean {
+  return /^Chat(?: [A-Za-z0-9_-]{1,8})?$/.test(title.trim());
+}
+
+export const UNTITLED_CHAT = "New chat";
+
 export function displayTitle(item: OrgItem): string {
   const custom = item.customTitle?.trim();
   if (custom) return custom;
   const title = item.title.trim();
-  return title || (item.kind === "terminal" ? "New session" : "Chat");
+  if (item.kind === "terminal") return title || "New session";
+  return title && !isPlaceholderTitle(title) ? title : UNTITLED_CHAT;
+}
+
+/**
+ * Title for a grok.com chat: the user's own rename, then grok.com's title from
+ * the history list, then the page title the pane saw. Never the id.
+ */
+export function chatTitle(org: OrgItem | null | undefined, apiTitle: string | undefined): string {
+  const custom = org?.customTitle?.trim();
+  if (custom) return custom;
+  const fromApi = apiTitle?.trim();
+  if (fromApi) return fromApi;
+  return org ? displayTitle(org) : UNTITLED_CHAT;
 }
 
 /**
@@ -125,8 +145,7 @@ export function canonicalConversationUrl(raw: string): { url: string; fallbackTi
   const head = parts[0];
   const id = parts[1];
   if ((head !== "c" && head !== "chat") || !id || !validConversationId(id)) return null;
-  const short = id.length > 8 ? id.slice(0, 8) : id;
-  return { url: `https://grok.com/${head}/${id}`, fallbackTitle: `Chat ${short}` };
+  return { url: `https://grok.com/${head}/${id}`, fallbackTitle: "" };
 }
 
 export function parseStoreJson(raw: string): OrgStore {
@@ -330,7 +349,7 @@ export function noteChatVisit(
   return mapItem(base, existing.id, (item) => ({
     ...item,
     url: canon.url,
-    title: incoming || item.title || canon.fallbackTitle,
+    title: incoming || (isPlaceholderTitle(item.title) ? "" : item.title),
     lastOpened: now,
   }));
 }

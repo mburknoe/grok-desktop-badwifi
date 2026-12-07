@@ -47,6 +47,7 @@ pub fn run() {
             keyhook::shortcuts_set_capture,
             keyhook::shortcuts_focus_ui,
             usage::account_usage,
+            usage::account_identity,
             commands::updates::update_status,
             commands::updates::update_set_enabled,
             commands::updates::update_set_prerelease,

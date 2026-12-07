@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-identity"
+description = "Enables the account_identity command without any pre-configured scope."
+commands.allow = ["account_identity"]
+
+[[permission]]
+identifier = "deny-account-identity"
+description = "Denies the account_identity command without any pre-configured scope."
+commands.deny = ["account_identity"]

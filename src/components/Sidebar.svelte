@@ -5,12 +5,12 @@
   import SidebarTree from "./SidebarTree.svelte";
   import UsageMeter from "./UsageMeter.svelte";
   import type { UsageVariant } from "../lib/usage/prefs";
-  import { commitChatLayout, loadChatLayout, onChatLayout, type ChatLayoutPrefs } from "../lib/chatLayout";
   import { bindingText, subscribe } from "../lib/shortcutStore";
   import { targetOf, type SideLink, type Target } from "../lib/sidebarNav";
   import { sidebarCommand } from "../lib/sidebarBridge";
   import { accountLinks, fixedLinks } from "../lib/history/model";
   import { historySnapshot, watchHistory } from "../lib/history/runtime";
+  import { loadIdentity, NO_IDENTITY, type AccountIdentity } from "../lib/usage/identity";
 
   let {
     collapsed = $bindable(false),
@@ -30,7 +30,7 @@
     onactivate?: (target: Target, focus: boolean) => void;
   } = $props();
 
-  let layout = $state<ChatLayoutPrefs>(loadChatLayout());
+  let identity = $state<AccountIdentity>({ ...NO_IDENTITY });
   let keys = $state(0);
   let history = $state(historySnapshot());
   const links = $derived(fixedLinks(history.entries));
@@ -43,21 +43,25 @@
         : "unknown",
   );
   const account = $derived(accountLinks(history.entries, session === "signed-in"));
+  // grok.com's settings entry, when its sidebar offers one. The usage figure opens it.
+  const usagePage = $derived(account.find((link) => link.id === "settings" && (link.url || link.clickIndex !== undefined)));
 
   onMount(() => {
-    const stopLayout = onChatLayout((prefs) => (layout = prefs));
     const stopKeys = subscribe(() => keys++);
     const stopHistory = watchHistory(() => (history = historySnapshot()));
+    void loadIdentity().then((next) => (identity = next));
     return () => {
-      stopLayout();
       stopKeys();
       stopHistory();
     };
   });
 
-  let grokSidebarLabel = $derived(
-    layout.hideSidebar ? "Show grok.com sidebar" : "Hide grok.com sidebar",
-  );
+  // A `grok login` after launch shows up the next time the session is confirmed.
+  let lastSession = "unknown";
+  $effect(() => {
+    if (session === "signed-in" && lastSession !== "signed-in") void loadIdentity().then((next) => (identity = next));
+    lastSession = session;
+  });
 
   async function focusSearch() {
     if (collapsed) collapsed = false;
@@ -70,9 +74,6 @@
     if (target) onactivate(target, false);
   }
 
-  function toggleGrokSidebar() {
-    layout = commitChatLayout({ ...layout, hideSidebar: !layout.hideSidebar });
-  }
 
   let toggleTitle = $derived.by(() => {
     keys;
@@ -81,10 +82,6 @@
   let settingsTitle = $derived.by(() => {
     keys;
     return `Settings (${bindingText("view.settings")})`;
-  });
-  let grokTitle = $derived.by(() => {
-    keys;
-    return `${grokSidebarLabel} (${bindingText("sidebar.grok")})`;
   });
 </script>
 
@@ -129,42 +126,40 @@
     </nav>
   {/if}
   <div class="foot">
-    {#if !collapsed}{@render meter()}{/if}
-    <button
-      type="button"
-      class="icon footbtn"
-      onclick={toggleGrokSidebar}
-      aria-label={grokSidebarLabel}
-      title={grokTitle}
-    >
-      <Icon name="sidebar" />
-      {#if !collapsed}<span>{grokSidebarLabel}</span>{/if}
-    </button>
-    <button
-      type="button"
-      class="icon footbtn"
-      class:on={view === "settings"}
-      onclick={ontogglesettings}
-      aria-label="Settings"
-      aria-pressed={view === "settings"}
-      title={settingsTitle}
-    >
-      <Icon name="gear" />
-      {#if !collapsed}<span>Settings</span>{/if}
-    </button>
     {#if collapsed}
+      {@render cog()}
       {@render meter()}
     {:else}
-      <AccountRow {session} links={account} onopen={open} />
+      {@render meter()}
+      <AccountRow {session} name={identity.name} email={identity.email} links={account} onopen={open} trailing={cog} />
     {/if}
   </div>
 </aside>
+
+{#snippet cog()}
+  <!-- F-032: Settings is one click on a cog, as on grok.com's own account row. -->
+  <button
+    type="button"
+    class="icon tool cog"
+    class:on={view === "settings"}
+    onclick={ontogglesettings}
+    aria-label="Settings"
+    aria-pressed={view === "settings"}
+    title={settingsTitle}
+  >
+    <Icon name="gear" />
+  </button>
+{/snippet}
 
 {#snippet meter()}
   {#if usage}
     <div class="usage">
       <!-- A collapsed sidebar is too narrow for a tooltip, so the status line shows it. -->
-      <UsageMeter variant={usage} ontip={collapsed ? onusagetip : undefined} />
+      <UsageMeter
+        variant={usage}
+        ontip={collapsed ? onusagetip : undefined}
+        onopen={usagePage ? () => open(usagePage) : undefined}
+      />
     </div>
   {/if}
 {/snippet}
@@ -194,10 +189,8 @@
   .body { flex: 1; min-height: 0; padding: 4px 10px; overflow: auto; }
   .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 0; }
   .foot { padding: 8px 10px 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
-  .footbtn { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 10px; justify-content: flex-start; padding: 0 10px; }
-  .footbtn span { font-size: 13px; line-height: 16px; font-weight: 525; text-align: left; }
+  .cog { width: 34px; height: 34px; }
   .usage { padding: 6px 10px 2px; }
   .collapsed .foot { align-items: center; padding: 8px 0 12px; }
-  .collapsed .footbtn { width: 34px; justify-content: center; padding: 0; }
   .collapsed .usage { display: flex; justify-content: center; padding: 6px 0 0; }
 </style>

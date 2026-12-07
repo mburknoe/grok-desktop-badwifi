@@ -1,6 +1,7 @@
 // Pure history shaping. Rust validates the page. This only arranges rows for the sidebar.
 import {
   conversationIdFromUrl,
+  chatTitle,
   displayTitle,
   findChat,
   groupItems,
@@ -305,7 +306,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     if (item.kind === "bot") continue;
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
-    const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
+    const title = chatTitle(org, item.title);
     if (history.source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
@@ -313,7 +314,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     if (item.kind === "bot" || !item.starred || hidden.has(item.id)) continue;
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
-    const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
+    const title = chatTitle(org, item.title);
     if (history.source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
@@ -457,7 +458,7 @@ function historyRow(
   if (!item || item.kind === "bot") return null;
   if (pinnedSeen.has(item.id)) return null;
   const org = findChat(store, item.id);
-  const title = org ? displayTitle(org) : item.title || `Chat ${item.id.slice(0, 8)}`;
+  const title = chatTitle(org, item.title);
   const inOrg = !!org && (org.pinned || (!!org.folderId && folderIds.has(org.folderId)));
   if (inOrg && matches(displayTitle(org), query)) return null;
   if (item.starred) return null;
@@ -488,7 +489,7 @@ function toTree(item: OrgItem, byId: Map<string, HistoryItem>): TreeItem {
   const conv = item.kind === "chat" ? (item.url ? conversationIdFromUrl(item.url) : historyId(item.id) ? item.id : null) : null;
   return {
     id: item.id,
-    title: displayTitle(item),
+    title: item.kind === "chat" ? chatTitle(item, conv ? byId.get(conv)?.title : undefined) : displayTitle(item),
     kind: item.kind,
     url: item.url,
     starred: conv ? byId.get(conv)?.starred === true : false,

@@ -14,13 +14,23 @@ import {
   setItemColor,
   setPinned,
   syncTerminal,
+  chatTitle,
+  isPlaceholderTitle,
 } from "../src/lib/org/model.ts";
 
 const chatUrl = "https://grok.com/c/59d01701-c1f2-4abc-8def-0123456789ab";
 const leaked = canonicalConversationUrl(`${chatUrl}?sso=secret&token=abc#frag`);
 assert.ok(leaked);
 assert.equal(leaked.url, chatUrl);
-assert.equal(leaked.fallbackTitle, "Chat 59d01701");
+// F-032: no stand-in "Chat <id>" title. A chat without a title reads "New chat".
+assert.equal(leaked.fallbackTitle, "");
+assert.equal(isPlaceholderTitle("Chat 59d01701"), true);
+assert.equal(isPlaceholderTitle("Chat about cats"), false);
+const stale = { id: "59d01701-c1f2-4abc-8def-0123456789ab", kind: "chat" as const, title: "Chat 59d01701", url: chatUrl, pinned: false };
+assert.equal(displayTitle(stale), "New chat");
+assert.equal(chatTitle(stale, "Dodge Ram antifreeze"), "Dodge Ram antifreeze");
+assert.equal(chatTitle({ ...stale, customTitle: "Mine" }, "Dodge Ram antifreeze"), "Mine");
+assert.equal(chatTitle(undefined, ""), "New chat");
 assert.equal(JSON.stringify(leaked).includes("secret"), false);
 
 assert.equal(canonicalConversationUrl("https://grok.com/"), null);

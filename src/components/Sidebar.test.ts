@@ -76,9 +76,14 @@ describe("sidebar", () => {
 
 describe("account row", () => {
   it("shows supplied display fields, and nothing personal without them", () => {
-    render(AccountRow, { session: "signed-in", name: "Sample Person", plan: "Sample plan" });
+    render(AccountRow, { session: "signed-in", name: "Sample Person", email: "sample@example.com" });
     expect(screen.getByText("SP")).toBeTruthy();
-    expect(screen.getByText("Sample plan")).toBeTruthy();
+    expect(screen.getByText("Sample Person")).toBeTruthy();
+    cleanup();
+    // Signed out of grok.com: the CLI name is not shown for the pane's account.
+    render(AccountRow, { session: "signed-out", name: "Sample Person" });
+    expect(screen.queryByText("Sample Person")).toBeNull();
+    expect(screen.getByText("Not signed in")).toBeTruthy();
     cleanup();
     render(AccountRow, { session: "signed-in" });
     expect(screen.getByText("grok.com account")).toBeTruthy();

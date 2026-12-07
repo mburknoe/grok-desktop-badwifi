@@ -631,7 +631,7 @@
         if (event.key === "Enter") event.preventDefault();
       }}
     >
-      <span class="bar" style:background={labelVar(item.color)}></span>
+      {#if item.color}<span class="bar" style:background={labelVar(item.color)}></span>{/if}
       {#if editingId === item.id}
         <input
           class="rename"
@@ -649,7 +649,7 @@
           onblur={() => commitRename(item.id)}
         />
       {:else}
-        <span class="title">{displayTitle(item)}</span>
+        <span class="title">{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
         {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
         {#if item.kind === "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
@@ -686,7 +686,6 @@
         if (event.key === "Enter") event.preventDefault();
       }}
     >
-      <span class="bar" style:background={labelVar(undefined)}></span>
       <span class="title">{row.label}</span>
       {#if row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
       <button
@@ -721,7 +720,7 @@
         if (event.key === "Enter") event.preventDefault();
       }}
     >
-      <span class="bar" style:background={labelVar(folder.color)}></span>
+      {#if folder.color}<span class="bar" style:background={labelVar(folder.color)}></span>{/if}
       {#if renamingFolderId === folder.id}
         <input
           class="rename"
@@ -792,7 +791,12 @@
 {/snippet}
 
 <style>
-  .tree { display: flex; flex-direction: column; min-width: 0; }
+  .tree {
+    display: flex; flex-direction: column; gap: 1px; min-width: 0;
+    --row-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+    --row-active: color-mix(in srgb, var(--ink) 11%, transparent);
+    --radius-row: 12px;
+  }
   .navrow {
     display: flex;
     align-items: center;
@@ -811,7 +815,8 @@
     line-height: 20px;
     font-weight: 425;
   }
-  .navrow.tall { min-height: 32px; flex: none; gap: 10px; padding: 0 10px; }
+  /* F-032: rows match grok.com's: 36px, rounded box on hover, a firmer box on the open one. */
+  .navrow.tall { min-height: 36px; flex: none; gap: 10px; padding: 0 12px; border-radius: var(--radius-row); }
   .navrow .label {
     flex: 1;
     min-width: 0;
@@ -823,7 +828,7 @@
     min-height: 28px;
     flex: none;
     margin: 12px 0 0;
-    padding: 0 10px;
+    padding: 0 12px;
     font-size: 13px;
     line-height: 16px;
     font-weight: 650;
@@ -836,7 +841,7 @@
     font-weight: 425;
     color: var(--ink-tertiary);
   }
-  .navrow.primary { min-height: 34px; flex: none; gap: 10px; padding: 0 10px; color: var(--ink); font-weight: 525; }
+  .navrow.primary { min-height: 36px; flex: none; gap: 10px; padding: 0 12px; border-radius: var(--radius-row); color: var(--ink); font-weight: 525; }
   .navrow.primary :global(svg) { color: var(--ink-secondary); }
   .navrow.more-row { font-size: 13px; color: var(--ink-tertiary); }
   .navrow.cta {
@@ -893,6 +898,8 @@
   .folder[data-slot="5"] { color: var(--avatar-5); background: none; }
   .folder[data-slot="6"] { color: var(--avatar-6); background: none; }
   .navrow:hover, .navrow.on { color: var(--ink); }
+  .navrow.tall:hover, .navrow.primary:hover { background: var(--row-hover); }
+  .navrow.tall.on { background: var(--row-active); }
   .navrow.on { font-weight: 525; }
   .navrow:focus, .hitrow:focus { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .folder-draft { margin: 8px 0 4px; }
@@ -932,15 +939,16 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 32px;
+    min-height: 36px;
     position: relative;
     margin: 0;
-    padding: 0 10px;
-    border-radius: var(--radius-control);
+    padding: 0 12px;
+    border-radius: var(--radius-row);
     color: var(--ink-secondary);
     cursor: pointer;
   }
-  .row.on { background: var(--pane); }
+  .row:hover { background: var(--row-hover); }
+  .row.on { background: var(--row-active); }
   .pin {
     flex: none;
     display: grid;

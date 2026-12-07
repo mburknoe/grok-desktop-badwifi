@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { formatAccount, formatSession, limitUsedUp, normalizeAccount, type AccountUsage } from "../src/lib/usage/format.ts";
 import { usageModeFrom, usageVariant } from "../src/lib/usage/prefs.ts";
 import { presentTool } from "../src/lib/terminal/toolCard.ts";
+import { toSegmented } from "../src/lib/usage/segments.ts";
+import { initialsOf, normalizeIdentity } from "../src/lib/usage/identity.ts";
 
 const week: AccountUsage = {
   state: "ok",
@@ -131,5 +133,23 @@ const broken = presentTool({
 assert.equal(broken.title, "Tool");
 assert.equal(broken.status, "running");
 assert.equal(broken.body, "{not-json");
+
+// F-032: an unrecognised product carries grok.com's own name; free text is dropped.
+const named = normalizeAccount({
+  state: "ok", used: 100, limit: 100, remaining: 0, resetAt: null,
+  breakdown: [
+    { product: "build", percent: 41 },
+    { product: "other", name: "Grok Voice", percent: 50 },
+    { product: "other", name: "<b>x</b>", percent: 9 },
+  ],
+});
+const bar = toSegmented(named);
+assert.ok(bar);
+assert.deepEqual(bar.segments.map((s) => s.label), ["Grok Build", "Grok Voice", "Other"]);
+
+assert.deepEqual(normalizeIdentity({ name: " Ada\u0007 Lovelace ", email: "ada@example.com", token: "x" }), { name: "Ada Lovelace", email: "ada@example.com" });
+assert.deepEqual(normalizeIdentity({ name: 3, email: "<x>" }), { name: "", email: "" });
+assert.equal(initialsOf("Michael Burk"), "MB");
+assert.equal(initialsOf(""), "");
 
 console.log("usage bar checks ok");

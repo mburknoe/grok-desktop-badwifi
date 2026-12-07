@@ -28,6 +28,7 @@ fn main() {
                 "shortcuts_set_capture",
                 "shortcuts_focus_ui",
                 "account_usage",
+                "account_identity",
                 "update_status",
                 "update_set_enabled",
                 "update_set_prerelease",

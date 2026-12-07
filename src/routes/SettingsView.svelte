@@ -197,7 +197,7 @@
       <div class="copy">
         <div class="name" id="gd-hide-sidebar">Hide grok.com sidebar</div>
         <p class="hint">
-          New chat, search, history, and grok.com settings stay on that sidebar. Show it from the button in ours.
+          Our sidebar already has its chats, projects and account entries. Turn this off to see grok.com's own sidebar too. A shortcut for it is under Shortcuts.
         </p>
       </div>
       <button

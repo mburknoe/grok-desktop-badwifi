@@ -1,22 +1,28 @@
 <script lang="ts">
-  // Public display fields only. The app has no source for a name or plan yet,
-  // so without them the row says what history has shown about the session.
+  // Public display fields only. F-032: the name and email come from the grok
+  // CLI login (Rust reads just those two fields), and the face shows the
+  // initials, as grok.com's own account button does. Without a name the row
+  // says what history has shown about the session.
   // F-024: the row opens a menu with Files and grok.com's account entries.
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import type { SideLink } from "../lib/sidebarNav";
+  import { initialsOf } from "../lib/usage/identity";
 
   let {
     session = "unknown",
     name = "",
-    plan = "",
+    email = "",
     links = [],
     onopen = () => {},
+    trailing,
   }: {
     session?: "signed-in" | "signed-out" | "unknown";
     name?: string;
-    plan?: string;
+    email?: string;
     links?: SideLink[];
     onopen?: (link: SideLink) => void;
+    /** Drawn at the right end of the row, outside the menu button (the Settings cog). */
+    trailing?: Snippet;
   } = $props();
 
   let open = $state(false);
@@ -56,13 +62,13 @@
     if (open && root && !root.contains(event.target as Node)) open = false;
   }
 
-  const title = $derived(name || (session === "signed-out" ? "Not signed in" : "grok.com account"));
+  // Signed out of grok.com wins over a CLI name: the pane is what the row is about.
+  const shownName = $derived(session === "signed-out" ? "" : name);
+  const title = $derived(shownName || (session === "signed-out" ? "Not signed in" : "grok.com account"));
   const detail = $derived(
-    plan || (session === "signed-out" ? "Sign in on grok.com" : session === "signed-in" ? "Signed in" : ""),
+    shownName ? "" : session === "signed-out" ? "Sign in on grok.com" : session === "signed-in" ? "Signed in" : "",
   );
-  const initials = $derived(
-    name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join(""),
-  );
+  const initials = $derived(initialsOf(shownName));
 </script>
 
 <svelte:window onclick={onWindowClick} />
@@ -71,11 +77,18 @@
 {#if open && links.length > 0}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="menu" role="menu" aria-label="grok.com account" tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
+    {#if shownName}
+      <div class="ident">
+        <div class="name">{shownName}</div>
+        {#if email}<div class="plan">{email}</div>{/if}
+      </div>
+    {/if}
     {#each links as link (link.id)}
       <button type="button" role="menuitem" onclick={() => pick(link)}>{link.label}</button>
     {/each}
   </div>
 {/if}
+<div class="line">
 <button
   type="button"
   class="acct"
@@ -98,12 +111,17 @@
     {#if detail}<div class="plan">{detail}</div>{/if}
   </div>
 </button>
+{@render trailing?.()}
+</div>
 </div>
 
 <style>
   .wrap { position: relative; margin-top: 4px; border-top: 1px solid var(--border); padding-top: 4px; }
+  .line { display: flex; align-items: center; gap: 4px; }
+  .ident { padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .ident .name { font-size: 14px; line-height: 20px; }
   .acct {
-    display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 10px;
+    display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 40px; padding: 0 10px;
     font: inherit; color: var(--ink); text-align: left; background: none; border: 0;
     border-radius: var(--radius-control); cursor: pointer;
   }

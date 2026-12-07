@@ -30,6 +30,7 @@
     "allow-shortcuts-set-capture",
     "allow-shortcuts-focus-ui",
     "allow-account-usage",
+    "allow-account-identity",
     "allow-update-status",
     "allow-update-set-enabled",
     "allow-update-set-prerelease",

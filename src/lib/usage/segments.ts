@@ -13,7 +13,7 @@ const PRODUCTS: Record<ProductKey, Omit<UsageSegment, "pct">> = {
   chat: { label: "Grok Chat", description: "conversations with Grok", colorToken: "--usage-chat" },
   imagine: { label: "Imagine", description: "image and video generation", colorToken: "--usage-imagine" },
   appBuilder: { label: "App Builder", description: "apps built with Grok", colorToken: "--usage-app" },
-  other: { label: "Other", description: "products this app does not recognise yet", colorToken: "--usage-other" },
+  other: { label: "Other", description: "smaller products grok.com reports together", colorToken: "--usage-other" },
 };
 
 export function percentLabel(pct: number): string {
@@ -25,7 +25,11 @@ export function toSegmented(usage: AccountUsage): { total: number; segments: Usa
   const { state, used, limit } = usage;
   if (state !== "ok" || used === null || limit === null || limit <= 0 || used < 0) return null;
   const total = Math.min(100, (used / limit) * 100);
-  const segments = (usage.breakdown ?? []).map((share) => ({ ...PRODUCTS[share.product], pct: share.percent }));
+  const segments = (usage.breakdown ?? []).map((share) =>
+    share.name
+      ? { label: share.name, description: "as grok.com names it", colorToken: "--usage-other", pct: share.percent }
+      : { ...PRODUCTS[share.product], pct: share.percent },
+  );
   if (segments.length === 0 && total > 0) {
     segments.push({ label: "Total used", pct: total, description: "no per-product breakdown reported", colorToken: "--usage-total" });
   }

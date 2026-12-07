@@ -15,6 +15,8 @@ export interface AccountUsage {
 
 export interface ProductShare {
   product: ProductKey;
+  /** Only on "other": grok.com's own product name, made readable in Rust. */
+  name?: string;
   percent: number;
 }
 
@@ -46,7 +48,10 @@ function cleanBreakdown(value: unknown): ProductShare[] {
     const product = PRODUCT_KEYS.find((key) => key === entry?.product);
     const percent = num(entry?.percent);
     if (!product || percent === null || percent <= 0 || percent > 100) return [];
-    out.push({ product, percent });
+    const name = product === "other" && typeof entry?.name === "string" && /^[A-Za-z0-9 ]{2,48}$/.test(entry.name)
+      ? entry.name
+      : undefined;
+    out.push(name ? { product, name, percent } : { product, percent });
   }
   return out;
 }

@@ -20,6 +20,8 @@ const TTL: Duration = Duration::from_secs(5 * 60);
 /// Even a forced refresh reuses a figure this fresh, so focus and click
 /// bursts cannot start back-to-back network calls.
 const FORCE_FLOOR: Duration = Duration::from_secs(30);
+/// How long a non-figure ("unavailable", "not signed in") is reused without force.
+const MISS_TTL: Duration = Duration::from_secs(15);
 
 const STATE_OK: &str = "ok";
 const STATE_UNAVAILABLE: &str = "unavailable";
@@ -37,10 +39,14 @@ pub struct AccountUsage {
     pub breakdown: Vec<ProductShare>,
 }
 
-/// `product` is one of our fixed keys, never text copied from the response.
+/// `product` is one of our fixed keys. For "other", `name` is the product's
+/// wire name made readable ("GrokVoice" -> "Grok Voice"), and only when that
+/// name is a short identifier; anything else stays nameless and pooled.
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct ProductShare {
     pub product: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub percent: f64,
 }
 
@@ -322,15 +328,89 @@ const PRODUCTS: [(&str, &str); 4] = [
     ("GrokAppBuilder", "appBuilder"),
 ];
 
+/// At most this many unknown products get their own named share. The rest pool as "Other".
+const MAX_NAMED_OTHER: usize = 3;
+
+/// Our key for a wire product name. Exact names first, then the same names in
+/// other spellings ("PRODUCT_GROK_CHAT", "grok-chat", "Chat").
+fn product_key(name: &str) -> Option<&'static str> {
+    if let Some((_, key)) = PRODUCTS.iter().find(|(wire, _)| *wire == name) {
+        return Some(key);
+    }
+    let mut flat: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+    for prefix in ["product", "grok"] {
+        if let Some(rest) = flat.strip_prefix(prefix) {
+            flat = rest.to_string();
+        }
+    }
+    match flat.as_str() {
+        "build" | "buildcli" | "cli" | "code" => Some("build"),
+        "chat" | "webchat" | "chatweb" => Some("chat"),
+        "imagine" | "image" | "images" => Some("imagine"),
+        "appbuilder" | "apps" => Some("appBuilder"),
+        _ => None,
+    }
+}
+
+/// "GrokVoice" -> "Grok Voice", "GROK_TASKS" -> "Grok Tasks". None for anything
+/// that is not a short identifier, so free text from the response never reaches the UI.
+fn readable_product(name: &str) -> Option<String> {
+    let ok = (2..=40).contains(&name.len())
+        && name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if !ok {
+        return None;
+    }
+    let trimmed = name.strip_prefix("PRODUCT_").unwrap_or(name);
+    let mut words: Vec<String> = Vec::new();
+    for part in trimmed.split('_').filter(|p| !p.is_empty()) {
+        let chars: Vec<char> = part.chars().collect();
+        let mut word = String::new();
+        for (i, c) in chars.iter().enumerate() {
+            let split = i > 0
+                && c.is_ascii_uppercase()
+                && (chars[i - 1].is_ascii_lowercase() || chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase()) && chars[i - 1].is_ascii_uppercase());
+            if split && !word.is_empty() {
+                words.push(std::mem::take(&mut word));
+            }
+            word.push(*c);
+        }
+        if !word.is_empty() {
+            words.push(word);
+        }
+    }
+    let words: Vec<String> = words
+        .into_iter()
+        .map(|w| {
+            if w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase()) && w.len() > 3 {
+                let mut out = w[..1].to_string();
+                out.push_str(&w[1..].to_ascii_lowercase());
+                out
+            } else {
+                w
+            }
+        })
+        .collect();
+    let text = words.join(" ");
+    if text.is_empty() || text.len() > 48 {
+        None
+    } else {
+        Some(text)
+    }
+}
+
 /// `config.productUsage` as shares of `total`. All or nothing: a malformed entry,
 /// or shares that do not add up to the total (within 1 point), drop the whole
 /// breakdown. An entry without a percent is skipped (proto3 omits zero), and the
-/// sum check still has to pass. Unknown products are pooled as "other".
+/// sum check still has to pass. Known products are matched in any spelling;
+/// up to three unknown ones keep a readable name, the rest pool as "Other".
 fn breakdown_from(config: &serde_json::Map<String, Value>, total: f64) -> Vec<ProductShare> {
     let Some(entries) = config.get("productUsage").and_then(Value::as_array) else {
         return Vec::new();
     };
-    let mut sums = [0.0_f64; PRODUCTS.len() + 1];
+    let mut known = [0.0_f64; PRODUCTS.len()];
+    let mut named: Vec<(String, f64)> = Vec::new();
+    let mut pooled = 0.0_f64;
     for entry in entries {
         let Some(name) = entry.get("product").and_then(Value::as_str) else {
             return Vec::new();
@@ -341,20 +421,41 @@ fn breakdown_from(config: &serde_json::Map<String, Value>, total: f64) -> Vec<Pr
         let Some(percent) = loose_f64(raw).filter(|p| (0.0..=100.0).contains(p)) else {
             return Vec::new();
         };
-        let slot = PRODUCTS.iter().position(|(wire, _)| *wire == name).unwrap_or(PRODUCTS.len());
-        sums[slot] += percent;
+        if let Some(key) = product_key(name) {
+            let slot = PRODUCTS.iter().position(|(_, k)| *k == key).unwrap_or(0);
+            known[slot] += percent;
+        } else if let Some(label) = readable_product(name) {
+            match named.iter_mut().find(|(l, _)| *l == label) {
+                Some(hit) => hit.1 += percent,
+                None => named.push((label, percent)),
+            }
+        } else {
+            pooled += percent;
+        }
     }
-    if (sums.iter().sum::<f64>() - total).abs() > 1.0 {
+    let sum = known.iter().sum::<f64>() + named.iter().map(|(_, p)| p).sum::<f64>() + pooled;
+    if (sum - total).abs() > 1.0 {
         return Vec::new();
     }
-    PRODUCTS
+    named.retain(|(_, p)| *p > 0.0);
+    named.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    while named.len() > MAX_NAMED_OTHER {
+        if let Some((_, p)) = named.pop() {
+            pooled += p;
+        }
+    }
+    let mut out: Vec<ProductShare> = PRODUCTS
         .iter()
         .map(|(_, key)| *key)
-        .chain(["other"])
-        .zip(sums)
+        .zip(known)
         .filter(|(_, percent)| *percent > 0.0)
-        .map(|(product, percent)| ProductShare { product, percent })
-        .collect()
+        .map(|(product, percent)| ProductShare { product, name: None, percent })
+        .collect();
+    out.extend(named.into_iter().map(|(label, percent)| ProductShare { product: "other", name: Some(label), percent }));
+    if pooled > 0.0 {
+        out.push(ProductShare { product: "other", name: None, percent: pooled });
+    }
+    out
 }
 
 /// Pull used / limit / reset out of a billing body. Anything else is dropped.
@@ -549,7 +650,10 @@ fn consider_cache(stored_at: Option<Instant>, value: Option<&AccountUsage>, forc
     // "unavailable" retry at once, so "run grok login, then click" works.
     let good = value.is_some_and(|v| v.state == STATE_OK);
     let ttl = match (force, good) {
-        (false, _) => ttl,
+        (false, true) => ttl,
+        // A failed fetch (bad Wi-Fi at launch, curl timeout) is retried soon,
+        // instead of holding "unavailable" for the full five minutes.
+        (false, false) => ttl.min(MISS_TTL),
         (true, true) => ttl.min(FORCE_FLOOR),
         (true, false) => return None,
     };
@@ -602,6 +706,100 @@ pub async fn account_usage(force: bool) -> AccountUsage {
     tauri::async_runtime::spawn_blocking(move || account_usage_blocking(force))
         .await
         .unwrap_or_else(|_| unavailable())
+}
+
+/// Name and email from the CLI login, for the sidebar account row. No token,
+/// ids or other fields are read out, and nothing touches the network.
+#[derive(Clone, Debug, Serialize, PartialEq, Default)]
+pub struct AccountIdentity {
+    pub name: Option<String>,
+    pub email: Option<String>,
+}
+
+fn clean_name(raw: Option<&str>) -> Option<String> {
+    let text: String = raw?.chars().filter(|c| !c.is_control()).collect::<String>();
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        return None;
+    }
+    Some(text.chars().take(60).collect())
+}
+
+fn clean_email(raw: Option<&str>) -> Option<String> {
+    let text = raw?.trim();
+    let ok = (3..=120).contains(&text.len())
+        && text.matches('@').count() == 1
+        && !text.starts_with('@')
+        && !text.ends_with('@')
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c));
+    ok.then(|| text.to_string())
+}
+
+/// The same login entry the usage fetch would pick, expired or not: a name
+/// does not expire with the token.
+fn identity_from(value: &Value) -> AccountIdentity {
+    let Some(root) = value.as_object() else {
+        return AccountIdentity::default();
+    };
+    let mut best: Option<(bool, &str, &serde_json::Map<String, Value>)> = None;
+    for (scope, entry) in root {
+        let Some(map) = entry.as_object() else {
+            continue;
+        };
+        if !map.get("key").and_then(Value::as_str).is_some_and(token_ok) {
+            continue;
+        }
+        let legacy = legacy_scope(scope);
+        let sort = map
+            .get("expires_at")
+            .and_then(Value::as_str)
+            .or_else(|| map.get("create_time").and_then(Value::as_str))
+            .unwrap_or("");
+        let replace = match &best {
+            None => true,
+            Some((cur_legacy, cur_sort, _)) => (!legacy && *cur_legacy) || (legacy == *cur_legacy && sort > *cur_sort),
+        };
+        if replace {
+            best = Some((legacy, sort, map));
+        }
+    }
+    let Some((_, _, map)) = best else {
+        return AccountIdentity::default();
+    };
+    let field = |key: &str| map.get(key).and_then(Value::as_str);
+    let first = clean_name(field("first_name"));
+    let last = clean_name(field("last_name"));
+    let name = match (first, last) {
+        (Some(f), Some(l)) => clean_name(Some(&format!("{f} {l}"))),
+        (Some(f), None) => Some(f),
+        (None, Some(l)) => Some(l),
+        (None, None) => clean_name(field("name")),
+    };
+    AccountIdentity { name, email: clean_email(field("email")) }
+}
+
+fn read_identity(path: &Path) -> AccountIdentity {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return AccountIdentity::default();
+    };
+    if !meta.is_file() || meta.len() > MAX_AUTH_BYTES {
+        return AccountIdentity::default();
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return AccountIdentity::default();
+    };
+    match serde_json::from_slice::<Value>(&bytes) {
+        Ok(value) => identity_from(&value),
+        Err(_) => AccountIdentity::default(),
+    }
+}
+
+/// Async for the same reason as `account_usage`: no file read on the main thread.
+#[tauri::command]
+pub async fn account_identity() -> AccountIdentity {
+    tauri::async_runtime::spawn_blocking(|| read_identity(&auth_path_from_env()))
+        .await
+        .unwrap_or_default()
 }
 
 /// One fetch at a time. A caller that waited on the lock finds the figure the
@@ -718,6 +916,55 @@ mod tests {
 
     fn shares(body: &str) -> Vec<(&'static str, f64)> {
         parse_billing_body(body).breakdown.iter().map(|s| (s.product, s.percent)).collect()
+    }
+
+    fn named(body: &str) -> Vec<(&'static str, Option<String>, f64)> {
+        parse_billing_body(body).breakdown.into_iter().map(|s| (s.product, s.name, s.percent)).collect()
+    }
+
+    #[test]
+    fn identity_is_name_and_email_only() {
+        let body = format!(
+            r#"{{"https://auth.x.ai::client":{{"key":"{SECRET}","expires_at":"2000-01-01T00:00:00Z","first_name":"Ada\u0007","last_name":" Lovelace ","email":"ada@example.com","user_id":"u-123"}}}}"#
+        );
+        let value: Value = serde_json::from_str(&body).unwrap();
+        let who = identity_from(&value);
+        assert_eq!(who.name.as_deref(), Some("Ada Lovelace"));
+        assert_eq!(who.email.as_deref(), Some("ada@example.com"));
+        let text = serde_json::to_string(&who).unwrap();
+        assert!(!text.contains(SECRET) && !text.contains("u-123"));
+        assert_eq!(clean_email(Some("not an email")), None);
+        assert_eq!(identity_from(&serde_json::json!({})), AccountIdentity::default());
+    }
+
+    #[test]
+    fn unknown_products_keep_a_readable_name() {
+        let body = r#"{"config":{"creditUsagePercent":100,"productUsage":[{"product":"GrokBuild","usagePercent":41},{"product":"GrokVoiceMode","usagePercent":50},{"product":"PRODUCT_GROK_TASKS","usagePercent":9}]}}"#;
+        assert_eq!(
+            named(body),
+            [
+                ("build", None, 41.0),
+                ("other", Some("Grok Voice Mode".to_string()), 50.0),
+                ("other", Some("Grok Tasks".to_string()), 9.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn known_products_match_in_other_spellings() {
+        let body = r#"{"config":{"creditUsagePercent":10,"productUsage":[{"product":"PRODUCT_GROK_CHAT","usagePercent":4},{"product":"grok-imagine","usagePercent":3},{"product":"Chat","usagePercent":3}]}}"#;
+        assert_eq!(shares(body), [("chat", 7.0), ("imagine", 3.0)]);
+    }
+
+    #[test]
+    fn many_unknown_products_pool_after_three() {
+        let body = r#"{"config":{"creditUsagePercent":10,"productUsage":[{"product":"Aa","usagePercent":4},{"product":"Bb","usagePercent":3},{"product":"Cc","usagePercent":2},{"product":"Dd","usagePercent":1}]}}"#;
+        let got = named(body);
+        assert_eq!(got.len(), 4);
+        assert_eq!(got[3], ("other", None, 1.0));
+        assert_eq!(readable_product("has space"), None);
+        assert_eq!(readable_product(&"A".repeat(41)), None);
+        assert_eq!(readable_product("GrokAPI").as_deref(), Some("Grok API"));
     }
 
     #[test]
@@ -840,6 +1087,14 @@ mod tests {
         });
         assert_eq!(garbage.state, "unavailable");
         assert_omits(&render(&garbage));
+    }
+
+    #[test]
+    fn a_miss_is_only_reused_briefly() {
+        let at = Instant::now();
+        let miss = unavailable();
+        assert!(consider_cache(Some(at), Some(&miss), false, at + Duration::from_secs(14), TTL).is_some());
+        assert!(consider_cache(Some(at), Some(&miss), false, at + Duration::from_secs(16), TTL).is_none());
     }
 
     #[test]

@@ -157,7 +157,7 @@ function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?:
     kind: "item",
     section: "chats",
     depth,
-    label: item.title || (item.kind === "terminal" ? "New session" : "Chat"),
+    label: item.title || (item.kind === "terminal" ? "New session" : "New chat"),
     parentKey,
     itemId: item.id,
     itemKind: item.kind,
