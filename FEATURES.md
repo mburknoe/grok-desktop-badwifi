@@ -322,6 +322,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-035.md`. Merged. Copy reads grok.com's DOM with guessed selectors; needs Mike's signed-in check.
 - **Updated**: 2026-12-07
 
+## F-036 Terminal sessions: sidebar list, persistence, names, clean transcript
+- **Status**: in progress
+- **Owner**: Claude Code (Herdr worker f036)
+- **Desc**: Terminal sessions show in the sidebar Terminal section with their name, survive an app restart and reopen with their history, and can be renamed and deleted. Agent stderr/log lines stop appearing in the transcript, and agent messages render markdown (bold, code, lists).
+- **Human**: Mike, 2026-12-07 (Windows): "terminal sessions are not persistent and not being named in the app". The Terminal header showed "Identify current Windows version", but the sidebar Terminal section listed only New session.
+- **Architect**: Task: `tasks/F-036.md`. Related: F-034 (done) moved unpinned sessions under Terminal on Linux; F-041 (todo) will give sessions hub IDs, so keep IDs stable.
+- **Updated**: 2026-12-07
+
 ## F-040 Multi-agent Terminal
 - **Status**: todo
 - **Owner**: unassigned
