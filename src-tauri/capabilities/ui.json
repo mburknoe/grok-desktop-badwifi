@@ -14,6 +14,8 @@
     "allow-terminal-store-save",
     "allow-terminal-default-cwd",
     "allow-terminal-cli-found",
+    "allow-terminal-cli-path-get",
+    "allow-terminal-cli-path-set",
     "allow-chat-apply-layout",
     "allow-chat-apply-theme",
     "allow-chat-focus-composer",

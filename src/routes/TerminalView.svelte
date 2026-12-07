@@ -28,12 +28,13 @@
   let scroller: HTMLDivElement | undefined = $state();
 
   const busy = $derived(session?.phase === "busy" || session?.phase === "starting");
-  const locked = $derived(
-    !session || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
-  );
-  const empty = $derived(!session || session.blocks.length === 0);
   // Say up front when the CLI is missing, not only after the first Send.
   let cliMissing = $state(false);
+  const locked = $derived(
+    !session ||
+      (session.phase === "draft" && cliMissing) || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
+  );
+  const empty = $derived(!session || session.blocks.length === 0);
   const drafting = $derived(session?.phase === "draft");
 
   $effect(() => {
@@ -126,7 +127,7 @@
         {#if session.note}
           <p class="status">{session.note}</p>
         {:else if drafting && cliMissing}
-          <p class="status">grok is not on PATH. Install it, then run `grok login` in a terminal.</p>
+          <p class="status">grok CLI not found. Install it, or set its path in Settings &gt; Terminal.</p>
         {/if}
         {#if permission}
           <article class="tool ask">

@@ -51,6 +51,74 @@ pub fn find_grok_in_path(path: &OsStr) -> Result<PathBuf, String> {
     Err("grok is not on PATH".into())
 }
 
+/// Optional user-chosen grok binary (F-029), kept in the app config dir.
+pub const CLI_STORE: &str = "grok-cli.json";
+const MAX_CLI_STORE: u64 = 4096;
+
+/// A user-chosen CLI path: absolute, an existing file, and directly executable.
+/// On Windows only `.exe` (never a `.cmd`/`.bat` shim, which would go through
+/// `cmd.exe`). On Unix the file must carry an execute bit.
+pub fn validate_cli_path(raw: &str) -> Result<PathBuf, String> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.len() > 1024 || raw.chars().any(char::is_control) {
+        return Err("Not a usable path.".into());
+    }
+    let path = Path::new(raw);
+    if !path.is_absolute() {
+        return Err("Use a full path, starting from the drive or /.".into());
+    }
+    let meta = std::fs::metadata(path).map_err(|_| "No file at that path.".to_string())?;
+    if !meta.is_file() {
+        return Err("That path is a folder, not the grok program.".into());
+    }
+    #[cfg(windows)]
+    {
+        let ext = path.extension().and_then(OsStr::to_str).unwrap_or("").to_ascii_lowercase();
+        if ext != "exe" {
+            return Err("Pick grok.exe. Script shims (.cmd, .bat) are not run.".into());
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o111 == 0 {
+            return Err("That file is not executable.".into());
+        }
+    }
+    Ok(path.to_path_buf())
+}
+
+fn cli_store(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join(CLI_STORE))
+}
+
+/// The saved CLI path, or "" when none is set or the file is unreadable.
+pub fn parse_cli_store(body: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("path").and_then(|p| p.as_str()).map(str::to_string))
+        .filter(|p| p.len() <= 1024)
+        .unwrap_or_default()
+}
+
+fn saved_cli_path(app: &AppHandle) -> String {
+    let Some(file) = cli_store(app) else { return String::new() };
+    match std::fs::metadata(&file) {
+        Ok(meta) if meta.len() <= MAX_CLI_STORE => {}
+        _ => return String::new(),
+    }
+    std::fs::read_to_string(&file).map(|body| parse_cli_store(&body)).unwrap_or_default()
+}
+
+/// The saved path when one is set (and still valid), else PATH.
+pub fn resolve_grok(app: &AppHandle) -> Result<PathBuf, String> {
+    let saved = saved_cli_path(app);
+    if saved.is_empty() {
+        return find_grok();
+    }
+    validate_cli_path(&saved).map_err(|_| "grok CLI path in Settings is not usable".to_string())
+}
+
 pub fn find_grok() -> Result<PathBuf, String> {
     match std::env::var_os("PATH") {
         Some(path) => find_grok_in_path(&path),
@@ -267,8 +335,32 @@ fn home_dir() -> Result<String, String> {
 
 /// Whether the grok CLI is on PATH, so the Terminal can say so before the first Send.
 #[tauri::command]
-pub fn terminal_cli_found() -> bool {
-    find_grok().is_ok()
+pub fn terminal_cli_found(app: AppHandle) -> bool {
+    resolve_grok(&app).is_ok()
+}
+
+/// Settings > Terminal: the saved grok CLI path ("" = search PATH).
+#[tauri::command]
+pub fn terminal_cli_path_get(app: AppHandle) -> String {
+    saved_cli_path(&app)
+}
+
+/// Save or clear the grok CLI path. Returns the stored value, or a short reason.
+#[tauri::command]
+pub fn terminal_cli_path_set(app: AppHandle, path: String) -> Result<String, String> {
+    let trimmed = path.trim();
+    let value = if trimmed.is_empty() {
+        String::new()
+    } else {
+        validate_cli_path(trimmed)?.to_string_lossy().into_owned()
+    };
+    let file = cli_store(&app).ok_or_else(|| "No settings folder.".to_string())?;
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|_| "Could not save.".to_string())?;
+    }
+    let body = serde_json::json!({ "path": value }).to_string();
+    std::fs::write(&file, body).map_err(|_| "Could not save.".to_string())?;
+    Ok(value)
 }
 
 #[tauri::command]
@@ -279,7 +371,7 @@ pub fn terminal_default_cwd() -> Result<String, String> {
 #[tauri::command]
 pub fn terminal_open(app: AppHandle, state: tauri::State<Supervisor>, cwd: String) -> Result<String, String> {
     let dir = validate_cwd(&cwd)?;
-    let bin = find_grok()?;
+    let bin = resolve_grok(&app)?;
     let mut cmd = Command::new(&bin);
     cmd.args(GROK_ARGS);
     cmd.current_dir(&dir);
@@ -495,6 +587,43 @@ mod tests {
         let found = find_grok_in_path(dir.as_os_str()).unwrap();
         assert_eq!(found, real);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cli_path_must_be_an_absolute_executable_file() {
+        let dir = std::env::temp_dir().join(format!("gd-f029-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(validate_cli_path("").is_err());
+        assert!(validate_cli_path("grok").is_err());
+        assert!(validate_cli_path("/bin/gr\nok").is_err());
+        assert!(validate_cli_path(&format!("{}\n", dir.display())).is_err());
+        assert!(validate_cli_path(&dir.to_string_lossy()).is_err());
+        assert!(validate_cli_path(&dir.join("missing").to_string_lossy()).is_err());
+        let shim = dir.join("grok.cmd");
+        std::fs::write(&shim, b"@echo off\r\n").unwrap();
+        #[cfg(windows)]
+        assert!(validate_cli_path(&shim.to_string_lossy()).is_err());
+        let real = dir.join(grok_file_name());
+        std::fs::write(&real, b"#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert!(validate_cli_path(&real.to_string_lossy()).is_err(), "no exec bit");
+            let mut perms = std::fs::metadata(&real).unwrap().permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&real, perms).unwrap();
+        }
+        assert_eq!(validate_cli_path(&format!("  {}  ", real.display())).unwrap(), real);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cli_store_parses_only_a_path_string() {
+        assert_eq!(parse_cli_store(r#"{"path":"/opt/grok"}"#), "/opt/grok");
+        assert_eq!(parse_cli_store(r#"{"path":7}"#), "");
+        assert_eq!(parse_cli_store("not json"), "");
+        assert_eq!(parse_cli_store(&format!(r#"{{"path":"{}"}}"#, "a".repeat(2000))), "");
     }
 
     #[test]

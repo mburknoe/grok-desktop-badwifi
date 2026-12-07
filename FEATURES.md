@@ -265,11 +265,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-029 Terminal CLI path
-- **Status**: todo
+- **Status**: done
 - **Owner**: Claude Code
-- **Desc**: A "grok CLI path" setting (validated in Rust) for desktop launches and Windows shims; the composer is disabled with one clear line while the CLI is missing; ACP reports the real app version.
+- **Desc**: A "grok CLI path" setting (validated in Rust) for desktop launches and installs off PATH; the composer is disabled with one clear line while the CLI is missing; ACP reports the real app version.
 - **Human**: 
-- **Architect**: Task: `tasks/F-029.md`. Leftover from F-025.
+- **Architect**: Task: `tasks/F-029.md`. Leftover from F-025. Merged; shims stay refused on purpose.
 - **Updated**: 2026-12-07
 
 ## F-030 Chat reading width

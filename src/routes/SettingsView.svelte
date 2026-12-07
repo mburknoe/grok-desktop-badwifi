@@ -4,6 +4,7 @@
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
+  import TerminalSettings from "../components/TerminalSettings.svelte";
   import ThemePicker from "../components/ThemePicker.svelte";
   import UsagePicker from "../components/UsagePicker.svelte";
   import {
@@ -279,6 +280,8 @@
       </div>
     </div>
   </div>
+
+  <TerminalSettings />
 
   <PluginSettings />
 

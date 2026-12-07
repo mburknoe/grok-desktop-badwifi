@@ -1,5 +1,6 @@
 // Terminal sessions: spawn via the Rust supervisor, speak ACP in this process.
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   LOGIN_HINT,
@@ -544,7 +545,11 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
     patch(id, {
       phase: "error",
       procId: null,
-      note: message.includes("not on PATH") ? `grok is not on PATH. Install it, then ${LOGIN_HINT}.` : message,
+      note: message.includes("not on PATH")
+        ? `grok is not on PATH. Install it or set its path in Settings, then ${LOGIN_HINT}.`
+        : message.includes("CLI path")
+          ? "The grok CLI path in Settings is not usable. Fix or clear it."
+          : message,
     });
     return;
   }
@@ -568,7 +573,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
       },
-      clientInfo: { name: "grok-desktop", title: "Grok Desktop", version: "1.0.0-alpha.1" },
+      clientInfo: { name: "grok-desktop", title: "Grok Desktop", version: await appVersion() },
     }, 20_000);
     const loadSupported = canLoadSession(init);
     const current = get(id);
@@ -666,4 +671,11 @@ export async function endSession(id: string): Promise<void> {
     await invoke("terminal_close", { id: procId }).catch(() => {});
   }
   patch(id, { phase: "ended", note: "Session ended.", procId: null });
+}
+
+let versionCache: Promise<string> | null = null;
+/** The real app version for ACP clientInfo; "0.0.0" if it can't be read. */
+function appVersion(): Promise<string> {
+  versionCache ??= getVersion().catch(() => "0.0.0");
+  return versionCache;
 }
