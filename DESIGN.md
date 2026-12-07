@@ -125,7 +125,7 @@ Open proposals in these mockups:
 
 - grok.com's own user message bubble is allowed in the themed chat pane
 
-Chat width is still an open conflict: F-010 makes the conversation full-width by default, while this file and the mockups use an 800–900px reading column.
+Chat width is a user setting (F-030): Full width (default, Mike's choice), Reading column (860px, as in the mockups), or grok.com default. Mockups show the reading column.
 
 
 *Derived from observed Grok / xAI product surfaces. Not an official xAI brand guide. Corrected for implementation (fonts, Ayu-dark, token rules).*

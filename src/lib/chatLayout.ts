@@ -79,3 +79,20 @@ export function onChatLayout(fn: (prefs: ChatLayoutPrefs) => void): () => void {
   window.addEventListener(EVENT, handler);
   return () => window.removeEventListener(EVENT, handler);
 }
+
+/** F-030: the reading column DESIGN.md and the mockups use. */
+export const READING_WIDTH = 860;
+
+export type ChatWidthMode = "full" | "reading" | "stock";
+
+/** Which Chat width choice the prefs amount to. A custom max width counts as full width. */
+export function chatWidthMode(prefs: ChatLayoutPrefs): ChatWidthMode {
+  if (!prefs.fullWidth) return "stock";
+  return prefs.maxWidth === READING_WIDTH ? "reading" : "full";
+}
+
+export function withChatWidthMode(prefs: ChatLayoutPrefs, mode: ChatWidthMode): ChatLayoutPrefs {
+  if (mode === "stock") return { ...prefs, fullWidth: false };
+  if (mode === "reading") return { ...prefs, fullWidth: true, maxWidth: READING_WIDTH };
+  return { ...prefs, fullWidth: true, maxWidth: prefs.maxWidth === READING_WIDTH ? null : prefs.maxWidth };
+}

@@ -273,10 +273,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-030 Chat reading width
-- **Status**: todo
+- **Status**: done
 - **Owner**: Claude Code
-- **Desc**: Settle F-010 full width vs DESIGN.md's 800-900px column. Proposal: text in a ~860px column, tables, code and images break out to the pane width. Also merge the two page observers.
+- **Desc**: Chat width is a setting: Full width (default), Reading column (860px, as in the mockups), or grok.com default.
 - **Human**: 
-- **Architect**: Task: `tasks/F-030.md`. Waiting on Mike's choice (asked 2026-12-07).
+- **Architect**: Task: `tasks/F-030.md`. Mike: an option, full width by default. Merged; checked headless.
 - **Updated**: 2026-12-07
 

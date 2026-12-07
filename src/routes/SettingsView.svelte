@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { radioGroupKeydown } from "../lib/radioKeys";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
@@ -10,7 +11,11 @@
   import {
     MAX_WIDTH_MAX,
     MAX_WIDTH_MIN,
+    READING_WIDTH,
+    chatWidthMode,
     commitChatLayout,
+    withChatWidthMode,
+    type ChatWidthMode,
     loadChatLayout,
     onChatLayout,
     type ChatLayoutPrefs,
@@ -28,6 +33,18 @@
   } from "../lib/updates";
 
   let { onclose }: { onclose: () => void } = $props();
+
+  // F-030: Mike wants the width as a choice, full width by default.
+  const WIDTHS: { id: ChatWidthMode; label: string }[] = [
+    { id: "full", label: "Full width" },
+    { id: "reading", label: "Reading column" },
+    { id: "stock", label: "grok.com default" },
+  ];
+  const WIDTH_HINT: Record<ChatWidthMode, string> = {
+    full: "Wide tables and code use the whole pane.",
+    reading: `Text in a ${READING_WIDTH}px column, as in the mockups.`,
+    stock: "grok.com's own layout, unchanged.",
+  };
 
   const initialLayout = loadChatLayout();
   let layout = $state<ChatLayoutPrefs>(initialLayout);
@@ -73,6 +90,14 @@
       stopUpdates();
     };
   });
+
+  const widthMode = $derived(chatWidthMode(layout));
+
+  function setWidth(mode: ChatWidthMode) {
+    setLayout(withChatWidthMode(layout, mode));
+    maxDraft = layout.maxWidth === null ? "" : String(layout.maxWidth);
+    maxInvalid = false;
+  }
 
   function setLayout(next: ChatLayoutPrefs) {
     layout = commitChatLayout(next);
@@ -125,43 +150,47 @@
 
   <div class="group">
     <h2>Chat pane</h2>
-    <p class="hint">All three are on until you turn them off. Off returns the stock grok.com page.</p>
+    <p class="hint">Full width, the hidden grok.com sidebar and the page theme are on until you change them.</p>
 
     <div class="opt">
-      <div class="copy">
-        <div class="name" id="gd-full-width">Full-width chat</div>
-        <p class="hint">Wide tables and code use the pane.</p>
-        <label class="max">
-          <span>Max width</span>
-          <input
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Fill pane"
-            aria-describedby="gd-max-hint"
-            disabled={!layout.fullWidth}
-            value={maxDraft}
-            oninput={(e) => onMax(e.currentTarget.value)}
-          />
-        </label>
-        <p class="hint" id="gd-max-hint" class:bad={maxInvalid}>
-          {maxInvalid
-            ? `Use ${MAX_WIDTH_MIN}–${MAX_WIDTH_MAX}, or leave empty to fill the pane.`
-            : "Empty fills the pane. A number caps the column, in pixels."}
-        </p>
+      <div class="copy wide">
+        <div class="name" id="gd-chat-width">Chat width</div>
+        <p class="hint">{WIDTH_HINT[widthMode]}</p>
+        <!-- svelte-ignore a11y_interactive_supports_focus -->
+        <div class="seg" role="radiogroup" aria-labelledby="gd-chat-width" tabindex="-1"
+          onkeydown={(e) => radioGroupKeydown(e, WIDTHS.length, (i) => setWidth(WIDTHS[i].id))}>
+          {#each WIDTHS as option (option.id)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={widthMode === option.id}
+              tabindex={widthMode === option.id ? 0 : -1}
+              class:on={widthMode === option.id}
+              onclick={() => setWidth(option.id)}
+            >{option.label}</button>
+          {/each}
+        </div>
+        {#if widthMode === "full"}
+          <label class="max">
+            <span>Max width</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Fill pane"
+              aria-describedby="gd-max-hint"
+              value={maxDraft}
+              oninput={(e) => onMax(e.currentTarget.value)}
+            />
+          </label>
+          <p class="hint" id="gd-max-hint" class:bad={maxInvalid}>
+            {maxInvalid
+              ? `Use ${MAX_WIDTH_MIN}–${MAX_WIDTH_MAX}, or leave empty to fill the pane.`
+              : "Optional. Empty fills the pane. A number caps the column, in pixels."}
+          </p>
+        {/if}
       </div>
-      <button
-        type="button"
-        class="switch"
-        class:on={layout.fullWidth}
-        role="switch"
-        aria-checked={layout.fullWidth}
-        aria-labelledby="gd-full-width"
-        onclick={() => setLayout({ ...layout, fullWidth: !layout.fullWidth })}
-      >
-        <span class="track"><span class="knob"></span></span>
-      </button>
     </div>
 
     <div class="opt">
@@ -336,6 +365,18 @@
     padding: 10px 12px; margin-top: 8px;
   }
   .copy { min-width: 0; }
+  .copy.wide { flex: 1; }
+  .seg {
+    display: flex; margin-top: 10px; padding: 2px; gap: 2px;
+    border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas);
+  }
+  .seg button {
+    flex: 1; min-width: 0; padding: 5px 8px; cursor: pointer;
+    background: none; border: 0; border-radius: calc(var(--radius-control) - 2px);
+    color: var(--ink-secondary); font-size: 13px; line-height: 18px; font-weight: 525; white-space: nowrap;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: var(--pane); color: var(--ink); box-shadow: 0 0 0 1px var(--border-strong); }
   .usage { display: block; margin-top: 14px; padding: 12px 14px 14px; }
   .name { font-size: 14px; line-height: 20px; font-weight: 525; color: var(--ink); }
   .opt .hint { margin: 4px 0 0; }
