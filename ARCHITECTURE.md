@@ -23,7 +23,15 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 - Plugin + theme system.
 - Auto-updates from GitHub Releases (F-012, F-015): checks on launch and every few hours, downloads quietly, shows a small prompt in the bar, installs on restart or next launch. Settings has "Check for updates" and an "Include test builds" toggle. Signed with the Tauri updater key; the public key is in `tauri.conf.json`.
 - Test builds (F-015): the `release` workflow builds Windows (NSIS) and Linux (AppImage, deb) on a pushed `v*` tag and publishes a GitHub Release (prerelease when the tag has a suffix). CI and release builds run on GitHub-hosted runners (`ubuntu-latest` and native `windows-latest`). Prereleases are not "latest" on GitHub, so `latest.json` is also copied to the rolling `updates-test` release, which the test-builds toggle reads.
-- Scheduled tasks and remote terminal control are on the roadmap (after core Terminal is solid).
+- Scheduled tasks are done (F-008). Multi-agent Terminal, session messaging and remote terminal control are designed in the Agent hub section below.
+
+## Agent hub (multi-agent Terminal, messaging, remote control)
+Design: `docs/architecture/agent-hub.md` (F-040 to F-044).
+- Terminal becomes a generic ACP client. An agent registry holds built-ins (Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen, Kimi) and user manifests that run only after the user approves them; New session has an agent picker.
+- A Rust session hub owns every ACP connection, with stable `ses_` IDs, an event bus and a per-session JSONL event log. The UI, schedules and the later remote server all use the same commands and events. This is a deliberate exception to "Rust stays thin".
+- Sessions message each other through an app-hosted MCP server injected into each ACP session (`list_sessions`, `send_to_session`, `read_session`). Messages are labeled with the sender and capped by a hop limit (default 8 per chain). Busy targets queue, first contact needs approval, and a Stop control is always visible.
+- The grok.com chat is bridged only with a person in the loop (xAI terms forbid automated access). Grok Bots are reached through official routine webhooks plus MCP, after the remote hub exists.
+- The remote control hub is an opt-in, user-hosted server (LAN or Tailscale) with device pairing and no cloud. It comes later.
 
 ## Keyboard and focus
 - A central action registry holds default bindings and user overrides. The native UI owns global shortcuts.
@@ -81,9 +89,10 @@ FEATURES.md           # living feature list (source of truth for status)
 4. Auto-updates.
 5. Plugin/theme extensibility.
 6. Scheduled tasks.
-7. Cloud sync for metadata + remote terminal control.
+7. Agent hub: multi-agent Terminal, session messaging, then remote control (F-040 to F-044).
+8. Cloud sync for metadata (F-009).
 
 ## Out of scope for now
 - Replacing grok.com chat with a fully custom renderer.
 - Heavy Electron-style features.
-- Direct multi-agent chat between workers (all coordination via FEATURES.md and Archi).
+- Direct chat between development workers (all coordination via FEATURES.md and Archi). This is about how we build the app, not the in-app agent hub.

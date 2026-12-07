@@ -96,7 +96,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: unassigned
 - **Desc**: Sync organization metadata (pins, colors, folders) across devices. Remote control of Terminal sessions. Design interface early; implement after core is solid.
 - **Human**: Later is fine, but keep on roadmap.
-- **Architect**: 
+- **Architect**: Remote terminal control moved to F-044 (agent hub); this item keeps metadata sync.
 - **Updated**: 2026-12-02
 
 ## F-010 Full-width chat + single sidebar
@@ -320,4 +320,44 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: Ctrl+/ shortcut list, Alt+Up/Down previous/next chat, Shift+Esc message box, Ctrl+F find bar, Ctrl+R/F5 reload, Ctrl+Shift+C / Ctrl+Shift+; copy last answer / code block, Ctrl+= / - / 0 zoom. Ctrl+K / Ctrl+Shift+K search waits on Mike's design pick.
 - **Human**: Mike, 2026-12-07: "all of them please" (the recommended list after Ctrl+N).
 - **Architect**: Task: `tasks/F-035.md`. Copy reads grok.com's DOM with guessed selectors; needs Mike's signed-in check.
+- **Updated**: 2026-12-07
+
+## F-040 Multi-agent Terminal
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: Terminal starts sessions with any ACP agent: built-ins for Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen and Kimi, plus user agent manifests. New session gets an agent picker, and each session shows its agent.
+- **Human**: Mike, 2026-12-07: support other ACP agents in Terminal; test Claude here; users can add their own as plugins.
+- **Architect**: Task: `tasks/F-040.md`. Phase 1 of `docs/architecture/agent-hub.md`. Grok and Claude tested; others detected on PATH, no auto-install.
+- **Updated**: 2026-12-07
+
+## F-041 Session hub and IDs
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: Every Terminal session gets a stable ID and runs in one in-app hub with an event log, so sessions keep working when the view is hidden and later features can attach.
+- **Human**: Mike, 2026-12-07: each session should have an id; the hub is the foundation for remote control.
+- **Architect**: Task: `tasks/F-041.md`. Phase 2; after F-040. Same behavior as before, no new UI.
+- **Updated**: 2026-12-07
+
+## F-042 Sessions talk to each other
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: A session can list, message, and read other sessions (for example Grok asks a Claude tab to do something, and they talk), with labeled messages, a hop limit (default 8, configurable), a busy queue, first-contact approval, and a visible Stop.
+- **Human**: Mike, 2026-12-07: user-configurable hop limit with a good default; queue when busy; permission prompts.
+- **Architect**: Phase 3 of `docs/architecture/agent-hub.md`; after F-041. Task file when it starts.
+- **Updated**: 2026-12-07
+
+## F-043 Web chat and bot bridge
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: Hand messages between Terminal sessions and the grok.com chat with one click (you press Send), and later let a Terminal session message a Grok Bot through its routine webhook.
+- **Human**: Mike, 2026-12-07: asked whether a Claude session could talk directly to a Grok bot.
+- **Architect**: Phase 4. No automated grok.com chat (xAI terms forbid bot access); Grok itself joins as the grok CLI agent. Bot bridge needs F-044. See doc section 6.
+- **Updated**: 2026-12-07
+
+## F-044 Remote control hub
+- **Status**: todo
+- **Owner**: unassigned
+- **Desc**: A "Remote control hub" toggle starts a small server in the app so your own devices on your LAN or Tailscale can watch and drive sessions after pairing (QR code). Your data stays on your machine; no cloud.
+- **Human**: Mike, 2026-12-07: the user runs the server; Tailscale or VPN; toggle in the app.
+- **Architect**: Phase 5 (later). Design in `docs/architecture/agent-hub.md` section 7. Takes over the remote-terminal half of F-009.
 - **Updated**: 2026-12-07
