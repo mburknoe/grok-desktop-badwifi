@@ -38,7 +38,8 @@
     const segment = segments[active];
     return segment ? `${segment.label} · ${percentLabel(segment.pct)} — ${segment.description}` : reset;
   });
-  const shown = $derived(total === null ? "—" : percentLabel(total));
+  // No figure: no number at all (F-028). The track or ring goes faint and the tip says why.
+  const shown = $derived(total === null ? "" : percentLabel(total));
   const totalName = $derived(total === null ? unavailable : `${shown} of the weekly limit used. ${reset}`);
   const used = $derived(segments.reduce((sum, segment) => sum + segment.pct, 0));
   const rest = $derived(Math.max(0, 100 - used));
@@ -84,7 +85,7 @@
   }
 </script>
 
-<div class="meter {variant}" role="group" aria-label="Weekly usage">
+<div class="meter {variant}" class:off={total === null} role="group" aria-label="Weekly usage">
   {#if variant === "ring"}
     <div class="ring">
       <svg width="44" height="44" viewBox="0 0 44 44">
@@ -221,4 +222,11 @@
     line-height: 14px;
   }
   .tip[hidden] { display: none; }
+
+  /* No figure (F-028): faint, dashed, no text. Still hoverable for the reason. */
+  .off .track { opacity: 0.6; }
+  .off.bar .pct { display: none; }
+  .off .empty { stroke-dasharray: 2 4; }
+  .off.ring .pct, .off .ring .pct { width: 28px; height: 28px; border-radius: 50%; }
+  .off.pill .pct { display: none; }
 </style>

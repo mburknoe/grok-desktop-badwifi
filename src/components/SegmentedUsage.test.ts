@@ -43,7 +43,7 @@ describe.each(["pill", "bar", "ring"] as const)("SegmentedUsage %s", (variant) =
 
   it("draws no number without a figure", async () => {
     const { container } = render(SegmentedUsage, { variant, total: null, unavailable: "Usage unavailable" });
-    expect(container.textContent?.trim()).toBe("—");
+    expect(container.textContent?.trim()).toBe("");
     await fireEvent.focus(screen.getAllByRole("button", { name: "Usage unavailable" })[0]);
     expect(tip()?.textContent).toBe("Usage unavailable");
   });

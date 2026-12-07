@@ -257,11 +257,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-028 Quieter usage-unavailable state
-- **Status**: todo
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: With no usage figure, the sidebar bar and collapsed ring stop showing a bare dash and empty track; they go quiet and say why on hover.
 - **Human**: 
-- **Architect**: Task: `tasks/F-028.md`. Round 2 audit.
+- **Architect**: Task: `tasks/F-028.md`. Round 2 audit. Merged; checked headless in bar and ring.
 - **Updated**: 2026-12-07
 
 ## F-029 Terminal CLI path

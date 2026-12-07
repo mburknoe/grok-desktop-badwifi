@@ -45,7 +45,9 @@
     total={meter?.total ?? null}
     segments={meter?.segments ?? []}
     resetAt={account.resetAt}
-    unavailable={account.state === "not signed in" ? "Usage: not signed in" : "Usage unavailable"}
+    unavailable={account.state === "not signed in"
+      ? "Usage needs the grok CLI. Run grok login in a terminal, then click here."
+      : "Usage unavailable right now. Click to try again."}
     onactivate={() => load(true)}
     {ontip}
   />
