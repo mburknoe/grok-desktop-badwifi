@@ -15,6 +15,7 @@
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
   import { snapshot, watch } from "../lib/terminal/runtime";
+  import { transcriptMatcher } from "../lib/localSearch";
   import { composeSidebar, historyMessage, historyPhase, signInLink } from "../lib/history/model";
   import {
     historySnapshot,
@@ -80,6 +81,9 @@
   let query = $state("");
   // The box stays out of the way until the header or rail search button asks for it.
   let searchOpen = $state(false);
+  // Ctrl+K: local titles and Terminal transcripts, instant and offline.
+  // Ctrl+Shift+K: grok.com's own history search, which also matches message text.
+  let searchMode = $state<"local" | "grok">("local");
   let sentinel = $state<HTMLElement | null>(null);
   let liveQuery = "";
 
@@ -90,7 +94,11 @@
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
 
   let tree = $derived.by<TreeModel>(() => {
-    const full = composeSidebar(store, history, query);
+    const local = searchOpen && searchMode === "local";
+    const full = composeSidebar(store, history, query, {
+      local,
+      textHit: local ? transcriptMatcher(snapshot().sessions, query) : undefined,
+    });
     return searchOpen ? full : { ...full, top: full.top?.filter((link) => link.kind !== "search") };
   });
   let rows = $derived(buildRows(tree, flags));
@@ -197,17 +205,34 @@
 
   function scheduleSearch(event: Event) {
     const value = event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : query;
-    liveQuery = value.trim();
     if (searchTimer) clearTimeout(searchTimer);
+    if (searchMode === "local") return;
+    liveQuery = value.trim();
     searchTimer = setTimeout(() => {
       void refreshHistory(liveQuery, "", "search");
     }, 300);
   }
 
-  async function openSearch() {
+  async function openSearch(mode: "local" | "grok") {
+    const was = searchMode;
+    searchMode = mode;
     searchOpen = true;
+    if (was !== mode) {
+      if (mode === "grok" && query.trim()) {
+        liveQuery = query.trim();
+        void refreshHistory(liveQuery, "", "search");
+      } else if (mode === "local" && liveQuery) {
+        // Back to the full list from grok.com's search results.
+        liveQuery = "";
+        void refreshHistory("", "", "search");
+      }
+    }
     await tick();
-    document.getElementById("gd-history-search")?.focus();
+    const box = document.getElementById("gd-history-search");
+    if (box instanceof HTMLInputElement) {
+      box.focus();
+      box.select();
+    }
   }
 
   function closeSearch() {
@@ -304,7 +329,8 @@
   }
 
   function command(id: string) {
-    if (id === "sidebar.search") void openSearch();
+    if (id === "sidebar.search") void openSearch("local");
+    else if (id === "sidebar.searchGrok") void openSearch("grok");
     else if (id === "sidebar.up") go("up");
     else if (id === "sidebar.down") go("down");
     else if (id === "sidebar.left") go("left");
@@ -458,8 +484,9 @@
           id="gd-history-search"
           class="searchbox"
           type="search"
-          placeholder="Search"
-          aria-label="Search chats"
+          placeholder={searchMode === "local" ? "Search chat titles" : "Search grok.com"}
+          aria-label={searchMode === "local" ? "Search chat titles and Terminal on this computer" : "Search chats on grok.com"}
+          title={searchMode === "local" ? "Titles and Terminal transcripts on this computer. Ctrl+Shift+K searches grok.com." : "grok.com's search, including message text. Ctrl+K searches this computer."}
           bind:value={query}
           onclick={(event) => event.stopPropagation()}
           oninput={scheduleSearch}
@@ -469,10 +496,21 @@
             event.stopPropagation();
             closeSearch();
           }}
-          onblur={() => {
+          onblur={(event) => {
+            if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".searchmode")) return;
             if (!query.trim()) closeSearch();
           }}
         />
+        <button
+          type="button"
+          class="searchmode"
+          aria-pressed={searchMode === "grok"}
+          title={searchMode === "local" ? "Search grok.com instead (Ctrl+Shift+K)" : "Search this computer instead (Ctrl+K)"}
+          onclick={(event) => {
+            event.stopPropagation();
+            void openSearch(searchMode === "local" ? "grok" : "local");
+          }}
+        >{searchMode === "local" ? "Local" : "grok.com"}</button>
       </div>
     {:else if row.key === "link:new-chat"}
       <div
@@ -1046,6 +1084,22 @@
     border-radius: var(--radius-control);
   }
   .searchbox:focus { border-color: var(--border-strong); outline: none; }
+  .searchmode {
+    flex: none;
+    margin-left: 6px;
+    padding: 3px 7px;
+    font: inherit;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-secondary);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .searchmode:hover { color: var(--ink); background: var(--pane); }
+  .searchmode:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
   .sentinel { height: 1px; }
   .menu {
     position: fixed;

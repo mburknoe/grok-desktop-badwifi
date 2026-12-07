@@ -268,6 +268,13 @@
       }
       return;
     }
+    if (id === "chat.search" || id === "chat.searchGrok") {
+      collapsed = false;
+      await focusUi();
+      await tick();
+      sidebarCommand(id === "chat.search" ? "sidebar.search" : "sidebar.searchGrok");
+      return;
+    }
     if (id === "chat.find") {
       await openFind();
       return;

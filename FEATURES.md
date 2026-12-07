@@ -315,11 +315,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-035 Chat keyboard shortcuts
-- **Status**: in progress
+- **Status**: done
 - **Owner**: Claude Code
-- **Desc**: Ctrl+/ shortcut list, Alt+Up/Down previous/next chat, Shift+Esc message box, Ctrl+F find bar, Ctrl+R/F5 reload, Ctrl+Shift+C / Ctrl+Shift+; copy last answer / code block, Ctrl+= / - / 0 zoom. Ctrl+K / Ctrl+Shift+K search waits on Mike's design pick.
+- **Desc**: Ctrl+/ shortcut list, Alt+Up/Down previous/next chat, Shift+Esc message box, Ctrl+F find bar, Ctrl+R/F5 reload, Ctrl+Shift+C / Ctrl+Shift+; copy last answer / code block, Ctrl+= / - / 0 zoom, Ctrl+K local search (titles and Terminal transcripts, offline), Ctrl+Shift+K grok.com search.
 - **Human**: Mike, 2026-12-07: "all of them please" (the recommended list after Ctrl+N).
-- **Architect**: Task: `tasks/F-035.md`. Copy reads grok.com's DOM with guessed selectors; needs Mike's signed-in check.
+- **Architect**: Task: `tasks/F-035.md`. Merged. Copy reads grok.com's DOM with guessed selectors; needs Mike's signed-in check.
 - **Updated**: 2026-12-07
 
 ## F-040 Multi-agent Terminal

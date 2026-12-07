@@ -68,16 +68,16 @@ assert.equal(chordFromKeyboard({ key: "Shift", ctrlKey: false, altKey: false, sh
 const clash = conflictLabel("view.chat", "Ctrl+B", {});
 assert.equal(clash, "Already used by Toggle sidebar.");
 assert.equal(conflictLabel("view.chat", "Ctrl+C", {}), "That combination is reserved for typing.");
-assert.equal(conflictLabel("sidebar.toggle", "Ctrl+Shift+K", {}), null);
+assert.equal(conflictLabel("sidebar.toggle", "Ctrl+Shift+J", {}), null);
 
-const moved = resolve({ "sidebar.toggle": "Ctrl+Shift+K", "nope.nope": "Ctrl+1", "view.chat": "not a chord" });
-assert.equal(moved.effective["sidebar.toggle"], "Ctrl+Shift+K");
+const moved = resolve({ "sidebar.toggle": "Ctrl+Shift+J", "nope.nope": "Ctrl+1", "view.chat": "not a chord" });
+assert.equal(moved.effective["sidebar.toggle"], "Ctrl+Shift+J");
 assert.equal(moved.effective["view.chat"], "Ctrl+1");
 assert.equal(moved.saved["nope.nope"], undefined);
 assert.ok(nativeCapture(moved.effective).includes("Escape"));
 // Ctrl+N starts a new chat. It is captured from the grok.com pane (so the page never opens a window) and runs from text fields.
 assert.equal(moved.effective["chat.new"], "Ctrl+N");
-for (const chord of ["Ctrl+/", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Escape", "Ctrl+F", "Ctrl+R", "F5", "Ctrl+Shift+C", "Ctrl+Shift+;", "Ctrl+=", "Ctrl+-", "Ctrl+0"]) {
+for (const chord of ["Ctrl+K", "Ctrl+Shift+K", "Ctrl+/", "Alt+ArrowUp", "Alt+ArrowDown", "Shift+Escape", "Ctrl+F", "Ctrl+R", "F5", "Ctrl+Shift+C", "Ctrl+Shift+;", "Ctrl+=", "Ctrl+-", "Ctrl+0"]) {
   assert.ok(nativeCapture(moved.effective).includes(chord), chord);
 }
 assert.ok(nativeCapture(moved.effective).includes("Ctrl+N"));

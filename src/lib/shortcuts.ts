@@ -23,6 +23,8 @@ export const ACTIONS: readonly Action[] = [
   { id: "sidebar.grok", label: "Toggle grok.com sidebar", group: "Navigation", scope: "global", def: "Ctrl+Shift+B" },
   { id: "help.shortcuts", label: "Show keyboard shortcuts", group: "Navigation", scope: "global", def: "Ctrl+/" },
   { id: "chat.new", label: "New chat", group: "Chat", scope: "global", def: "Ctrl+N" },
+  { id: "chat.search", label: "Search chats on this computer", group: "Chat", scope: "global", def: "Ctrl+K" },
+  { id: "chat.searchGrok", label: "Search chats on grok.com", group: "Chat", scope: "global", def: "Ctrl+Shift+K" },
   { id: "chat.prev", label: "Previous chat", group: "Chat", scope: "global", def: "Alt+ArrowUp" },
   { id: "chat.next", label: "Next chat", group: "Chat", scope: "global", def: "Alt+ArrowDown" },
   { id: "chat.focusInput", label: "Focus message box", group: "Chat", scope: "global", def: "Shift+Escape" },

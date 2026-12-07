@@ -320,7 +320,16 @@ export function projectSlot(color: string, name: string): number {
   return PROJECT_COLORS[color] ?? avatarSlot(name);
 }
 
-export function composeSidebar(store: OrgStore, history: HistoryView, query: string): TreeModel {
+export interface ComposeOptions {
+  /** Ctrl+K: filter every title on this machine, even when the list came from grok.com's API. */
+  local?: boolean;
+  /** Local search: true when an org item's own text (a Terminal transcript) matches the query. */
+  textHit?: (itemId: string) => boolean;
+}
+
+export function composeSidebar(store: OrgStore, history: HistoryView, query: string, opts: ComposeOptions = {}): TreeModel {
+  // grok.com's own search already filtered an API list; local search filters it here.
+  const source: HistoryView["source"] = opts.local ? "dom" : history.source;
   const hidden = new Set(store.hiddenChats ?? []);
   const pinnedExtra = (history.pinned ?? []).filter((item) => historyId(item.id) && !hidden.has(item.id));
   const byId = new Map(
@@ -330,7 +339,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
   );
   const folderIds = new Set(store.folders.map((folder) => folder.id));
   const grouped = groupItems(store);
-  const keep = (item: OrgItem) => keepOrg(item, byId, hidden, folderIds, query);
+  const keep = (item: OrgItem) => keepOrg(item, byId, hidden, folderIds, query, opts.textHit);
   const pinnedSeen = new Set<string>();
   const pinned: TreeItem[] = [];
   const pushPin = (id: string, title: string, url: string | undefined, kind: "terminal" | "chat") => {
@@ -343,7 +352,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
     const title = chatTitle(org, apiTitle(item));
-    if (history.source !== "api" && !matches(title, query)) continue;
+    if (source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
   for (const item of history.items) {
@@ -351,7 +360,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     const org = findChat(store, item.id);
     if (org && org.folderId && folderIds.has(org.folderId) && !org.pinned) continue;
     const title = chatTitle(org, apiTitle(item));
-    if (history.source !== "api" && !matches(title, query)) continue;
+    if (source !== "api" && !matches(title, query)) continue;
     pushPin(org?.id ?? item.id, title, org?.url ?? `https://grok.com/c/${item.id}`, "chat");
   }
   for (const item of grouped.pinned.filter(keep)) {
@@ -365,7 +374,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
     id: group.id,
     label: group.label,
     items: group.ids
-      .map((id) => historyRow(store, byId.get(id), folderIds, pinnedSeen, query, history.source))
+      .map((id) => historyRow(store, byId.get(id), folderIds, pinnedSeen, query, source))
       .filter((item): item is TreeItem => item !== null),
   }));
   const bots = botLinks(store, history, byId, query);
@@ -510,7 +519,14 @@ function historyRow(
   };
 }
 
-function keepOrg(item: OrgItem, byId: Map<string, HistoryItem>, hidden: Set<string>, folderIds: Set<string>, query: string): boolean {
+function keepOrg(
+  item: OrgItem,
+  byId: Map<string, HistoryItem>,
+  hidden: Set<string>,
+  folderIds: Set<string>,
+  query: string,
+  textHit?: (itemId: string) => boolean,
+): boolean {
   if (item.kind === "chat") {
     const id = item.url ? conversationIdFromUrl(item.url) : historyId(item.id) ? item.id : null;
     if (id && hidden.has(id)) return false;
@@ -518,7 +534,8 @@ function keepOrg(item: OrgItem, byId: Map<string, HistoryItem>, hidden: Set<stri
     const parked = item.pinned || (!!item.folderId && folderIds.has(item.folderId));
     if (ownedByHistory && !parked) return false;
   }
-  return matches(displayTitle(item), query);
+  if (matches(displayTitle(item), query)) return true;
+  return !!query.trim() && !!textHit?.(item.id);
 }
 
 /** grok.com names an untitled chat after its start date ("Chat on 12/6/2026"); so do we. */
