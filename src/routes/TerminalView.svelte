@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import Markdown from "../components/Markdown.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
   let {
     session,
+    name = "",
     permission = null,
     onsend,
     onstop,
@@ -13,8 +15,11 @@
     onanswer,
     oncwd,
     onnew,
+    oncontinue = () => {},
+    onresume = () => {},
   }: {
     session: Session | null;
+    name?: string;
     permission?: PermissionAsk | null;
     onsend: (text: string) => Promise<boolean> | boolean;
     onstop: () => void;
@@ -22,6 +27,8 @@
     onanswer: (optionId: string) => void;
     oncwd: (cwd: string) => void;
     onnew: () => void;
+    oncontinue?: () => void;
+    onresume?: () => void;
   } = $props();
 
   let draft = $state("");
@@ -87,7 +94,7 @@
     </div>
   {:else}
     <header class="bar">
-      <h1>{session.title}</h1>
+      <h1 title={name}>{name}</h1>
       {#if session.phase === "draft" || session.phase === "error"}
         <input
           class="cwd"
@@ -110,9 +117,9 @@
           {#if block.kind === "user"}
             <p class="user">{block.text}</p>
           {:else if block.kind === "agent"}
-            <p class="agent">{block.text}</p>
+            <div class="agent"><Markdown text={block.text} /></div>
           {:else if block.kind === "thought"}
-            <p class="thought">{block.text}</p>
+            <div class="thought"><Markdown text={block.text} /></div>
           {:else if block.kind === "plan"}
             <article class="tool">
               <header>Plan</header>
@@ -128,6 +135,16 @@
           <p class="status">{session.note}</p>
         {:else if drafting && cliMissing}
           <p class="status">grok CLI not found. Install it, or set its path in Settings &gt; Terminal.</p>
+        {/if}
+        {#if session.phase === "readonly"}
+          <div class="resume">
+            <button type="button" class="primary" onclick={oncontinue}>Continue</button>
+            <p class="status">Starts a new agent session in the same folder. This transcript stays.</p>
+          </div>
+        {:else if session.phase === "ended"}
+          <div class="resume">
+            <button type="button" class="ghost" onclick={session.acpSessionId ? onresume : oncontinue}>Resume</button>
+          </div>
         {/if}
         {#if permission}
           <article class="tool ask">
@@ -190,8 +207,11 @@
   .col.empty { display: flex; flex-direction: column; justify-content: center; min-height: 100%; }
   .greet, .empty h1 { margin: 0 0 8px; font-size: 28px; font-weight: 525; line-height: normal; }
   .hint { margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--ink-secondary); max-width: 46ch; }
-  .user, .agent { margin: 0 0 16px; font-size: 15px; font-weight: 425; line-height: 24px; white-space: pre-wrap; }
-  .thought { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--ink-tertiary); white-space: pre-wrap; }
+  .user, .agent { margin: 0 0 16px; font-size: 15px; font-weight: 425; line-height: 24px; }
+  .user { white-space: pre-wrap; }
+  .thought { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--ink-tertiary); }
+  .resume { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+  .resume .status { margin: 0; }
   .status { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); }
   .tool {
     margin: 0 0 12px; padding: 10px 12px;

@@ -10,7 +10,8 @@
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
   import { buildRows, defaultFlags, linkTarget, stepChat, type Target } from "./lib/sidebarNav";
   import { composeSidebar, fixedLinks } from "./lib/history/model";
-  import { activeChatUrl, openChat, orgSnapshot } from "./lib/org/runtime";
+  import { activeChatUrl, openChat, orgSnapshot, watchOrg } from "./lib/org/runtime";
+  import { sessionName } from "./lib/terminal/session";
   import { reloadChat } from "./lib/chatLoad";
   import { applyZoom, copyLast, loadZoom, stepZoom, zoomLabel } from "./lib/chatTools";
   import FindBar from "./components/FindBar.svelte";
@@ -25,6 +26,7 @@
   import { startUpdates } from "./lib/updates";
   import {
     answerPermission,
+    continueSession,
     endSession,
     initTerminal,
     newSession,
@@ -46,6 +48,7 @@
   let view = $state<"chat" | "settings" | "terminal">("chat");
   let back = $state<"chat" | "terminal">("chat");
   let sessions = $state<Session[]>([]);
+  let orgItems = $state(orgSnapshot().items);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
   let findOpen = $state(false);
@@ -98,10 +101,14 @@
       activeId = next.activeId;
       permissions = next.permissions;
     });
+    const stopOrg = watchOrg(() => {
+      orgItems = orgSnapshot().items;
+    });
     void initTerminal();
     if (zoom !== 1) void applyZoom(zoom);
     return () => {
       stop();
+      stopOrg();
       stopUsage();
     };
   });
@@ -377,6 +384,10 @@
   }
 
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);
+  // The header shows the same name as the sidebar row, including a local rename.
+  const activeName = $derived(
+    active ? orgItems.find((item) => item.id === active.id)?.customTitle ?? sessionName(active) : "",
+  );
 </script>
 
 <svelte:window onkeydown={onDomKey} />
@@ -405,6 +416,7 @@
     {:else}
       <TerminalView
         session={active}
+        name={activeName}
         permission={active ? permissions[active.id] ?? null : null}
         onsend={(text) => (active ? sendPrompt(active.id, text) : false)}
         onstop={() => active && stopTurn(active.id)}
@@ -412,6 +424,8 @@
         onanswer={(optionId) => active && answerPermission(active.id, optionId)}
         oncwd={(cwd) => active && setCwd(active.id, cwd)}
         onnew={() => { void newSession(); }}
+        oncontinue={() => active && void continueSession(active.id)}
+        onresume={() => active && openSession(active.id)}
       />
     {/if}
       </div>

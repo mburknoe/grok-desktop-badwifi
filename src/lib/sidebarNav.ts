@@ -157,7 +157,7 @@ function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?:
     kind: "item",
     section: "chats",
     depth,
-    label: item.title || (item.kind === "terminal" ? "New session" : "New chat"),
+    label: item.title || (item.kind === "terminal" ? "Untitled session" : "New chat"),
     parentKey,
     itemId: item.id,
     itemKind: item.kind,
@@ -243,9 +243,16 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
 }
 
 export function buildRows(source: TreeModel, flags: Flags): Row[] {
-  // Unpinned, unfiled Terminal sessions belong under Terminal, not in Chats › Recent.
-  const sessions = source.recent.filter((item) => item.kind === "terminal");
-  const model = sessions.length > 0 ? { ...source, recent: source.recent.filter((item) => item.kind !== "terminal") } : source;
+  // Terminal sessions are listed under Terminal, pinned ones first, never in Chats.
+  // One the user moved into a folder stays in that folder.
+  const isTerminal = (item: TreeItem) => item.kind === "terminal";
+  const pinnedSessions = source.pinned.filter(isTerminal);
+  const sessions = source.recent.filter(isTerminal);
+  const model = {
+    ...source,
+    pinned: source.pinned.filter((item) => !isTerminal(item)),
+    recent: source.recent.filter((item) => !isTerminal(item)),
+  };
   const rows: Row[] = [];
   for (const link of model.top ?? []) rows.push(linkRow(link));
   if (model.imagine) rows.push(linkRow(model.imagine));
@@ -391,10 +398,14 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
       label: "New session",
       parentKey: "terminal",
     });
-    for (const item of sessions) {
+    const listed: [TreeItem, ItemGroup][] = [
+      ...pinnedSessions.map((item): [TreeItem, ItemGroup] => [item, "pinned"]),
+      ...sessions.map((item): [TreeItem, ItemGroup] => [item, "recent"]),
+    ];
+    for (const [item, group] of listed) {
       // "New session" is the button above; an untitled session must not read the same.
       const untitled = !item.title.trim() || item.title.trim() === "New session";
-      const row = itemRow(item, "terminal", "recent", undefined, 1);
+      const row = itemRow(item, "terminal", group, undefined, 1);
       rows.push({ ...row, section: "terminal", label: untitled ? "Untitled session" : row.label });
     }
   }

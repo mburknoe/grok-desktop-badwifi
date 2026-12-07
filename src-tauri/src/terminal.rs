@@ -27,6 +27,10 @@ pub const GROK_ARGS: &[&str] = &["agent", "--no-leader", "stdio"];
 pub const STORE_NAME: &str = "terminal-sessions.json";
 pub const MAX_STORE: usize = 8 * 1024 * 1024;
 pub const MAX_LINE: usize = 1_048_576;
+/// Agent stderr goes here, never to the UI. One older file is kept.
+pub const LOG_NAME: &str = "terminal-debug.log";
+pub const MAX_LOG: u64 = 1024 * 1024;
+static LOG_LOCK: Mutex<()> = Mutex::new(());
 
 static IDS: AtomicU64 = AtomicU64::new(1);
 
@@ -153,13 +157,15 @@ pub fn check_outbound_line(line: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Drop stderr that could carry a credential. The UI never sees those bytes.
+/// Drop stderr that could carry a credential. Those bytes are not logged.
 pub fn redact_stderr(line: &str) -> String {
     let lower = line.to_ascii_lowercase();
     if lower.contains("auth.json")
         || lower.contains("access_token")
         || lower.contains("refresh_token")
         || lower.contains("api_key")
+        || lower.contains("api-key")
+        || lower.contains("apikey")
         || lower.contains("authorization:")
         || lower.contains("bearer ")
     {
@@ -186,6 +192,61 @@ pub fn validate_store_json(body: &str) -> Result<(), String> {
         return Err("session store must be a JSON object".into());
     }
     Ok(())
+}
+
+/// Remove terminal color codes and other control characters from a log line.
+fn plain(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if chars.next_if_eq(&'[').is_some() {
+                for next in chars.by_ref() {
+                    if ('@'..='~').contains(&next) {
+                        break;
+                    }
+                }
+            }
+        } else if c == '\t' || !c.is_control() {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Append one scrubbed stderr line to the debug log, rotating at `max` bytes.
+pub fn append_log(dir: &Path, session: &str, line: &str, max: u64) -> std::io::Result<()> {
+    // Strip color codes first so they cannot split a word the redaction looks for.
+    let text = redact_stderr(&plain(line));
+    if text.is_empty() {
+        return Ok(());
+    }
+    let _guard = LOG_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let path = dir.join(LOG_NAME);
+    if std::fs::metadata(&path).is_ok_and(|meta| meta.len() >= max) {
+        std::fs::rename(&path, dir.join(format!("{LOG_NAME}.1")))?;
+    }
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path)?;
+    writeln!(file, "{secs} {session} {text}")
+}
+
+/// The saved body, or an empty list. A file that cannot be understood is moved
+/// aside, so the next save does not destroy it.
+pub fn read_store(dir: &Path) -> Result<String, String> {
+    const EMPTY: &str = r#"{"version":1,"sessions":[]}"#;
+    let path = store_path(dir);
+    match std::fs::read(&path) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(body) if validate_store_json(&body).is_ok() => Ok(body),
+            _ => {
+                std::fs::rename(&path, dir.join(format!("{STORE_NAME}.bad"))).map_err(|e| e.to_string())?;
+                Ok(EMPTY.into())
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(EMPTY.into()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 pub fn store_path(data_dir: &Path) -> PathBuf {
@@ -465,29 +526,18 @@ fn read_stdout(app: AppHandle, id: String, stdout: impl Read) {
 }
 
 fn read_stderr(app: AppHandle, id: String, stderr: impl Read) {
+    let dir = data_dir(&app).ok();
     let mut reader = BufReader::new(stderr);
     loop {
-        match read_line_capped(&mut reader, MAX_LINE) {
-            Ok(ReadLine::Line(bytes)) => {
-                let line = redact_stderr(&line_to_string(bytes));
-                if line.is_empty() {
-                    continue;
-                }
-                emit(&app, TerminalEvent { id: id.clone(), kind: "stderr".into(), line: Some(line), code: None });
-            }
-            Ok(ReadLine::Overflow) => {
-                emit(
-                    &app,
-                    TerminalEvent {
-                        id: id.clone(),
-                        kind: "stderr".into(),
-                        line: Some("[redacted]".into()),
-                        code: None,
-                    },
-                );
-            }
+        let line = match read_line_capped(&mut reader, MAX_LINE) {
+            Ok(ReadLine::Line(bytes)) => line_to_string(bytes),
+            Ok(ReadLine::Overflow) => "[a line was too large and was dropped]".to_string(),
             Ok(ReadLine::Eof) => break,
             Err(_) => break,
+        };
+        // Keep draining the pipe even when the log cannot be written.
+        if let Some(dir) = &dir {
+            let _ = append_log(dir, &id, &line, MAX_LOG);
         }
     }
 }
@@ -531,18 +581,7 @@ pub fn terminal_close(state: tauri::State<Supervisor>, id: String) -> Result<(),
 
 #[tauri::command]
 pub fn terminal_store_load(app: AppHandle) -> Result<String, String> {
-    let path = store_path(&data_dir(&app)?);
-    match std::fs::read_to_string(&path) {
-        Ok(body) => {
-            if validate_store_json(&body).is_ok() {
-                Ok(body)
-            } else {
-                Ok(r#"{"version":1,"sessions":[]}"#.into())
-            }
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(r#"{"version":1,"sessions":[]}"#.into()),
-        Err(e) => Err(e.to_string()),
-    }
+    read_store(&data_dir(&app)?)
 }
 
 #[tauri::command]
@@ -675,6 +714,44 @@ mod tests {
         assert!(validate_store_json("not json").is_err());
         let huge = format!("{{\"a\":\"{}\"}}", "x".repeat(MAX_STORE));
         assert!(validate_store_json(&huge).is_err());
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("gd-f036-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn stderr_goes_to_a_scrubbed_rotating_log() {
+        let dir = scratch("log");
+        append_log(&dir, "t1", "\u{1b}[31mERROR\u{1b}[0m Skipping MCP tool", MAX_LOG).unwrap();
+        append_log(&dir, "t1", "x-api-key: abc123", MAX_LOG).unwrap();
+        append_log(&dir, "t1", "access_\u{1b}[0mtoken=abc123", MAX_LOG).unwrap();
+        let log = std::fs::read_to_string(dir.join(LOG_NAME)).unwrap();
+        assert!(log.contains("t1 ERROR Skipping MCP tool"));
+        assert!(!log.contains("abc123"));
+        assert!(!log.contains('\u{1b}'));
+        append_log(&dir, "t2", "after rotation", 10).unwrap();
+        let rotated = std::fs::read_to_string(dir.join(format!("{LOG_NAME}.1"))).unwrap();
+        assert!(rotated.contains("Skipping"));
+        assert!(!std::fs::read_to_string(dir.join(LOG_NAME)).unwrap().contains("Skipping"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn store_round_trips_and_a_bad_file_is_kept_aside() {
+        let dir = scratch("store");
+        assert_eq!(read_store(&dir).unwrap(), r#"{"version":1,"sessions":[]}"#);
+        let body = r#"{"version":1,"activeId":"a","sessions":[{"id":"a"}]}"#;
+        std::fs::write(store_path(&dir), body).unwrap();
+        assert_eq!(read_store(&dir).unwrap(), body);
+        std::fs::write(store_path(&dir), "{half a fi").unwrap();
+        assert_eq!(read_store(&dir).unwrap(), r#"{"version":1,"sessions":[]}"#);
+        let kept = std::fs::read_to_string(dir.join(format!("{STORE_NAME}.bad"))).unwrap();
+        assert_eq!(kept, "{half a fi");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

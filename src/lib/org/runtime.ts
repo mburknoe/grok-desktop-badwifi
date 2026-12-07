@@ -13,6 +13,7 @@ import {
   moveToFolder,
   noteChatVisit,
   parseStoreJson,
+  removeTerminal,
   renameFolder,
   renameItem,
   serializeStore,
@@ -58,11 +59,15 @@ export function initOrg(): Promise<void> {
   return starting;
 }
 
-export function applyTerminal(sessions: TerminalRef[]): void {
+export function applyTerminal(sessions: TerminalRef[], complete = false): void {
   if (!loaded) return;
-  const next = syncTerminal(store, sessions, now());
+  const next = syncTerminal(store, sessions, now(), complete);
   if (next === store) return;
   commit(next);
+}
+
+export function dropTerminalItem(id: string): void {
+  commit(removeTerminal(store, id));
 }
 
 export function pinItem(id: string, pinned: boolean): void {

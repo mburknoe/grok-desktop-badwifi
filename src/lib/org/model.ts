@@ -52,6 +52,8 @@ export interface OrgStore {
 export interface TerminalRef {
   id: string;
   title: string;
+  /** Orders the Terminal list, newest first. */
+  createdAt?: string;
 }
 
 export interface OrgGroups {
@@ -106,7 +108,7 @@ export function displayTitle(item: OrgItem): string {
   const custom = item.customTitle?.trim();
   if (custom) return custom;
   const title = item.title.trim();
-  if (item.kind === "terminal") return title || "New session";
+  if (item.kind === "terminal") return title && title !== "New session" ? title : "Untitled session";
   return title && !isPlaceholderTitle(title) ? title : UNTITLED_CHAT;
 }
 
@@ -354,30 +356,57 @@ export function noteChatVisit(
   }));
 }
 
-/** Add or refresh terminal rows from the session list. Never removes a row and never writes that store. */
-export function syncTerminal(store: OrgStore, sessions: TerminalRef[], now: string): OrgStore {
+/**
+ * Add or refresh terminal rows from the session list. With `complete` (the saved
+ * list has been read) a row whose session no longer exists is removed.
+ * The session store is never written from here.
+ */
+export function syncTerminal(store: OrgStore, sessions: TerminalRef[], now: string, complete = false): OrgStore {
   let next = store;
+  if (complete) {
+    const ids = new Set(sessions.map((session) => session.id));
+    const items = next.items.filter((item) => item.kind !== "terminal" || ids.has(item.id));
+    if (items.length !== next.items.length) next = { ...next, items };
+  }
   for (const session of sessions) {
     if (!validItemId(session.id) || next.dismissed.includes(session.id)) continue;
-    const title = clampTitle(session.title) || "New session";
+    const title = clampTitle(session.title) || "Untitled session";
+    const opened = session.createdAt ?? now;
     const existing = next.items.find((item) => item.id === session.id);
     if (!existing) {
-      if (next.items.length >= MAX_ITEMS) continue;
+      const items = makeRoom(next.items);
+      if (!items) continue;
       const item: OrgItem = {
         id: session.id,
         kind: "terminal",
         title,
         pinned: false,
-        lastOpened: now,
+        lastOpened: opened,
       };
-      next = { ...next, items: [item, ...next.items] };
+      next = { ...next, items: [item, ...items] };
       continue;
     }
-    if (existing.kind === "terminal" && existing.title !== title) {
-      next = mapItem(next, session.id, (item) => ({ ...item, title }));
+    if (existing.kind === "terminal" && (existing.title !== title || (session.createdAt && existing.lastOpened !== opened))) {
+      next = mapItem(next, session.id, (item) => ({ ...item, title, lastOpened: session.createdAt ?? item.lastOpened }));
     }
   }
   return next;
+}
+
+/** Remove a deleted Terminal session. Unlike Forget there is nothing left to hide. */
+export function removeTerminal(store: OrgStore, id: string): OrgStore {
+  const items = store.items.filter((item) => !(item.id === id && item.kind === "terminal"));
+  return items.length === store.items.length ? store : { ...store, items };
+}
+
+/** A full list of visited chats must not hide new Terminal sessions: drop the oldest plain chat. */
+function makeRoom(items: OrgItem[]): OrgItem[] | null {
+  if (items.length < MAX_ITEMS) return items;
+  const plain = items
+    .filter((item) => item.kind === "chat" && !item.pinned && !item.folderId && !item.color && !item.customTitle)
+    .sort(byRecent);
+  const drop = plain[plain.length - 1];
+  return drop ? items.filter((item) => item !== drop) : null;
 }
 
 function mapItem(store: OrgStore, id: string, fn: (item: OrgItem) => OrgItem): OrgStore {
