@@ -19,6 +19,8 @@ export interface Session {
   keys: number;
   /** Started by a schedule. Permission prompts still wait for a person. */
   scheduled: boolean;
+  /** The user asked for this session, so it is kept until deleted, even if empty. */
+  userCreated: boolean;
 }
 
 /** Stored title of a session nobody has named yet. Never shown in the list. */
@@ -98,12 +100,13 @@ function revive(value: unknown, now: string): Session | null {
     usage: raw.usage && typeof raw.usage === "object" ? raw.usage : null,
     keys: Math.max(keys, blocks.length + 1),
     scheduled: raw.scheduled === true,
+    userCreated: raw.userCreated === true,
   };
 }
 
-/** Never used: not worth keeping across restarts, unless the user marked it in the sidebar. */
+/** A placeholder the app made and nobody used. Not worth keeping unless marked in the sidebar. */
 function isEmpty(session: Session): boolean {
-  return session.blocks.length === 0 && session.title === DEFAULT_TITLE && !session.scheduled;
+  return session.blocks.length === 0 && session.title === DEFAULT_TITLE && !session.scheduled && !session.userCreated;
 }
 
 /** What the sidebar needs to list a session. */

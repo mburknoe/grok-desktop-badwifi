@@ -357,7 +357,8 @@ export async function runFixedPrompt(prompt: string): Promise<void> {
   await sendPrompt(activeId, text);
 }
 
-export async function newSession(): Promise<void> {
+/** `placeholder`: the app needed something to show; the user did not ask for a session. */
+export async function newSession({ placeholder = false } = {}): Promise<void> {
   let cwd = "";
   try {
     cwd = await invoke<string>("terminal_default_cwd");
@@ -378,6 +379,7 @@ export async function newSession(): Promise<void> {
     usage: null,
     keys: 1,
     scheduled: false,
+    userCreated: !placeholder,
   };
   sessions = [session, ...sessions];
   activeId = session.id;
@@ -523,6 +525,7 @@ export async function beginScheduled(input: { name: string; prompt: string; cwd:
       usage: null,
       keys: 1,
       scheduled: true,
+      userCreated: false,
     };
     sessions = [session, ...sessions];
     emit();
