@@ -60,7 +60,7 @@ const ACTIONS: [&str; 33] = [
     "usage.toggle",
 ];
 
-const COLOR_TOKENS: [&str; 30] = [
+const COLOR_TOKENS: [&str; 31] = [
     "--canvas",
     "--pane",
     "--elevated",
@@ -84,6 +84,7 @@ const COLOR_TOKENS: [&str; 30] = [
     "--usage-imagine",
     "--usage-app",
     "--usage-other",
+    "--usage-bot",
     "--usage-total",
     "--avatar-1",
     "--avatar-2",

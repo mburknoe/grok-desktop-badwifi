@@ -16,6 +16,10 @@ const PRODUCTS: Record<ProductKey, Omit<UsageSegment, "pct">> = {
   other: { label: "Other", description: "smaller products grok.com reports together", colorToken: "--usage-other" },
 };
 
+// grok.com sends Grok Bot usage under its own product name, which Rust makes readable
+// ("GrokBot" -> "Grok Bot"). It gets its own color instead of Other's grey.
+const BOT_NAME = /^Grok ?Bots?$/i;
+
 export function percentLabel(pct: number): string {
   return `${fmt(pct)}%`;
 }
@@ -27,7 +31,9 @@ export function toSegmented(usage: AccountUsage): { total: number; segments: Usa
   const total = Math.min(100, (used / limit) * 100);
   const segments = (usage.breakdown ?? []).map((share) =>
     share.name
-      ? { label: share.name, description: "as grok.com names it", colorToken: "--usage-other", pct: share.percent }
+      ? BOT_NAME.test(share.name)
+        ? { label: share.name, description: "as grok.com names it", colorToken: "--usage-bot", pct: share.percent }
+        : { label: share.name, description: "as grok.com names it", colorToken: "--usage-other", pct: share.percent }
       : { ...PRODUCTS[share.product], pct: share.percent },
   );
   if (segments.length === 0 && total > 0) {

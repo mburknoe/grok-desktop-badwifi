@@ -32,6 +32,7 @@
   --usage-imagine: #ff9800;
   --usage-app: #1fb5ad;
   --usage-other: #8a8984;
+  --usage-bot: #b57bff;
   --usage-total: #e6e5e3;
   /* Sidebar avatars. James, Archi and CeeBee use 1, 2 and 3. */
   --avatar-1: #00c972;
@@ -68,6 +69,7 @@
   --usage-imagine: #d97f00;
   --usage-app: #0f8a84;
   --usage-other: #85847f;
+  --usage-bot: #7c3aed;
   --usage-total: #2c2c2b;
   --avatar-1: #00985a;
   --avatar-2: #1084fe;
@@ -103,6 +105,7 @@
   --usage-imagine: #ffb454;
   --usage-app: #95e6cb;
   --usage-other: #6c7380;
+  --usage-bot: #d2a6ff;
   --usage-total: #bfbdb6;
   --avatar-1: #7fd962;
   --avatar-2: #59c2ff;

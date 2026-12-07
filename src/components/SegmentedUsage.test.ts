@@ -77,6 +77,18 @@ describe("toSegmented", () => {
     }
   });
 
+  it("gives Grok Bot its own color and leaves other named products grey", () => {
+    const usage = normalizeAccount({
+      ...ok,
+      breakdown: [{ product: "chat", percent: 12 }, { product: "other", name: "Grok Bot", percent: 20 }, { product: "other", name: "Grok Voice", percent: 10 }],
+    });
+    expect(toSegmented(usage)?.segments.map((s) => [s.label, s.colorToken])).toEqual([
+      ["Grok Chat", "--usage-chat"],
+      ["Grok Bot", "--usage-bot"],
+      ["Grok Voice", "--usage-other"],
+    ]);
+  });
+
   it("returns null when there is no figure", () => {
     expect(toSegmented(normalizeAccount(null))).toBeNull();
     expect(toSegmented(normalizeAccount({ ...ok, limit: null }))).toBeNull();
