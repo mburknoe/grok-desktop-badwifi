@@ -280,3 +280,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-030.md`. Mike: an option, full width by default. Merged; checked headless.
 - **Updated**: 2026-12-07
 
+
+## F-031 Windows click freeze
+- **Status**: in progress
+- **Owner**: Claude Code
+- **Desc**: Every click froze the Windows app for seconds and flashed a console: the usage fetch ran curl.exe synchronously on the main thread on every window focus. Now async, single-flight, throttled, and windowless.
+- **Human**: Reported 2026-12-07 on the CI test build.
+- **Architect**: Task: `tasks/F-031.md`.
+- **Updated**: 2026-12-07

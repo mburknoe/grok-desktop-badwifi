@@ -17,6 +17,9 @@ pub const BILLING_URL: &str = "https://cli-chat-proxy.grok.com/v1/billing?format
 const MAX_AUTH_BYTES: u64 = 256 * 1024;
 const MAX_BODY: usize = 65_536;
 const TTL: Duration = Duration::from_secs(5 * 60);
+/// Even a forced refresh reuses a figure this fresh, so focus and click
+/// bursts cannot start back-to-back network calls.
+const FORCE_FLOOR: Duration = Duration::from_secs(30);
 
 const STATE_OK: &str = "ok";
 const STATE_UNAVAILABLE: &str = "unavailable";
@@ -467,14 +470,20 @@ fn curl_args() -> [&'static str; 16] {
 }
 
 fn curl_transport(token: &str) -> RawHttp {
-    let mut child = match Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
-        .args(curl_args())
+    let mut cmd = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
+    cmd.args(curl_args())
         .arg(BILLING_URL)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null());
+    #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: curl.exe is a console program, so without this
+        // Windows opens (and flashes) a console window for every fetch.
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(_) => return RawHttp { status: 0, body: String::new() },
     };
@@ -536,9 +545,14 @@ fn parse_curl_stdout(bytes: &[u8]) -> RawHttp {
 }
 
 fn consider_cache(stored_at: Option<Instant>, value: Option<&AccountUsage>, force: bool, now: Instant, ttl: Duration) -> Option<AccountUsage> {
-    if force {
-        return None;
-    }
+    // A forced refresh only reuses a fresh good figure. "Not signed in" and
+    // "unavailable" retry at once, so "run grok login, then click" works.
+    let good = value.is_some_and(|v| v.state == STATE_OK);
+    let ttl = match (force, good) {
+        (false, _) => ttl,
+        (true, true) => ttl.min(FORCE_FLOOR),
+        (true, false) => return None,
+    };
     let at = stored_at?;
     let value = value?;
     if now.saturating_duration_since(at) < ttl {
@@ -581,8 +595,24 @@ pub fn cached_limit_exhausted() -> bool {
     guard.as_ref().is_some_and(|slot| limit_exhausted(&slot.value))
 }
 
+/// Async so Tauri runs it off the main thread: the fetch waits on curl for up
+/// to 8 seconds, and a sync command would freeze every window meanwhile.
 #[tauri::command]
-pub fn account_usage(force: bool) -> AccountUsage {
+pub async fn account_usage(force: bool) -> AccountUsage {
+    tauri::async_runtime::spawn_blocking(move || account_usage_blocking(force))
+        .await
+        .unwrap_or_else(|_| unavailable())
+}
+
+/// One fetch at a time. A caller that waited on the lock finds the figure the
+/// previous caller just stored instead of starting a second curl.
+static FETCH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn account_usage_blocking(force: bool) -> AccountUsage {
+    if let Some(hit) = cached(force) {
+        return hit;
+    }
+    let _one = FETCH.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(hit) = cached(force) {
         return hit;
     }
@@ -818,7 +848,17 @@ mod tests {
         let at = Instant::now();
         assert!(consider_cache(Some(at), Some(&sample), false, at + Duration::from_secs(299), TTL).is_some());
         assert!(consider_cache(Some(at), Some(&sample), false, at + Duration::from_secs(301), TTL).is_none());
-        assert!(consider_cache(Some(at), Some(&sample), true, at, TTL).is_none());
+        assert!(consider_cache(Some(at), Some(&sample), true, at + Duration::from_secs(31), TTL).is_none());
+    }
+
+    #[test]
+    fn forced_refresh_reuses_a_figure_under_thirty_seconds_old() {
+        let sample = with_numbers(1.0, Some(100.0), None);
+        let at = Instant::now();
+        assert!(consider_cache(Some(at), Some(&sample), true, at, TTL).is_some());
+        assert!(consider_cache(Some(at), Some(&sample), true, at + Duration::from_secs(29), TTL).is_some());
+        let missing = not_signed_in();
+        assert!(consider_cache(Some(at), Some(&missing), true, at, TTL).is_none());
     }
 
     /// Manual check against the CLI login on this machine. Not part of CI.
