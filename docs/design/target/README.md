@@ -28,3 +28,7 @@ node shots.mjs
 ```
 
 That writes the 1× PNGs in this folder and the `@2x` files in `hires/`.
+
+## Settings pages
+
+`settings-pages/` holds the approved mockups for Settings split into pages with direct search (F-037). They replace the two-column Settings layout in `05-settings.png`; the theme and usage preview cards carry over unchanged.

@@ -1,6 +1,6 @@
-# Proposal: Settings pages with direct search
+# Settings pages with direct search (approved)
 
-Status: proposal mockups only. No app code changed. Waiting for Mike's review.
+Status: **approved** (Mike, 2026-12-07: "those settings page mockups look correct"). Build it as F-037; see `tasks/F-037.md`. Mike's decisions: Usage display stays on Appearance; Scheduled is its own page, as drawn.
 
 Open `index.html` in a browser, or re-render the PNGs with `node shots.mjs` (needs `playwright-core` and Chrome; set `CHROME_PATH` if it is not `/usr/bin/google-chrome`). `tokens.css` is a copy of `docs/design/target/tokens.css`. The app sidebar, theme cards, usage tiles and switches are reused from `docs/design/target/`. Sidebar content is sample data.
 
