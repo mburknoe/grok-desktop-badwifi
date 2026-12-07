@@ -290,9 +290,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-032 Sidebar parity with grok.com
-- **Status**: in progress
+- **Status**: done
 - **Owner**: Claude Code
 - **Desc**: Sidebar matches grok.com's: row padding and hover boxes, real chat titles, usage that refreshes quietly with a refresh icon and opens grok.com's Usage settings, named usage products, a Settings cog, the account name and initials, and grok.com's bots.
 - **Human**: Mike's seven points, 2026-12-07.
-- **Architect**: Task: `tasks/F-032.md`. grok.com's sidebar labels moved from the attribute to the text, which hid bots.
+- **Architect**: Task: `tasks/F-032.md`. grok.com's sidebar labels moved from the attribute to the text, which hid bots. Merged; checked headless and in the real app offline. Bots and the account name need Mike's signed-in look.
 - **Updated**: 2026-12-07
