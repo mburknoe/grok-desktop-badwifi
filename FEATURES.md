@@ -239,3 +239,44 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: 
 - **Architect**: Task: `tasks/F-025.md`. REVIEW-001 item 6 (low). Merged (PR 20, CI green). CLI path setting left for later.
 - **Updated**: 2026-12-06
+
+## F-026 Settings layout parity
+- **Status**: todo
+- **Owner**: Claude Code
+- **Desc**: Settings matches `05-settings.png`: the version card shows an "Update available" badge and Restart to update; a "Last checked" line with the update channel; the themes-folder path folds into the Open themes folder tile; Plugins, Scheduled and Shortcuts use the same card style and width; History diagnostics sits under a collapsed Troubleshooting section.
+- **Human**: 
+- **Architect**: Task: `tasks/F-026.md`. Round 2 audit (2026-12-07).
+- **Updated**: 2026-12-07
+
+## F-027 Sign in from the sidebar
+- **Status**: todo
+- **Owner**: Claude Code
+- **Desc**: Signed out, the account menu starts with Sign in and the empty Chats hint links to it; it loads grok.com's own sign-in in the pane.
+- **Human**: 
+- **Architect**: Task: `tasks/F-027.md`. Leftover from F-024.
+- **Updated**: 2026-12-07
+
+## F-028 Quieter usage-unavailable state
+- **Status**: todo
+- **Owner**: Claude Code
+- **Desc**: With no usage figure, the sidebar bar and collapsed ring stop showing a bare dash and empty track; they go quiet and say why on hover.
+- **Human**: 
+- **Architect**: Task: `tasks/F-028.md`. Round 2 audit.
+- **Updated**: 2026-12-07
+
+## F-029 Terminal CLI path
+- **Status**: todo
+- **Owner**: Claude Code
+- **Desc**: A "grok CLI path" setting (validated in Rust) for desktop launches and Windows shims; the composer is disabled with one clear line while the CLI is missing; ACP reports the real app version.
+- **Human**: 
+- **Architect**: Task: `tasks/F-029.md`. Leftover from F-025.
+- **Updated**: 2026-12-07
+
+## F-030 Chat reading width
+- **Status**: todo
+- **Owner**: Claude Code
+- **Desc**: Settle F-010 full width vs DESIGN.md's 800-900px column. Proposal: text in a ~860px column, tables, code and images break out to the pane width. Also merge the two page observers.
+- **Human**: 
+- **Architect**: Task: `tasks/F-030.md`. Waiting on Mike's choice (asked 2026-12-07).
+- **Updated**: 2026-12-07
+
