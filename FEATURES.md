@@ -401,3 +401,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike (t120u/t121u): add a pack of popular themes for launch.
 - **Architect**: Task: `tasks/F-045.md`. Branch `f045-theme-pack`.
 - **Updated**: 2026-12-07
+
+## F-046 Sidebar bots stay during conversation switch
+- **Status**: todo
+- **Owner**: Claude Code (Herdr worker)
+- **Desc**: Switching conversations never blanks or reloads the sidebar, and bots, pins and history stay visible and update in place.
+- **Human**: Mike (t122u): "When switching conversations, the side bar appears to reload, the bots go away for a minute and return."
+- **Architect**: Task: `tasks/F-046.md`. Branch `f046-sidebar-steady`. Seen in v1.0.0-alpha.3 (74effdc). Closely related to F-033, which was supposed to keep the last good list through page loads, cache it for an instant start, and keep bots in place.
+- **Updated**: 2026-12-07
