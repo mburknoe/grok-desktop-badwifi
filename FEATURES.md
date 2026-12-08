@@ -347,11 +347,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-039 Stable alpha polish
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code (Herdr worker f039)
 - **Desc**: Small fixes before the stable alpha: the sidebar history line's hover tooltip no longer shows the raw "History unavailable: http 401" and uses friendly copy with a sign-in hint instead, and agent thinking text in the Terminal transcript is collapsed or dimmed instead of mixed into the reply. The confusing Chat pane text in Settings is handled in the F-037 review.
 - **Human**: 
-- **Architect**: Task: `tasks/F-039.md`. Branch `f039-alpha-polish`.
+- **Architect**: Task: `tasks/F-039.md`. Branch `f039-alpha-polish`. Merged Dec 7 (a4e2281): friendly history tooltip with sign-in hint, and collapsed, dimmed, keyboard-accessible Thinking blocks in Terminal, verified in the Linux app.
 - **Updated**: 2026-12-07
 
 ## F-040 Multi-agent Terminal
