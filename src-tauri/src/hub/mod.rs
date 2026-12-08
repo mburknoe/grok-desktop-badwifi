@@ -366,7 +366,6 @@ impl Hub {
     /// A message never takes a slot from another session.
     fn connect_without_evicting(&self, id: &str, mode: Mode) {
         self.connect_with(id, mode, false);
-        self.after_change(id);
     }
 
     fn connect_with(&self, id: &str, mode: Mode, evict: bool) -> bool {
@@ -697,7 +696,7 @@ impl Hub {
             if !entry.conn.as_ref().is_some_and(|c| c.attempt == attempt) {
                 return;
             }
-            match event {
+            let reply = match event {
                 ProcEvent::Line(line) => self.on_line(id, entry, &line),
                 // The app's own notice. Agent stderr is never transcript text.
                 ProcEvent::Notice(text) => {
@@ -717,13 +716,15 @@ impl Hub {
                     }
                     None
                 }
-            }
+            };
+            self.finish_turn(&mut registry, id);
+            reply
         };
         // Written outside the lock, so a full pipe cannot stall other sessions.
         if let Some((proc_id, line)) = reply {
             let _ = self.procs.write(&proc_id, &line);
         }
-        self.after_change(id);
+        self.pump_if_waiting(id);
     }
 
     /// One line from the agent. Returns what to write back, if anything.
@@ -888,7 +889,7 @@ impl Hub {
                     }
                     ready
                 };
-                self.after_change(id);
+                self.pump_if_waiting(id);
                 return match (started, ready) {
                     (false, _) => Sent::Full,
                     (true, true) => Sent::Sent,
@@ -937,8 +938,9 @@ impl Hub {
                         self.prompt_failed(id, entry, &json!({ "message": reason }));
                     }
                 }
+                self.finish_turn(&mut registry, id);
             }
-            self.after_change(id);
+            self.pump_if_waiting(id);
         }
     }
 
@@ -1011,6 +1013,8 @@ impl Hub {
             }
             entry.conn = None;
             set_state(self, id, entry, Phase::Ended, json!({ "reason": "closed" }));
+            self.finish_turn(&mut registry, id);
+            self.changed(&mut registry);
             (proc_id, lines)
         };
         if let Some(proc_id) = proc_id {
@@ -1019,7 +1023,7 @@ impl Hub {
             }
             self.procs.close(&proc_id);
         }
-        self.after_change(id);
+        self.pump_if_waiting(id);
     }
 
     /// Forget the session and its log.

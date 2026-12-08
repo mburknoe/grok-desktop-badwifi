@@ -65,7 +65,7 @@
 ## 4. Cross-session messaging (phase 3)
 
 **Transport.** In every ACP session the app offers its own MCP server, named `grok-desktop`, in `mcpServers`, using the best transport the agent advertises:
-1. `{"type":"acp","serverId":"gd-hub"}` (MCP-over-ACP, RFD draft) when `mcpCapabilities.acp` is true. Claude's adapter advertises it. It needs no port and no extra process, and calls arrive as `mcp/message` on the pipe we already own.
+1. `{"type":"acp","serverId":"gd-hub"}` (MCP-over-ACP, RFD draft) when `mcpCapabilities.acp` is true. (Checked 2026-12-08: `claude-agent-acp` 0.64.2 advertises `http` and `sse`, not `acp`, so Claude uses transport 2.) It needs no port and no extra process, and calls arrive as `mcp/message` on the pipe we already own.
 2. `{"type":"http","url":"http://127.0.0.1:<random>/mcp/<session>","headers":[{"name":"Authorization","value":"Bearer <per-session token>"}]}` when `mcpCapabilities.http` is true (grok and Claude both do). The server listens only on loopback, the port is random per app run, and each token is tied to one session, which is how the hub knows the caller.
 3. Stdio fallback, which every ACP agent must support: the app binary in a shim mode (`grok-desktop --mcp-shim <session-token>`) relays stdio to the hub over a local socket or named pipe.
 

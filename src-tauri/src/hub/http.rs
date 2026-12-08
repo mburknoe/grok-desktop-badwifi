@@ -111,6 +111,13 @@ fn answer(hub: &Arc<Hub>, port: u16, mut stream: TcpStream) -> std::io::Result<(
     let head = read_head(&mut reader)?;
     let mut first = head.first.split(' ');
     let (method, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
+    let length: usize = head.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
+    if length > MAX_BODY {
+        return respond(&mut stream, "413 Content Too Large", "");
+    }
+    // Read before refusing, so the answer is not lost to a connection reset.
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
     // A web page names its origin, and a rebound DNS name shows in Host.
     if head.get("origin").is_some() || head.get("host") != Some(format!("127.0.0.1:{port}").as_str()) {
         return respond(&mut stream, "403 Forbidden", "");
@@ -126,12 +133,6 @@ fn answer(hub: &Arc<Hub>, port: u16, mut stream: TcpStream) -> std::io::Result<(
     if method != "POST" {
         return respond(&mut stream, "405 Method Not Allowed", "");
     }
-    let length: usize = head.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
-    if length == 0 || length > MAX_BODY {
-        return respond(&mut stream, "413 Content Too Large", "");
-    }
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body)?;
     let Ok(request) = serde_json::from_slice::<Value>(&body) else {
         return respond(&mut stream, "400 Bad Request", "");
     };

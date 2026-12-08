@@ -210,7 +210,7 @@ fn the_server_is_offered_over_the_best_transport_and_lists_three_tools() {
 }
 
 #[test]
-fn a_agent_not_offered_mcp_over_acp_cannot_use_it() {
+fn an_agent_not_offered_mcp_over_acp_cannot_use_it() {
     let t = setup("noacp", messaging::APPROVAL_TIMEOUT);
     t.fake.script().mcp = json!({ "http": true });
     let a = t.ready("grok", "/work");
@@ -234,6 +234,9 @@ fn a_lists_and_messages_b_after_approval_and_the_reply_comes_back() {
     );
 
     let call = t.tool(&a, "send_to_session", json!({ "to": "Claude · web-repo", "message": "  which port?  " }));
+    wait_for("the ask", || !t.asks().is_empty());
+    // Until it is allowed, nothing is queued and nothing is talking.
+    assert_eq!((t.view()["queued"].clone(), t.view()["chains"].clone()), (json!({}), json!([])));
     let ask = t.answer("once");
     assert_eq!(ask["action"], "message");
     assert_eq!(ask["from"], json!({ "id": a.id, "name": "Grok · api-repo" }));
@@ -353,18 +356,24 @@ fn a_chain_pauses_at_the_hop_limit_until_continued() {
     assert_eq!(t.prompts(&b).len(), 4);
     assert!(t.kinds(&a.id).contains(&"chain.paused".to_string()));
 
+    // A sender that does not wait hears that it is queued, not nothing.
+    let unwaited = t.tool(&a, "send_to_session", json!({ "to": b.id, "message": "later", "wait": false }));
+    assert_eq!(t.ok(unwaited)["status"], "queued");
+
     let chain = t.chain()["id"].as_str().unwrap().to_string();
     t.hub.continue_chain(&chain);
     assert_eq!(t.delivered(&b, 5)["params"]["_meta"]["grokDesktop"]["hop"], 4);
     assert_eq!((t.chain()["paused"].clone(), t.chain()["limit"].clone()), (json!(false), json!(11)));
     t.finish(&b, "pong");
     t.ok(held);
+    assert_eq!(t.delivered(&b, 6)["params"]["prompt"][1]["text"], "later");
+    t.finish(&b, "pong");
 
     // A person's next prompt starts a new chain at hop 1.
     t.finish(&a, "done");
     t.busy(&a);
     t.send(&a, &b, "fresh");
-    let prompt = t.delivered(&b, 6);
+    let prompt = t.delivered(&b, 7);
     assert_eq!(prompt["params"]["_meta"]["grokDesktop"]["hop"], 1);
     assert_ne!(prompt["params"]["_meta"]["grokDesktop"]["chain"], chain.as_str());
 }
@@ -526,6 +535,8 @@ fn stop_cancels_every_turn_of_the_chain_and_clears_its_queue() {
     assert_eq!(t.prompts(&b).len(), 2, "the queued message never arrives");
     assert!(t.view()["chains"].as_array().unwrap().is_empty());
     assert!(t.kinds(&b.id).contains(&"chain.stopped".to_string()));
+    // Only the message that never arrived is reported as not delivered.
+    assert_eq!(t.kinds(&a.id).iter().filter(|k| *k == "message.denied").count(), 1);
 }
 
 #[test]
@@ -535,8 +546,11 @@ fn cancelling_the_sender_withdraws_what_it_was_waiting_for() {
     t.busy(&a);
     let call = t.send(&a, &b, "later");
     wait_for("the ask", || !t.asks().is_empty());
+    let read = t.tool(&a, "read_session", json!({ "session": b.id }));
+    wait_for("both asks", || t.asks().len() == 2);
     t.hub.cancel(&a.id);
     assert_eq!(t.refused(call), "cancelled");
+    assert_eq!(t.refused(read), "the user denied it");
     assert!(t.asks().is_empty());
 }
 

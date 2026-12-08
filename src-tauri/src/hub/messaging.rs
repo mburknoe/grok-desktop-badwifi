@@ -149,7 +149,12 @@ impl State {
         self.next
     }
 
-    /// Messages for `session` that are waiting their turn.
+    /// Allowed messages for `session` that are waiting their turn.
+    fn waiting(&self, session: &str) -> usize {
+        self.msgs.values().filter(|m| m.to == session && matches!(m.stage, Stage::Queued | Stage::Paused)).count()
+    }
+
+    /// Undelivered messages for `session`, including those not yet allowed.
     pub fn queued(&self, session: &str) -> usize {
         self.msgs.values().filter(|m| m.to == session && m.stage != Stage::Delivered).count()
     }
@@ -283,7 +288,7 @@ impl Hub {
     /// Queues, chains and open questions. Tokens and grant pairs are not in it.
     fn view(&self, registry: &Registry) -> Value {
         let state = &registry.talk;
-        let renames = self.renames();
+        let renames = if state.asks.is_empty() { BTreeMap::new() } else { self.renames() };
         let who = |id: &str| {
             let name = registry.sessions.get(id).map(|e| self.name_of(id, e, &renames)).unwrap_or_default();
             json!({ "id": id, "name": name })
@@ -291,15 +296,20 @@ impl Hub {
         let chains: Vec<Value> = state
             .chains
             .iter()
-            .filter(|(_, c)| !c.stopped)
+            // Nothing is talking while the first message still waits for a yes.
+            .filter(|(id, c)| {
+                !c.stopped && (c.hops > 0 || state.msgs.values().any(|m| &m.chain == *id && m.stage != Stage::Asking))
+            })
             .map(|(id, c)| {
                 json!({ "id": id, "hops": c.hops, "limit": c.limit, "paused": c.paused,
                         "sessions": c.members })
             })
             .collect();
         let mut queued = BTreeMap::new();
-        for msg in state.msgs.values().filter(|m| m.stage != Stage::Delivered) {
-            *queued.entry(msg.to.clone()).or_insert(0usize) += 1;
+        for session in state.msgs.values().map(|m| &m.to) {
+            if state.waiting(session) > 0 {
+                queued.insert(session.clone(), state.waiting(session));
+            }
         }
         let asks: Vec<Value> = state
             .asks
@@ -492,6 +502,7 @@ impl Hub {
             let data = json!({ "hops": chain.hops, "limit": chain.limit });
             if let Some(msg) = registry.talk.msgs.get_mut(&id) {
                 msg.stage = Stage::Paused;
+                let _ = msg.tell.send(Progress::Queued);
             }
             if first {
                 self.note(registry, &from, "chain.paused", &chain_id, data);
@@ -508,7 +519,7 @@ impl Hub {
             && registry.talk.head(&to) == Some(id);
         if !idle {
             let data = json!({ "messageId": format!("msg_{id}"), "from": self.who(registry, &from),
-                               "to": self.who(registry, &to), "position": registry.talk.queued(&to) });
+                               "to": self.who(registry, &to), "position": registry.talk.waiting(&to) });
             self.note(registry, &to, "message.queued", &chain_id, data);
             if let Some(msg) = registry.talk.msgs.get(&id) {
                 let _ = msg.tell.send(Progress::Queued);
@@ -531,7 +542,7 @@ impl Hub {
     /// Give an idle session its next prompt: a person's first, then the queue.
     fn pump(&self, session: &str) {
         loop {
-            let line = {
+            {
                 let mut registry = self.lock();
                 let Some(entry) = registry.sessions.get(session) else { return };
                 match entry.phase {
@@ -549,7 +560,11 @@ impl Hub {
                         None => head.and_then(|id| self.deliver(&mut registry, id)),
                     };
                     self.changed(&mut registry);
-                    line
+                    drop(registry);
+                    if let Some((proc_id, line, request_id)) = line {
+                        self.write_prompt(session, &proc_id, &line, request_id);
+                    }
+                    return;
                 } else {
                     let live = registry.sessions.values().filter(|e| e.live()).count();
                     let loadable = entry.phase == Phase::Saved && entry.acp.is_some() && live < MAX_LIVE;
@@ -558,27 +573,15 @@ impl Hub {
                         self.changed(&mut registry);
                         return;
                     }
-                    None
                 }
-            };
-            match line {
-                Some((proc_id, line, request_id)) => {
-                    self.write_prompt(session, &proc_id, &line, request_id);
-                    return;
-                }
-                None => {
-                    let ready = {
-                        self.connect_without_evicting(session, Mode::Load);
-                        let registry = self.lock();
-                        registry.sessions.get(session).map(|e| e.phase)
-                    };
-                    if !matches!(ready, Some(Phase::Ready | Phase::Busy | Phase::Starting)) {
-                        let mut registry = self.lock();
-                        self.unreachable(&mut registry, session);
-                        self.changed(&mut registry);
-                        return;
-                    }
-                }
+            }
+            self.connect_without_evicting(session, Mode::Load);
+            let mut registry = self.lock();
+            let phase = registry.sessions.get(session).map(|e| e.phase);
+            if !matches!(phase, Some(Phase::Ready | Phase::Busy | Phase::Starting)) {
+                self.unreachable(&mut registry, session);
+                self.changed(&mut registry);
+                return;
             }
         }
     }
@@ -601,13 +604,16 @@ impl Hub {
         }
     }
 
-    /// Drop a message that will not be delivered, and tell both sides.
+    /// Drop a message and tell the sender. One that never arrived is also noted
+    /// as not delivered in the sender's log.
     fn refuse(&self, registry: &mut Registry, id: u64, reason: &str) {
         let Some(msg) = registry.talk.msgs.remove(&id) else { return };
         registry.talk.asks.retain(|_, a| a.msg != Some(id));
         let data = json!({ "messageId": format!("msg_{id}"), "from": self.who(registry, &msg.from),
                            "to": self.who(registry, &msg.to), "reason": reason });
-        self.note(registry, &msg.from, "message.denied", &msg.chain, data);
+        if msg.stage != Stage::Delivered {
+            self.note(registry, &msg.from, "message.denied", &msg.chain, data);
+        }
         let _ = msg.tell.send(Progress::Failed(reason.into()));
     }
 
@@ -660,30 +666,32 @@ impl Hub {
 
     // ---- replies and endings -----------------------------------------------
 
-    /// Called after anything that can end a turn or free a session.
-    pub(super) fn after_change(&self, session: &str) {
+    /// Start on what is waiting for a session, if it is free to take it.
+    pub(super) fn pump_if_waiting(&self, session: &str) {
         let pump = {
-            let mut registry = self.lock();
-            self.finish_turn(&mut registry, session);
-            let waiting = registry.talk.head(session).is_some()
-                || registry.sessions.get(session).is_some_and(|e| e.human_next.is_some());
-            let phase = registry.sessions.get(session).map(|e| e.phase);
-            let pump = waiting && !matches!(phase, Some(Phase::Busy | Phase::Starting) | None);
-            self.changed(&mut registry);
-            pump
+            let registry = self.lock();
+            let Some(entry) = registry.sessions.get(session) else { return };
+            let waiting = entry.human_next.is_some() || registry.talk.head(session).is_some();
+            waiting && !matches!(entry.phase, Phase::Busy | Phase::Starting)
         };
         if pump {
             self.pump_later(session);
         }
     }
 
-    /// Route the reply of a turn that has ended.
-    fn finish_turn(&self, registry: &mut Registry, session: &str) {
+    /// Route the reply of a turn that has ended. Call it under the same lock as
+    /// the change that ended the turn, before anything can start another.
+    pub(super) fn finish_turn(&self, registry: &mut Registry, session: &str) {
         let Some(entry) = registry.sessions.get_mut(session) else { return };
         if entry.phase == Phase::Busy {
             return;
         }
         let Some(turn) = entry.turn.take() else { return };
+        self.route_reply(registry, session, turn);
+        self.changed(registry);
+    }
+
+    fn route_reply(&self, registry: &mut Registry, session: &str, turn: Turn) {
         // A call still blocked in a finished turn was abandoned (a cancel).
         let abandoned: Vec<u64> = registry
             .talk
@@ -721,6 +729,7 @@ impl Hub {
         for id in ids {
             self.refuse(registry, id, "cancelled");
         }
+        registry.talk.asks.retain(|_, a| a.read.is_none() || a.from != session);
         // A delivered message keeps running, but the caller stops waiting for it.
         for msg in registry.talk.msgs.values_mut().filter(|m| m.from == session && m.waiting) {
             msg.waiting = false;
@@ -912,7 +921,7 @@ impl Hub {
             .iter()
             .filter(|(id, e)| id.as_str() == caller || Self::addressable(e))
             .map(|(id, e)| {
-                let state = if registry.talk.queued(id) > 0 {
+                let state = if registry.talk.waiting(id) > 0 {
                     "queued"
                 } else {
                     match e.phase {
