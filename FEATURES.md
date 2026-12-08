@@ -386,12 +386,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-08
 
 ## F-043 Web chat and bot bridge
-- **Status**: review
+- **Status**: done (web chat handoff; bot bridge half deferred to F-044)
 - **Owner**: claude-f043
 - **Desc**: Hand messages between Terminal sessions and the grok.com chat with one click (you press Send), and later let a Terminal session message a Grok Bot through its routine webhook.
 - **Human**: Mike, 2026-12-07: asked whether a Claude session could talk directly to a Grok bot.
 - **Architect**: Task: `tasks/F-043.md` (branch `f043-chat-handoff`). Phase 4; this round is the one-click web chat handoff only (you press Send). Bot bridge half deferred to F-044. No automated grok.com chat (xAI terms forbid bot access). See doc section 6. Devboard card #44.
 - **Worker**: Handoff both ways is built; report in `tasks/F-043.md`. CI green on Linux and Windows; checked against a stub chat page and stub agents only, so the real grok.com composer is untested. Not merged.
+- **Architect review**: 2026-12-08, passed at tip `7038d94` (main `b723969`, fast-forward, no rebase). Fixed bridge script only fills the grok.com composer (never Send, Enter, click or submit) and appends after a blank line to an existing draft; text goes in as a JSON string literal and survived quotes, backticks, `</script>`, unicode, emoji and control characters; textarea, contenteditable div, TipTap, paste fallback fine, ProseMirror-only page and offline or signed-out pane give a note and no fill. Chat webview gets no new IPC (new commands are UI-webview only), MCP has no handoff tool (agents got `unknown tool`). Send to session defaults to Put in input (draft, nothing sent); Send now is a human prompt with the chip "from grok.com chat (sent by you)", which survives restart; 32 KB cap with a note; hub `handoff` events carry counts only. Light theme checked. F-041 replay and F-042 messaging still work. CI green on Linux and Windows (run 48044579796). No new crates. Follow-ups: try a real grok.com composer (stub only so far, Mike to verify signed in); Send to Chat sends the visible (clipped) text of huge blocks; Windows hands-on.
 - **Updated**: 2026-12-08
 
 ## F-044 Remote control hub
