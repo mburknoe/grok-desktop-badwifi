@@ -12,7 +12,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "checks": "node scripts/run-checks.mjs",
-    "icons": "tauri icon assets/app-icon.svg",
+    "icons": "node scripts/ensure-icons.mjs --force",
     "postinstall": "node scripts/ensure-icons.mjs",
     "tauri": "tauri"
   },

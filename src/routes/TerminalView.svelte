@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentBadge from "../components/AgentBadge.svelte";
   import AgentMenu from "../components/AgentMenu.svelte";
+  import AppMark from "../components/AppMark.svelte";
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
@@ -100,6 +101,7 @@
   {#if !session}
     <div class="scroll" bind:this={scroller}>
       <div class="col empty">
+        <span class="brand"><AppMark size={72} /></span>
         <h1>Terminal</h1>
         <p class="hint">Start a local {agentLabel} session. If you are not signed in, {signInHint(agentId)}.</p>
         <div class="split">
@@ -154,6 +156,7 @@
     <div class="scroll" bind:this={scroller}>
       <div class="col" class:empty>
         {#if empty}
+          <span class="brand"><AppMark size={72} /></span>
           <h1 class="greet">Terminal</h1>
           <p class="hint">Plain transcript from the local {agentId === GROK ? "grok CLI" : agentLabel}. If you are not signed in, {signInHint(agentId)}.</p>
         {/if}
@@ -262,6 +265,7 @@
   .scroll { flex: 1; min-height: 0; overflow: auto; }
   .col { width: min(800px, 100%); margin: 0 auto; padding: 28px 20px 16px; }
   .col.empty { display: flex; flex-direction: column; justify-content: center; min-height: 100%; }
+  .brand { margin: 0 0 12px; }
   .greet, .empty h1 { margin: 0 0 8px; font-size: 28px; font-weight: 525; line-height: normal; }
   .hint { margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--ink-secondary); max-width: 46ch; }
   .user, .agent { margin: 0 0 16px; font-size: 15px; font-weight: 425; line-height: 24px; }

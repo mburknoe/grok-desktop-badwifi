@@ -85,7 +85,7 @@ Code / data: `IBM Plex Mono` or `Geist Mono`.
 ## 4. Components
 
 - **Composer**: Large, rounded, auto-growing. Contains model/mode chips, attach, voice, send. Send button is circular and uses ink/accent.
-- **Mark**: The 2025 Grok symbol (circle + diagonal slash that breaks the ring). Always flat, single color. Use in sidebar, empty state, about.
+- **Mark**: The app icon the user picked in Settings › Appearance (F-038, default: Mike's gold G), drawn by `AppMark.svelte`. Use in sidebar, empty state, about. This replaces the flat single-color symbol; see `tasks/F-038.md`.
 - **Buttons**: Primary = solid ink. Secondary = ghost or border. No gradients, no soft glows.
 - **Cards / tool results**: Flat or very subtle elevation. Prefer 1px borders over heavy shadows.
 - **Icons**: Simple outline, 1.5–2px stroke, monochrome.
@@ -107,7 +107,7 @@ Code / data: `IBM Plex Mono` or `Geist Mono`.
 
 ## 6. Logo / Mark usage
 
-Use the official 2025 Grok mark (circle cut by diagonal slash). Flat color only. Do not recolor it into a spinner without care, do not add gradients or glow.
+In-app, use the chosen F-038 mark (`assets/icons/`) as drawn. Do not recolor it, turn it into a spinner, or add effects. The OS icon is always the default.
 
 ---
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import AppMark from "../components/AppMark.svelte";
   import { trackChatSlot } from "../lib/layout";
   import {
     offlineCopy,
@@ -76,6 +77,7 @@
 <div class="slot" bind:this={slot}>
   {#if offline}
     <div class="offline" role="status" aria-live="polite">
+      <AppMark size={72} />
       <p class="title">{copy.title}</p>
       <p class="hint">{copy.hint}</p>
       <button type="button" class="retry" disabled={copy.busy} onclick={retry}>
@@ -83,12 +85,16 @@
       </button>
     </div>
   {:else}
-    <p class="note">Loading grok.com…</p>
+    <div class="loading">
+      <AppMark size={72} />
+      <p class="note">Loading grok.com…</p>
+    </div>
   {/if}
 </div>
 
 <style>
   .slot { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--canvas); }
+  .loading { display: grid; justify-items: center; }
   .note { color: var(--ink-tertiary); font-size: 12px; }
   .offline { display: grid; justify-items: center; gap: 8px; max-width: 360px; padding: 24px; text-align: center; }
   .title { margin: 0; font-size: 20px; font-weight: 525; line-height: 26px; color: var(--ink); }

@@ -90,7 +90,7 @@ Sixteen themes are built in (Settings › Appearance), and you can add your own.
 Linux prerequisites: Rust stable, Node 20+, and WebKitGTK 4.1 plus the usual desktop build packages (`libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev build-essential` on Debian/Ubuntu; `webkit2gtk-4.1 base-devel rust nodejs npm` on Arch/CachyOS).
 
 ```
-npm install        # also generates src-tauri/icons from assets/app-icon.svg
+npm install        # also generates src-tauri/icons from assets/icons/default/icon.png
 npm run tauri dev
 npm run tauri build
 ```

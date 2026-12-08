@@ -55,5 +55,6 @@ The labeled sheet puts "Minimalist" under column 1, "Subtle Gold" between column
 
 ## Use
 
-- OS icon (fixed at build time): `default/icon.png`. `scripts/ensure-icons.mjs` still regenerates `src-tauri/icons` from `assets/app-icon.svg` on `npm install`; F-038 repoints it here.
-- In-app (sidebar header, About, empty state): the chosen variant's `mark.png`.
+- OS icon (fixed at build time): `default/icon.png`. `scripts/ensure-icons.mjs` regenerates `src-tauri/icons` from it on `npm install`.
+- In-app (sidebar header, About, empty state): the chosen variant's `mark.png`, as the 192px `mark-192.webp` copy (the picker uses `icon-192.webp`).
+- After changing any `icon.png` or `mark.png`, run `node scripts/gen-app-icons.mjs` (needs ImageMagick) and commit the WebP copies.

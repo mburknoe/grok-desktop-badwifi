@@ -1,4 +1,5 @@
 // The Settings search index and matching (F-037). No Tauri imports.
+import { APP_ICONS } from "../appIcon";
 import type { Action } from "../shortcuts";
 import { BUILTINS } from "../theme";
 import { USAGE_MODES } from "../usage/prefs";
@@ -37,6 +38,14 @@ const PAGE_HINTS: Partial<Record<PageId, string>> = {
 export function buildIndex(sources: IndexSources): Entry[] {
   const later = !MESSAGING_LIVE;
   const entries: Entry[] = [
+    {
+      id: "appearance.icon",
+      page: "appearance",
+      section: "App icon",
+      title: "App icon",
+      options: APP_ICONS.map((icon) => icon.label),
+      desc: "Pick the mark shown inside the app: sidebar header, About and the empty state. The window, taskbar and .exe icon stays Default.",
+    },
     {
       id: "appearance.theme",
       page: "appearance",
@@ -182,6 +191,7 @@ export function buildIndex(sources: IndexSources): Entry[] {
       ? [{ id: "updates.restart", page: "updates", section: "", title: "Restart to update" } satisfies Entry]
       : []),
     { id: "updates.channel", page: "updates", section: "", title: "Last checked", options: ["Channel", "stable", "test builds"] },
+    { id: "about.app", page: "about", section: "", title: "Grok Desktop", options: ["Version"], desc: "Unofficial desktop client for grok.com and the grok CLI" },
     {
       id: "about.history",
       page: "about",

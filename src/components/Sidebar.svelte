@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import AccountRow from "./AccountRow.svelte";
+  import AppMark from "./AppMark.svelte";
   import Icon from "./Icon.svelte";
   import SidebarTree from "./SidebarTree.svelte";
   import UsageMeter from "./UsageMeter.svelte";
@@ -88,11 +89,7 @@
 <aside class="sidebar" class:collapsed>
   <div class="head">
     {#if !collapsed}
-      <svg class="mark" width="22" height="22" viewBox="0 0 1024 1024" aria-hidden="true">
-        <circle cx="512" cy="512" r="258" fill="none" stroke="currentColor" stroke-width="64" />
-        <path d="M268 786 L756 238" stroke="var(--canvas)" stroke-width="170" />
-        <path d="M286 770 L738 262" stroke="currentColor" stroke-width="64" />
-      </svg>
+      <AppMark size={24} />
       <button class="icon tool first" type="button" onclick={() => void focusSearch()} aria-label="Search chats" title="Search chats">
         <Icon name="search" size={17} />
       </button>
@@ -176,7 +173,6 @@
   }
   .sidebar.collapsed { width: var(--sidebar-width-collapsed); }
   .head { height: 44px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 10px 0 14px; }
-  .mark { flex: none; color: var(--ink); }
   .collapsed .head { justify-content: center; padding: 0; }
   .icon {
     background: none; border: 0; border-radius: var(--radius-control);

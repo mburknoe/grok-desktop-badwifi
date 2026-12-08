@@ -5,7 +5,9 @@
   import { onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import "./settings.css";
+  import AboutCard from "../components/AboutCard.svelte";
   import AgentsSettings from "../components/AgentsSettings.svelte";
+  import AppIconPicker from "../components/AppIconPicker.svelte";
   import ChatSettings from "../components/ChatSettings.svelte";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import Icon from "../components/Icon.svelte";
@@ -363,6 +365,11 @@
           <div class="body" class:wide={item.id === "terminal"} data-setting={`page.${item.id}`} data-frame="outside">
             {#if item.id === "appearance"}
               <div class="blk">
+                <h2 data-title="appearance.icon">App icon</h2>
+                <p class="hint">Pick the mark shown inside the app: sidebar header, About and the empty state. The window, taskbar and .exe icon stays Default.</p>
+                <AppIconPicker />
+              </div>
+              <div class="blk">
                 <h2 data-title="appearance.theme">Theme</h2>
                 <p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p>
                 <ThemePicker />
@@ -389,6 +396,7 @@
             {:else if item.id === "updates"}
               <UpdateSettings />
             {:else}
+              <AboutCard />
               <details class="trouble" data-setting="about.history" data-frame="outside" bind:open={troubleOpen}>
                 <summary data-title="about.history">Troubleshooting</summary>
                 {#if troubleOpen}<HistoryDiagnostics />{/if}

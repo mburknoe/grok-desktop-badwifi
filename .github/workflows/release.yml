@@ -95,7 +95,7 @@ jobs:
             libssl-dev \
             patchelf
 
-      # postinstall generates src-tauri/icons from assets/app-icon.svg
+      # postinstall generates src-tauri/icons from assets/icons/default/icon.png
       - run: npm ci
 
       - name: Build and publish
