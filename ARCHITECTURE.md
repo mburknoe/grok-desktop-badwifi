@@ -32,7 +32,9 @@ Design: `docs/architecture/agent-hub.md` (F-040 to F-044).
   - Built (F-041): `src-tauri/src/hub/` holds the registry, ACP, the `MAX_LIVE` limit and the log; `terminal.rs` only spawns and moves lines; `src/lib/terminal/runtime.ts` sends commands and renders events through `events.ts`. Tauri command names use `_` (`session_prompt`), with `session_open`, `session_cwd` and `session_delete` added for the UI. `terminal-sessions.json` is metadata only; transcripts are in `<data>/hub/log/`.
   - Built (F-042): `hub/messaging.rs` (chains, queue, approval, Stop), `hub/mcp.rs` (the three tools), `hub/http.rs` (loopback HTTP and the `--mcp-shim` stdio relay). Settings and "Always" pairs are in `<data>/hub/messaging.json`; the UI gets live state on the `hub-messaging` event.
 - Sessions message each other through an app-hosted MCP server injected into each ACP session (`list_sessions`, `send_to_session`, `read_session`). Messages are labeled with the sender and capped by a hop limit (default 8 per chain). Busy targets queue, first contact needs approval, and a Stop control is always visible.
-- The grok.com chat is bridged only with a person in the loop (xAI terms forbid automated access). Grok Bots are reached through official routine webhooks plus MCP, after the remote hub exists.
+- The grok.com chat is bridged only with a person in the loop (xAI terms forbid automated access).
+  - Built (F-043): `src-tauri/src/handoff.rs` with two fixed scripts, on the same pull-only path as the history bridge. `handoff_fill.js` takes the text as a JSON literal and only sets the message box; `handoff_read.js` (and the F-035 answer reader) returns text that Rust strips and caps at 32 KB before the `ui` webview shows it. Both need https grok.com. No agent tool reaches these commands.
+- Grok Bots are reached through official routine webhooks plus MCP, after the remote hub exists.
 - The remote control hub is an opt-in, user-hosted server (LAN or Tailscale) with device pairing and no cloud. It comes later.
 
 ## App icons (F-038)

@@ -847,15 +847,17 @@ impl Hub {
         }
     }
 
-    /// Send one prompt, starting or resuming the agent first if needed.
-    /// Returns once it is sent; the turn is reported as events. While agent
-    /// messages are queued, a prompt for a busy session goes ahead of them.
+    /// A typed prompt, as the tests send one.
+    #[cfg(test)]
     pub fn prompt(&self, id: &str, content: &str) -> Sent {
         self.prompt_from(id, content, false)
     }
 
-    /// A person's prompt. `chat` marks one they brought over from the grok.com
-    /// chat: the transcript labels it, and the handoff is logged.
+    /// Send one prompt, starting or resuming the agent first if needed.
+    /// Returns once it is sent; the turn is reported as events. While agent
+    /// messages are queued, a prompt for a busy session goes ahead of them.
+    /// `chat` marks one the person brought over from the grok.com chat: the
+    /// transcript labels it, and the handoff is logged.
     pub fn prompt_from(&self, id: &str, content: &str, chat: bool) -> Sent {
         let sent = self.send_prompt(id, content, chat);
         if chat && sent == Sent::Sent {

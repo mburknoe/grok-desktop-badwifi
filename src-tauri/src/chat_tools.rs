@@ -2,8 +2,10 @@
 //! last answer or code block.
 //!
 //! The scripts are constants. The only value passed in is the find text, as a
-//! JSON string literal. Page text read back by the copy scripts goes to the
+//! JSON string literal. Page text read back by the copy actions goes to the
 //! system clipboard and nowhere else: not to the `ui` webview, not to disk.
+//! "Send to session…" (`handoff.rs`) reuses the answer reader and does show its
+//! result in the `ui` webview, when the person asks for that.
 
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
