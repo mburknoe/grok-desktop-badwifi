@@ -331,11 +331,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-037 Settings pages with direct search
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code (Herdr worker f037)
 - **Desc**: Settings becomes pages with a left nav (Appearance, Chat, Terminal & Agents, Scheduled, Shortcuts, Plugins, Updates, About) and a search field that filters every setting across pages, shows results with breadcrumbs, and jumps to and outlines the match. Pages are deep-linkable (`#settings/<page>`); narrow windows get a tab strip. No setting is removed.
 - **Human**: Mike, 2026-12-07: "Let's break the settings page down into multiple navigable pages with direct search." Approved the mockups the same day. Usage display stays on Appearance; Scheduled is its own page.
-- **Architect**: Task: `tasks/F-037.md`. Mockups: `docs/design/target/settings-pages/`. Terminal & Agents shows inert "Coming later" sections for F-040 and F-042.
+- **Architect**: Task: `tasks/F-037.md`. Mockups: `docs/design/target/settings-pages/`. Terminal & Agents shows inert "Coming later" sections for F-040 and F-042. Merged Dec 7: all 8 pages, search, deep links and narrow tabs verified; the Chat pane copy cleanup is covered here.
 - **Updated**: 2026-12-07
 
 ## F-038 In-app icon selection
