@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyMessage } from "./model";
+import { historyHint, historyMessage } from "./model";
 
 const view = (status: "unavailable" | "off_host", reason = "", httpStatus = 0) => ({ status, reason, httpStatus });
 
@@ -49,5 +49,18 @@ describe("usage without a figure", () => {
     expect(usageMissText(normalizeAccount({ state: "not signed in", reason: "no-login" })).short).toBe("Run grok login for usage");
     expect(usageMissText(normalizeAccount({ state: "unavailable", reason: "offline" })).short).toBe("Usage offline");
     expect(normalizeAccount({ state: "unavailable", reason: "<script>" }).reason).toBeUndefined();
+  });
+});
+
+describe("historyHint", () => {
+  it("adds a next step and never shows a status code or raw phase", () => {
+    const signedOut = "You're signed out of grok.com. Sign in to see your chats.";
+    expect(historyHint(view("unavailable", "http", 401))).toBe(signedOut);
+    expect(historyHint(view("unavailable", "http", 403))).toBe(signedOut);
+    expect(historyHint(view("unavailable", "http", 503))).toBe("grok.com isn't responding right now. Use Retry to try again.");
+    expect(historyHint(view("unavailable", "bad shape"))).toBe("Couldn't load your chats. Use Retry to try again.");
+    expect(historyHint(view("unavailable", "http", 429))).toBe("grok.com is busy. Try again in a moment.");
+    expect(historyHint(view("off_host"))).toBe("Open grok.com to load your chats.");
+    expect(historyHint(view("unavailable", "request pending"))).toBe("Still loading your chats…");
   });
 });

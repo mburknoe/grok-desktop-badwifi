@@ -3,6 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import Markdown from "../components/Markdown.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
+  import { hideAgentTags } from "../lib/markdown";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
   let {
@@ -113,13 +114,19 @@
           <h1 class="greet">Terminal</h1>
           <p class="hint">Plain transcript from the local grok CLI. Run `grok login` in a terminal if you are not signed in.</p>
         {/if}
-        {#each session.blocks as block (block.key)}
+        <!-- Block keys repeat across sessions; the id keeps an opened Thinking block from carrying over. -->
+        {#each session.blocks as block (`${session.id}:${block.key}`)}
           {#if block.kind === "user"}
             <p class="user">{block.text}</p>
           {:else if block.kind === "agent"}
             <div class="agent"><Markdown text={block.text} /></div>
           {:else if block.kind === "thought"}
-            <div class="thought"><Markdown text={block.text} /></div>
+            {#if hideAgentTags(block.text).trim()}
+              <details class="thought">
+                <summary>Thinking</summary>
+                <div class="thought-body"><Markdown text={block.text} /></div>
+              </details>
+            {/if}
           {:else if block.kind === "plan"}
             <article class="tool">
               <header>Plan</header>
@@ -210,6 +217,10 @@
   .user, .agent { margin: 0 0 16px; font-size: 15px; font-weight: 425; line-height: 24px; }
   .user { white-space: pre-wrap; }
   .thought { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--ink-tertiary); }
+  .thought summary { width: fit-content; margin-left: -4px; padding: 0 4px; cursor: pointer; border-radius: 4px; }
+  .thought summary:hover { color: var(--ink-secondary); }
+  .thought summary:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+  .thought-body { margin: 6px 0 0 4px; padding-left: 12px; border-left: 1px solid var(--border); }
   .resume { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
   .resume .status { margin: 0; }
   .status { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); }

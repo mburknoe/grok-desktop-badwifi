@@ -1,0 +1,69 @@
+import { cleanup, render } from "@testing-library/svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => true) }));
+
+import { reduceUpdate, type Block } from "../lib/terminal/protocol";
+import type { Session } from "../lib/terminal/runtime";
+import TerminalView from "./TerminalView.svelte";
+
+afterEach(cleanup);
+
+function transcript(...chunks: [string, string][]): Block[] {
+  const keys = { n: 0 };
+  return chunks.reduce<Block[]>(
+    (blocks, [sessionUpdate, text]) => reduceUpdate(blocks, { sessionUpdate, content: { type: "text", text } }, keys).blocks,
+    [],
+  );
+}
+
+const noop = () => {};
+const props = (id: string, blocks: Block[]) => ({
+  session: { id, phase: "saved", cwd: "/tmp", blocks, note: "", acpSessionId: null } as unknown as Session,
+  onsend: () => true,
+  onstop: noop,
+  onend: noop,
+  onanswer: noop,
+  oncwd: noop,
+  onnew: noop,
+});
+
+const blocks = transcript(
+  ["agent_thought_chunk", "Check the **version** first."],
+  ["agent_thought_chunk", "\n<next_action>secret step</next_action>"],
+  ["agent_message_chunk", "You are on **26H2**."],
+);
+
+describe("terminal thinking", () => {
+  it("is a collapsed Thinking disclosure, apart from the reply", () => {
+    const { container } = render(TerminalView, props("a", blocks));
+    const thought = container.querySelector("details.thought") as HTMLDetailsElement;
+    expect(thought.open).toBe(false);
+    // A native summary is what gives Tab, Enter and Space.
+    expect(thought.firstElementChild?.tagName).toBe("SUMMARY");
+    expect(thought.querySelector("summary")?.textContent).toBe("Thinking");
+    expect(thought.querySelector("strong")?.textContent).toBe("version");
+    expect(thought.textContent).not.toMatch(/next_action|secret step/);
+
+    const reply = container.querySelector(".agent") as HTMLElement;
+    expect(reply.textContent?.trim()).toBe("You are on 26H2.");
+    expect(reply.closest("details")).toBeNull();
+  });
+
+  it("stays open while streaming, and starts closed in another session", async () => {
+    const { container, rerender } = render(TerminalView, props("a", blocks.slice(0, 1)));
+    const thought = () => container.querySelector("details.thought") as HTMLDetailsElement;
+    thought().querySelector("summary")?.click();
+    expect(thought().open).toBe(true);
+    await rerender(props("a", blocks));
+    expect(thought().open).toBe(true);
+    await rerender(props("b", blocks));
+    expect(thought().open).toBe(false);
+  });
+
+  it("shows no block for a thought that is only hidden notes", () => {
+    const only = transcript(["agent_thought_chunk", "<next_action>go</next_action>"]);
+    const { container } = render(TerminalView, props("a", only));
+    expect(container.querySelector("details.thought")).toBeNull();
+  });
+});

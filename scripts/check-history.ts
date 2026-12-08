@@ -1,7 +1,7 @@
 // Pure checks for history parsing and sidebar composition.
 // Run: node --experimental-strip-types scripts/check-history.ts
 import assert from "node:assert/strict";
-import { accountLinks, avatarSlot, composeSidebar, emptyHistory, mergeHistory, mergeInventory, historyPhase, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
+import { accountLinks, avatarSlot, composeSidebar, emptyHistory, mergeHistory, mergeInventory, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
 import { parseSections } from "../src/lib/sidebarSections.ts";
 import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
@@ -46,7 +46,6 @@ assert.equal(parseHistoryPayload("not json").status, "unavailable");
 const httpFail = parseHistoryPayload(JSON.stringify({ status: "unavailable", source: "none", reason: "http", httpStatus: 401, conversations: [], groups: [] }));
 assert.equal(httpFail.reason, "http");
 assert.equal(httpFail.httpStatus, 401);
-assert.equal(historyPhase(httpFail), "http 401");
 assert.equal(listRequestWord(httpFail), "http");
 const junk = parseHistoryPayload(JSON.stringify({ status: "unavailable", reason: "cookie=secret", httpStatus: 401, title: "Secret chat" }));
 assert.equal(junk.reason, "");

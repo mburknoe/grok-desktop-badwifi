@@ -17,7 +17,7 @@
   import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
   import { terminalRefs } from "../lib/terminal/session";
   import { transcriptMatcher } from "../lib/localSearch";
-  import { composeSidebar, historyMessage, historyPhase, signInLink } from "../lib/history/model";
+  import { composeSidebar, historyHint, historyMessage, signInLink } from "../lib/history/model";
   import {
     historySnapshot,
     listenForHistoryRetry,
@@ -107,7 +107,7 @@
   });
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
-  let historyNote = $derived(historyPhase(history));
+  let historyTitle = $derived(historyHint(history));
   let historyText = $derived(historyMessage(history));
   let signedOut = $derived(history.reason === "http" && (history.httpStatus === 401 || history.httpStatus === 403));
 
@@ -608,7 +608,7 @@
       </div>
       {#if row.kind === "chats" && row.expanded && historyQuiet}
         <p class="empty history-note">
-          <span title={historyNote ? `History unavailable: ${historyNote}` : undefined}>{historyText}</span>
+          <span title={historyTitle}>{historyText}</span>
           {#if signedOut}
             <button type="button" class="retry" onclick={signIn}>Sign in</button>
           {:else}

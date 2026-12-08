@@ -174,18 +174,8 @@ export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[]):
   return [...fresh, ...keptBots];
 }
 
-export function historyPhase(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
-  if (view.reason === "http") {
-    if (view.httpStatus >= 100 && view.httpStatus <= 599) return `http ${view.httpStatus}`;
-    return "http";
-  }
-  if (PHASES.has(view.reason)) return view.reason;
-  if (view.status === "off_host") return "not on grok.com";
-  return "";
-}
-
 /** Plain-language line for the sidebar when chat history can't load. The raw
- *  phase (historyPhase) stays in the tooltip and in History diagnostics. */
+ *  reason and HTTP status are shown only in Settings > History diagnostics. */
 export function historyMessage(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
   if (view.status === "off_host" || view.reason === "not on grok.com") return "Open grok.com to load your chats.";
   if (view.reason === "http") {
@@ -196,6 +186,18 @@ export function historyMessage(view: Pick<HistoryView, "status" | "reason" | "ht
   }
   if (view.reason === "request pending") return "Still loading your chats…";
   return "Couldn't load your chats.";
+}
+
+/** Tooltip for that line: the same plain language, plus what to do next. */
+export function historyHint(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
+  if (view.reason === "http" && (view.httpStatus === 401 || view.httpStatus === 403)) {
+    return "You're signed out of grok.com. Sign in to see your chats.";
+  }
+  const line = historyMessage(view);
+  // These already say what to do, or only need waiting.
+  const waiting = view.status === "off_host" || view.reason === "not on grok.com" || view.reason === "request pending";
+  if (waiting || (view.reason === "http" && view.httpStatus === 429)) return line;
+  return `${line} Use Retry to try again.`;
 }
 
 export function listRequestWord(view: Pick<HistoryView, "status" | "reason" | "httpStatus">): string {
