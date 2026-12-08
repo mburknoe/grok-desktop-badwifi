@@ -11,6 +11,8 @@ const shots = {
   "search-width": "03b-search-jump-width",
   "terminal-agents": "04-terminal-and-agents",
   "narrow": "05-narrow-window",
+  "appicon-appearance": "06-app-icon-appearance",
+  "appicon-inapp": "07-app-icon-in-app",
 };
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-gpu", "--font-render-hinting=none"] });
 const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: 1400, height: 1000 } });

@@ -36,8 +36,8 @@ Design: `docs/architecture/agent-hub.md` (F-040 to F-044).
 ## App icons (F-038)
 
 - **Decision (Mike, 2026-12-07):** the default app icon is the bottom-left icon of Mike's first icon sheet: an angular, geometric G-like mark with a slash, on a dark rounded tile with gold outline and accents. Mike's 1024 upscaled master of the default is the solid-gold style and is used as-is as the default.
-- **Assets:** `assets/icons/<name>/` holds each variant as `icon.png` (with rounded background) and `mark.png` (no background). The source sheets go in `assets/icons/source/`, and `assets/icons/icons.json` lists the variants and the default.
-- **OS icon:** fixed at build time. `src-tauri/icons` (ico, icns, png sizes) is generated from the 1024 default master and used for the window, taskbar and .exe on Windows and Linux.
+- **Assets:** `assets/icons/<name>/` holds each variant as `icon.png` (with rounded background) and `mark.png` (no background), 1024. The default is `assets/icons/default/` (Mike's master; `mark-1408.png` is the full-res copy). The source sheets and master are in `assets/icons/source/`, and `assets/icons/icons.json` lists the variants and the default. Ids: `default`, `blue-holo`, `silver`, `spark`, `orbit`, `minimalist`, `gold-outline`, `core-geometry`. Details in `assets/icons/README.md`.
+- **OS icon:** fixed at build time. `src-tauri/icons` (ico, icns, png sizes) is generated from `assets/icons/default/icon.png` and used for the window, taskbar and .exe on Windows and Linux. `scripts/ensure-icons.mjs` (postinstall) and `npm run icons` still use `assets/app-icon.svg`; F-038 repoints them.
 - **In-app only:** Settings › Appearance › App icon lets the user pick any variant. The choice changes the mark inside the app only: sidebar header, About, empty-state logo and similar places. It is saved with the other settings.
 - **Later follow-up:** live OS-level icon switching on Windows or Linux is out of scope for v1 because it is fragile in Tauri.
 

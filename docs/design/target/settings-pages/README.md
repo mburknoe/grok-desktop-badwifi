@@ -14,6 +14,8 @@ Open `index.html` in a browser, or re-render the PNGs with `node shots.mjs` (nee
 | `03b-search-jump-width.png` | Search "width": jump to the Chat page, Chat width card highlighted |
 | `04-terminal-and-agents.png` | Terminal & Agents page; agent list (F-040) and session messaging with hop limit (F-042) marked "Coming later" |
 | `05-narrow-window.png` | Narrow window (760px): collapsed sidebar rail, settings nav becomes a search row plus a page tab strip |
+| `06-app-icon-appearance.png` | F-038: Appearance with a new "App icon" section at the top: tiles for Default (selected, OS icon), Minimalist, Silver and Blue holo, plus a row previewing the chosen mark in the sidebar header, empty state and About |
+| `07-app-icon-in-app.png` | F-038: in-app use of the chosen mark: sidebar header and empty state, with an About dialog showing the mark |
 
 ## Layout
 
@@ -45,3 +47,7 @@ There is no Account page today: the account row lives in the sidebar footer and 
 - The first result is selected. The page on the right opens that result and outlines the matched setting, with a small "Result n of m" tag. ↑ ↓ moves through results and the page follows; Enter keeps it and moves focus to the control.
 - Esc clears the search and brings back the page list. A second Esc goes back to chat.
 - Keyboard nav outside search: ↑ ↓ move between pages in the nav, Enter or → opens the page, Tab moves into the page controls.
+
+## App icon (F-038)
+
+`06` and `07` add the F-038 icon picker and in-app usage to the approved layout, using the real icons from `assets/icons/`. The picker shows 4 of the 8 variants; the full set is in `assets/icons/icons.json`. `06` and `07` load images from `../../../../assets/icons/`, so keep the folder layout when opening `index.html`.

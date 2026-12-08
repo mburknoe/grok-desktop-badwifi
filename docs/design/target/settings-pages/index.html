@@ -272,6 +272,40 @@
   /* board for the narrow variant so every PNG is 1280x800 */
   .board { width: 1280px; height: 800px; display: flex; align-items: center; justify-content: center; background: #0f0e0e; }
   .board .win { border: 1px solid #383836; border-radius: 10px; }
+  /* ---------- F-038 app icon (new shots only) ---------- */
+  .appicons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .ai { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas); }
+  .ai.on { border-color: var(--ink); }
+  .ai img.tile { width: 88px; height: 88px; }
+  .ai .lb { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; font-weight: 525; }
+  .ai.on .dot::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--ink); }
+  .ai small { font-weight: 425; color: var(--ink-tertiary); font-size: 12px; }
+  .use { display: flex; align-items: center; gap: 22px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--pane); }
+  .use .ui { display: flex; align-items: center; gap: 10px; }
+  .use .cap { font-size: 12px; line-height: 16px; color: var(--ink-secondary); }
+  .use .mini-sb { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
+  .use .mini-sb .tl { display: flex; gap: 2px; margin-left: 18px; color: var(--ink-secondary); }
+  img.appmark { display: block; flex: none; object-fit: contain; }
+  .osnote { margin: 10px 0 0; }
+
+  /* in-app usage board */
+  .iuboard { width: 1280px; height: 800px; position: relative; background: #0f0e0e; overflow: hidden; }
+  .iuboard .scaler { position: absolute; transform-origin: 0 0; }
+  .iuboard .scaler .win { border: 1px solid #383836; border-radius: 10px; }
+  .iuboard .cap { position: absolute; font-size: 13px; line-height: 18px; color: #b9b7b3; }
+  .iuboard .cap b { color: #f1efec; font-weight: 600; }
+  .callout { position: absolute; border: 2px solid #d8b46a; border-radius: 10px; pointer-events: none; }
+  .aboutcard { position: absolute; width: 380px; padding: 28px 24px 22px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--pane); color: var(--ink); box-shadow: 0 18px 48px rgba(0,0,0,.45); display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .aboutcard h2 { margin: 14px 0 2px; font-size: 20px; line-height: 26px; font-weight: 600; }
+  .aboutcard .ver { color: var(--ink-secondary); font-size: 13px; }
+  .aboutcard .links { display: flex; gap: 14px; margin-top: 16px; font-size: 13px; color: var(--ink-secondary); }
+  .aboutcard .links span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
+  .aboutcard .tr { align-self: stretch; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); text-align: left; font-size: 13px; color: var(--ink-secondary); }
+  .aboutcard { left: 944px; top: 40px; width: 312px; padding: 20px 20px 16px; }
+  .shiftL { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-right: 330px; }
+  .shiftL .composer { width: 660px; }
+  .tag { position: absolute; padding: 2px 8px; border-radius: 6px; background: #d8b46a; color: #1a1712; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -570,6 +604,86 @@ stage.insertAdjacentHTML("beforeend", win("dark", "search-theme", { search: "the
 stage.insertAdjacentHTML("beforeend", win("dark", "search-width", { search: "width", results: widthResults(), count: 2, content: chatPage({ hit: "width", q: "width" }) }));
 stage.insertAdjacentHTML("beforeend", win("dark", "terminal-agents", { page: "terminal", content: terminalPage() }));
 stage.insertAdjacentHTML("beforeend", `<div class="board" data-shot="narrow">${narrow("dark", "")}</div>`);
+
+/* ============ F-038 app icon mockups ============ */
+const ICON = "../../../../assets/icons/";
+const appMark = (name, s) => `<img class="appmark" src="${ICON}${name}/mark.png" width="${s}" height="${s}" alt="">`;
+
+function appIconSection() {
+  const tiles = [
+    ["default", "Default", "OS icon", true],
+    ["minimalist", "Minimalist", "", false],
+    ["silver", "Silver", "", false],
+    ["blue-holo", "Blue holo", "", false],
+  ];
+  const grid = `<div class="appicons">${tiles.map(([id, label, note, on]) => `<div class="ai ${on ? "on" : ""}"><img class="tile" src="${ICON}${id}/icon.png" alt=""><div class="lb"><span class="dot"></span>${label}${note ? `<small>${note}</small>` : ""}</div></div>`).join("")}</div>`;
+  const use = `<div class="use"><span class="cap">Shown in the app as</span>
+    <div class="ui"><div class="mini-sb">${appMark("default", 22)}<span class="tl">${ic("search", 15)}${ic("sidebar", 16)}</span></div><span class="cap">Sidebar header</span></div>
+    <div class="ui">${appMark("default", 44)}<span class="cap">Empty state</span></div>
+    <div class="ui">${appMark("default", 36)}<span class="cap">About</span></div>
+  </div>`;
+  return `<div class="blk">
+        <h2>App icon</h2>
+        <p class="hint">Pick the mark shown inside the app: sidebar header, About and the empty state. The window, taskbar and .exe icon stays Default.</p>
+        ${grid}
+        ${use}
+      </div>`;
+}
+
+function appearanceWithIcons(sel = "dark") {
+  return appearancePage(sel).replace('<div class="body-col">\n', '<div class="body-col">\n      ' + appIconSection());
+}
+
+function sidebarWithMark(name, settingsOn = false) {
+  return sidebar({ settingsOn }).replace(mark(22), appMark(name, 24));
+}
+
+function emptyChatWithMark(name) {
+  return `<div class="web"><div class="empty">
+    <div class="mk">${appMark(name, 64)}</div>
+    <h1>What's on the agenda, Michael?</h1>
+    <div class="composer"><div class="ph">Ask, imagine, build anything…</div>
+      <div class="bar"><div class="ib">${ic("clip", 18)}</div><div class="chip">Auto ${ic("chev", 12)}</div><div class="sp"></div><div class="ib">${ic("mic", 18)}</div><div class="send">${ic("up", 18)}</div></div>
+    </div>
+    <div class="suggest"><span>Build a feature</span><span>Imagine an image</span><span>Summarize a doc</span><span>Debug an error</span></div>
+  </div></div>`;
+}
+
+function aboutPageWithMark(name) {
+  return `<div class="pg">${pageHead("About", "Settings › About")}
+    <div class="body-col">
+      <div class="blk" style="display:flex;align-items:center;gap:18px">
+        ${appMark(name, 72)}
+        <div><div style="font-size:20px;line-height:26px;font-weight:600">Grok Desktop</div>
+        <div class="hint" style="margin:2px 0 0">Version 1.0.0-alpha.3 · Unofficial desktop client for grok.com and the grok CLI</div>
+        <div class="hint" style="margin:6px 0 0"><span class="link">Release notes</span> · <span class="link">GitHub</span> · <span class="link">Licenses</span></div></div>
+      </div>
+      <div class="blk">
+        <details class="trouble"><summary>Troubleshooting</summary></details>
+      </div>
+    </div></div>`;
+}
+
+stage.insertAdjacentHTML("beforeend", win("dark", "appicon-appearance", { content: appearanceWithIcons() }).replace(mark(22), appMark("default", 24)));
+
+/* In-app usage: one full-size window on the empty state; the chosen mark in the sidebar header and above the composer; an About dialog on the right. */
+const aboutDialog = `<div class="aboutcard" data-theme="dark">
+  ${appMark("default", 88)}
+  <h2>Grok Desktop</h2>
+  <div class="ver">Version 1.0.0-alpha.3</div>
+  <div class="ver" style="margin-top:6px">Unofficial desktop client for grok.com and the grok CLI</div>
+  <div class="links"><span>Release notes</span><span>GitHub</span><span>Licenses</span></div>
+  <div class="tr">Troubleshooting › History diagnostics</div>
+</div>`;
+stage.insertAdjacentHTML("beforeend", `<div class="win" data-theme="dark" data-shot="appicon-inapp">${sidebarWithMark("default")}<div class="col"><div class="shiftL">${emptyChatWithMark("default")}</div></div>
+  ${aboutDialog}
+  <div class="callout" style="left:8px;top:5px;width:42px;height:36px"></div>
+  <div class="tag" style="left:58px;top:12px">Sidebar header</div>
+  <div class="callout" style="left:582px;top:210px;width:76px;height:76px"></div>
+  <div class="tag" style="left:666px;top:238px">Empty state</div>
+  <div class="tag" style="left:862px;top:52px">About</div>
+</div>`);
+
 
 </script>
 </body>
