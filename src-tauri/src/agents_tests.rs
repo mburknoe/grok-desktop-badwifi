@@ -201,14 +201,36 @@ fn settings_round_trip_and_a_broken_file_is_ignored() {
     assert!(read_settings(&dir.0).default.is_empty());
 }
 
-/// What `npm install -g` writes on Windows today (cmd-shim).
+/// What `npm install -g` writes on Windows: the output of npm's own cmd-shim,
+/// copied verbatim (LF turned into CRLF).
 fn npm_shim(flags: &str, script: &str) -> String {
-    format!(
-        "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n\
-         IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n  \
-         SET PATHEXT=%PATHEXT:;.JS;=%\r\n)\r\n\r\n\
-         endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\" {flags} \"%dp0%\\{script}\" %*\r\n"
-    )
+    r#"@ECHO off
+GOTO start
+:find_dp0
+SET dp0=%~dp0
+EXIT /b
+:start
+SETLOCAL
+CALL :find_dp0
+
+IF EXIST "%dp0%\node.exe" (
+  SET "_prog=%dp0%\node.exe"
+) ELSE (
+  SET "_prog=node"
+)
+
+endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & "%_prog%" FLAGS "%dp0%\SCRIPT" %*
+"#
+    .replace("FLAGS", flags)
+    .replace("SCRIPT", script)
+    .replace('\n', "\r\n")
+}
+
+/// npm 9 and 10 set PATHEXT inside the ELSE branch instead.
+fn npm10_shim(script: &str) -> String {
+    npm_shim("", script)
+        .replace("set PATHEXT=%PATHEXT:;.JS;=;% & ", "")
+        .replace("SET \"_prog=node\"\r\n", "SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=%\r\n")
 }
 
 /// The layout older npm releases wrote.
@@ -230,7 +252,7 @@ fn npm_shims_resolve_to_node_and_a_fixed_argv() {
     let dir = Scratch::new("shim");
     let script = script_in(&dir).to_string_lossy().into_owned();
     let node = dir.write("node.exe", "");
-    for body in [npm_shim("", SCRIPT), old_shim(SCRIPT)] {
+    for body in [npm_shim("", SCRIPT), npm10_shim(SCRIPT), old_shim(SCRIPT)] {
         let shim = dir.write("claude-agent-acp.cmd", &body);
         let launch = resolve(&builtin("claude"), "", dir.path(), true).unwrap();
         assert_eq!(launch.program, node);

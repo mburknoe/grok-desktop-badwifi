@@ -449,7 +449,9 @@ const SHIM_LINES: [&str; 16] = [
 ];
 
 /// How those start lines begin; what follows is `[flags] "<dp0>\script" %*`.
-const SHIM_RUN: [&str; 3] = [
+const SHIM_RUN: [&str; 4] = [
+    // cmd-shim 7 and later (npm 11).
+    "endlocal & goto #_undefined_# 2>nul || title %comspec% & set pathext=%pathext:;.js;=;% & \"%_prog%\"",
     "endlocal & goto #_undefined_# 2>nul || title %comspec% & \"%_prog%\"",
     "\"%~dp0\\node.exe\"",
     "node ",
