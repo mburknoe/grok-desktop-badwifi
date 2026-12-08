@@ -399,7 +399,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Claude Code (Herdr worker)
 - **Desc**: 12 new built-in themes: Dracula, Nord, Catppuccin Mocha, Catppuccin Latte, Tokyo Night, Gruvbox Dark, One Dark, Solarized Light, Solarized Dark, GitHub Light, GitHub Dark, Rosé Pine. Existing built-ins stay as they are: Grok Dark, Ayu Dark, Grok Light and System.
 - **Human**: Mike (t120u/t121u): add a pack of popular themes for launch.
-- **Architect**: Task: `tasks/F-045.md`. Branch `f045-theme-pack`. Report in the task file; CI not yet run.
+- **Architect**: Task: `tasks/F-045.md`. Branch `f045-theme-pack`. Report in the task file; CI green.
 - **Updated**: 2026-12-07
 
 ## F-046 Sidebar bots stay during conversation switch
