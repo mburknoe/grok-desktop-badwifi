@@ -316,8 +316,10 @@ export async function runFixedPrompt(prompt: string): Promise<void> {
     const code = ch.charCodeAt(0);
     if (code < 32 || code === 127) return;
   }
+  const before = activeId;
   await newSession();
-  if (!activeId) return;
+  // Never into the session that was already open.
+  if (!activeId || activeId === before) return;
   await sendPrompt(activeId, text);
 }
 

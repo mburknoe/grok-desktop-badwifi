@@ -322,6 +322,16 @@ describe("terminal runtime", () => {
     expect(await rt.sendPrompt(active(rt).id, "   ")).toBe(false);
   });
 
+  it("sends a fixed prompt to a new session, never to the one already open", async () => {
+    const rt = await onePrompt();
+    shell.createError = "no";
+    await rt.runFixedPrompt("/usage");
+    expect(called("session_prompt")).toHaveLength(1);
+    shell.createError = "";
+    await rt.runFixedPrompt("/usage");
+    expect(called("session_prompt").map((a) => a.session)).toEqual(["ses_1", "ses_2"]);
+  });
+
   it("delete removes the session and its transcript", async () => {
     const rt = await onePrompt();
     const id = active(rt).id;
