@@ -339,8 +339,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-038 In-app icon selection
-- **Status**: planned
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: claude-f038
 - **Desc**: Choose the app mark inside the app (Settings › Appearance › App icon) from the icon variants Mike made. The chosen mark is used in-app: sidebar header, About, empty-state logo and similar places. The system, window, taskbar and .exe icon stays fixed to the default.
 - **Human**: Mike, 2026-12-07: default is the bottom-left icon of sheet 1, an angular geometric G-like mark with a slash, dark background with gold outline and accents. Mike's upscaled 1024 master of the default is the solid-gold style. No live OS-level icon switching in v1.
 - **Architect**: Task: `tasks/F-038.md`. Depends on F-037 (Settings pages, done). Assets ready in `assets/icons/` (Dec 7): Mike's master as `default`, plus 7 variants from the sheets. Mockups: `docs/design/target/settings-pages/06-app-icon-appearance.png`, `07-app-icon-in-app.png`.
