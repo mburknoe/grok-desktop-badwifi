@@ -14,7 +14,8 @@
     type TreeModel,
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
-  import { snapshot, watch } from "../lib/terminal/runtime";
+  import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
+  import { sessionName } from "../lib/terminal/session";
   import { transcriptMatcher } from "../lib/localSearch";
   import { composeSidebar, historyMessage, historyPhase, signInLink } from "../lib/history/model";
   import {
@@ -42,6 +43,7 @@
     collapseFolder,
     colorFolder,
     colorItem,
+    dropTerminalItem,
     ensureConversation,
     forgetOrgItem,
     initOrg,
@@ -68,6 +70,8 @@
   let chatUrl = $state("");
   let menu = $state<{ kind: "item" | "folder"; id: string; x: number; y: number } | null>(null);
   let menuEl = $state<HTMLDivElement | null>(null);
+  /** Terminal item whose Delete was clicked once. A second click removes it. */
+  let confirmDelete = $state<string | null>(null);
   let editingId = $state<string | null>(null);
   let editText = $state("");
   let editEl = $state<HTMLInputElement | null>(null);
@@ -153,7 +157,10 @@
     });
     const pullTerminal = () => {
       const snap = snapshot();
-      applyTerminal(snap.sessions.map((session) => ({ id: session.id, title: session.title })));
+      applyTerminal(
+        snap.sessions.map((session) => ({ id: session.id, title: sessionName(session), createdAt: session.createdAt })),
+        snap.loaded,
+      );
       const next: Record<string, "scheduled" | "waiting"> = {};
       for (const session of snap.sessions) {
         if (!session.scheduled) continue;
@@ -364,7 +371,19 @@
     if (orgId && store.items.some((item) => item.id === orgId)) placeMenu("item", orgId, anchor);
   }
 
+  async function removeSession(id: string) {
+    if (confirmDelete !== id) {
+      confirmDelete = id;
+      return;
+    }
+    menu = null;
+    confirmDelete = null;
+    await deleteSession(id);
+    dropTerminalItem(id);
+  }
+
   function placeMenu(kind: "item" | "folder", id: string, anchor: HTMLElement) {
+    confirmDelete = null;
     const sidebar = anchor.closest(".sidebar");
     const bounds = sidebar?.getBoundingClientRect();
     const rect = anchor.getBoundingClientRect();
@@ -638,7 +657,13 @@
         <button type="button" role="menuitem" onclick={() => { moveItem(menuItem.id, null); menu = null; }}>No folder</button>
       {/if}
       <button type="button" role="menuitem" onclick={startNewFolder}>New folder</button>
-      <button type="button" role="menuitem" onclick={() => { forgetOrgItem(menuItem.id); menu = null; }}>Forget</button>
+      {#if menuItem.kind === "terminal"}
+        <button type="button" role="menuitem" class="danger" onclick={() => removeSession(menuItem.id)}>
+          {confirmDelete === menuItem.id ? "Delete transcript?" : "Delete"}
+        </button>
+      {:else}
+        <button type="button" role="menuitem" onclick={() => { forgetOrgItem(menuItem.id); menu = null; }}>Forget</button>
+      {/if}
     {:else if menuFolder}
       <button type="button" role="menuitem" onclick={() => startFolderRename(menuFolder)}>Rename</button>
       {@render colors(menuFolder.color, (color) => colorFolder(menuFolder.id, color))}
@@ -689,7 +714,7 @@
       {:else}
         <span class="title">{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
         {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
-        {#if item.kind === "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
+        {#if item.kind === "terminal" && row.section !== "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
       {/if}
@@ -1133,4 +1158,5 @@
   }
   .swatch[aria-pressed="true"] { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .texty { width: auto; }
+  .menu button.danger { color: var(--danger); }
 </style>

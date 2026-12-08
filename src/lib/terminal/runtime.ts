@@ -18,28 +18,21 @@ import {
   type PermissionAsk,
   type UsageSnapshot,
 } from "./protocol";
+import {
+  CONTINUED_NOTE,
+  DEFAULT_TITLE,
+  isContinuation,
+  mergeReplay,
+  parseSessions,
+  serializeSessions,
+  titleFrom,
+  wasContinued,
+  type Phase,
+  type Session,
+} from "./session";
 import { setTerminalUsage, type TerminalUsage } from "./usage";
 
-export type { Block, PermissionAsk, UsageSnapshot };
-
-export type Phase = "draft" | "saved" | "starting" | "ready" | "busy" | "ended" | "readonly" | "error";
-
-export interface Session {
-  id: string;
-  procId: string | null;
-  acpSessionId: string | null;
-  title: string;
-  cwd: string;
-  createdAt: string;
-  updatedAt: string;
-  phase: Phase;
-  note: string;
-  blocks: Block[];
-  usage: UsageSnapshot | null;
-  keys: number;
-  /** Started by a schedule. Permission prompts still wait for a person. */
-  scheduled: boolean;
-}
+export type { Block, PermissionAsk, UsageSnapshot, Phase, Session };
 
 interface TermEvent {
   id: string;
@@ -67,6 +60,9 @@ interface Conn {
 const MAX_LIVE = 3;
 const READONLY_LOAD = "Saved transcript is read-only. The CLI could not resume this session.";
 const READONLY_UNSUPPORTED = "Saved transcript is read-only. This CLI does not support session load.";
+const EXITED = "The grok CLI stopped. Details are in terminal-debug.log in the app's data folder.";
+/** Longest a change waits before it is written. Not reset by further changes. */
+const SAVE_MS = 500;
 
 let sessions: Session[] = [];
 let activeId: string | null = null;
@@ -76,6 +72,10 @@ const listeners = new Set<() => void>();
 let unlisten: UnlistenFn | null = null;
 let listenPromise: Promise<void> | null = null;
 let saveTimer = 0;
+/** True once the saved file has been read. Nothing is written before that. */
+let loaded = false;
+let loading: Promise<void> | null = null;
+let savedBody = "";
 
 function now(): string {
   return new Date().toISOString();
@@ -91,8 +91,13 @@ export function watch(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function snapshot(): { sessions: Session[]; activeId: string | null; permissions: Record<string, PermissionAsk | null> } {
-  return { sessions: sessions.slice(), activeId, permissions: { ...permissions } };
+export function snapshot(): {
+  sessions: Session[];
+  activeId: string | null;
+  permissions: Record<string, PermissionAsk | null>;
+  loaded: boolean;
+} {
+  return { sessions: sessions.slice(), activeId, permissions: { ...permissions }, loaded };
 }
 
 function get(id: string): Session | undefined {
@@ -113,85 +118,61 @@ function publishUsage(sessionId: string, usage: UsageSnapshot): void {
 
 export async function initTerminal(): Promise<void> {
   await ensureListen();
-  try {
-    const raw = await invoke<string>("terminal_store_load");
-    const parsed = JSON.parse(raw) as { sessions?: unknown };
-    if (Array.isArray(parsed.sessions)) {
-      sessions = parsed.sessions.map(revive).filter((session): session is Session => session !== null);
+  await loadStore();
+  if (typeof window !== "undefined") window.addEventListener("pagehide", () => void flushStore());
+}
+
+/** Read the saved sessions once. A failed read is retried before the next write. */
+function loadStore(): Promise<void> {
+  if (loaded) return Promise.resolve();
+  loading ??= (async () => {
+    try {
+      const stored = parseSessions(await invoke<string>("terminal_store_load"), now());
+      // Anything started while the file was being read stays in front of it.
+      const live = new Set(sessions.map((session) => session.id));
+      sessions = [...sessions, ...stored.sessions.filter((session) => !live.has(session.id))];
+      activeId ??= stored.activeId;
+      loaded = true;
+      const active = activeId ? get(activeId) : undefined;
+      const shown = active?.usage ? active : sessions.find((session) => session.usage);
+      if (shown?.usage) setTerminalUsage({ ...shown.usage, sessionId: shown.acpSessionId });
+      emit();
+    } catch {
+      // The file stays as it is. Writing now would replace it with a partial list.
+    } finally {
+      loading = null;
     }
-  } catch {
-    sessions = [];
-  }
-  const withUsage = sessions.find((session) => session.usage);
-  if (withUsage?.usage) setTerminalUsage({ ...withUsage.usage, sessionId: withUsage.acpSessionId });
-  emit();
-}
-
-function revive(value: unknown): Session | null {
-  if (!value || typeof value !== "object") return null;
-  const raw = value as Partial<Session>;
-  if (typeof raw.id !== "string" || typeof raw.cwd !== "string") return null;
-  let phase: Phase = raw.phase ?? "saved";
-  if (phase === "starting" || phase === "busy" || phase === "ready") phase = raw.acpSessionId ? "saved" : "draft";
-  const blocks = Array.isArray(raw.blocks) ? raw.blocks.filter(isBlock) : [];
-  return {
-    id: raw.id,
-    procId: null,
-    acpSessionId: typeof raw.acpSessionId === "string" ? raw.acpSessionId : null,
-    title: typeof raw.title === "string" && raw.title.trim() ? raw.title : "New session",
-    cwd: raw.cwd,
-    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : now(),
-    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now(),
-    phase,
-    note: typeof raw.note === "string" ? raw.note : "",
-    blocks,
-    usage: raw.usage && typeof raw.usage === "object" ? raw.usage : null,
-    keys: blocks.length + 1,
-    scheduled: raw.scheduled === true,
-  };
-}
-
-function isBlock(value: unknown): value is Block {
-  if (!value || typeof value !== "object") return false;
-  const block = value as Block;
-  if (typeof block.key !== "string" || typeof block.kind !== "string") return false;
-  if (block.kind === "tool") return !!block.tool && typeof block.tool.id === "string";
-  return typeof (block as { text?: unknown }).text === "string";
+  })();
+  return loading;
 }
 
 function scheduleSave(): void {
-  window.clearTimeout(saveTimer);
+  if (saveTimer) return;
   saveTimer = window.setTimeout(() => {
+    saveTimer = 0;
     void persist();
-  }, 400);
+  }, SAVE_MS);
+}
+
+/** Write now: after a prompt, a finished turn, a delete, and when the window goes away. */
+export function flushStore(): Promise<void> {
+  window.clearTimeout(saveTimer);
+  saveTimer = 0;
+  return persist();
 }
 
 async function persist(): Promise<void> {
-  const body = JSON.stringify({ version: 1, sessions: sessions.map(slim) });
+  await loadStore();
+  if (!loaded) return;
+  const body = serializeSessions(sessions, activeId);
+  if (body === savedBody) return;
+  savedBody = body;
   try {
     await invoke("terminal_store_save", { body });
-  } catch {
-    // The list stays in memory. A later change tries again.
+  } catch (error) {
+    savedBody = "";
+    console.warn("terminal sessions were not saved:", errorMessage(error));
   }
-}
-
-function slim(session: Session): Session {
-  const blocks = session.blocks.slice(-200).map((block) => {
-    if (block.kind === "tool") {
-      return {
-        ...block,
-        tool: {
-          ...block.tool,
-          detail: block.tool.detail.slice(0, 4_000),
-          output: block.tool.output.slice(0, 8_000),
-        },
-      };
-    }
-    return { ...block, text: block.text.slice(0, 8_000) };
-  });
-  let phase = session.phase;
-  if (phase === "starting" || phase === "busy") phase = "ready";
-  return { ...session, procId: null, phase, blocks, keys: session.keys };
 }
 
 async function ensureListen(): Promise<void> {
@@ -210,7 +191,8 @@ function onEvent(event: TermEvent): void {
   const conn = conns.get(event.id);
   if (!conn) return;
   if (event.kind === "stdout" && event.line) onLine(conn, event.line);
-  else if ((event.kind === "stderr" || event.kind === "error") && event.line) onStderr(conn, event.line);
+  // "error" is the app's own notice. Agent stderr is never transcript text; the shell logs it.
+  else if (event.kind === "error" && event.line) onNotice(conn, event.line);
   else if (event.kind === "exit") onExit(conn, event.code ?? null);
 }
 
@@ -260,16 +242,18 @@ function onLine(conn: Conn, line: string): void {
 function applySessionUpdate(conn: Conn, update: unknown): void {
   const session = get(conn.sessionId);
   if (!session) return;
+  // A continued session keeps its name; the new agent session only knows the tail.
+  const keepTitle = session.scheduled || wasContinued(session.blocks);
   if (conn.replaying) {
     const reduced = reduceUpdate(conn.replay, update, conn.replayKeys);
     conn.replay = reduced.blocks;
-    if (reduced.title && !session.scheduled) patch(conn.sessionId, { title: reduced.title });
+    if (reduced.title && !keepTitle) patch(conn.sessionId, { title: reduced.title });
     if (reduced.usage) publishUsage(conn.sessionId, reduced.usage);
     return;
   }
   const reduced = reduceUpdate(session.blocks, update, { n: session.keys });
   const partial: Partial<Session> = { blocks: reduced.blocks, keys: session.keys + countNew(session.blocks, reduced.blocks) };
-  if (reduced.title && !session.scheduled) partial.title = reduced.title;
+  if (reduced.title && !keepTitle) partial.title = reduced.title;
   patch(conn.sessionId, partial);
   if (reduced.usage) publishUsage(conn.sessionId, reduced.usage);
 }
@@ -278,25 +262,28 @@ function countNew(before: Block[], after: Block[]): number {
   return Math.max(0, after.length - before.length);
 }
 
-function onStderr(conn: Conn, line: string): void {
+function onNotice(conn: Conn, line: string): void {
   const text = scrub(line).trim();
-  if (!text || text === "[redacted]") return;
   const session = get(conn.sessionId);
-  if (!session) return;
-  const blocks = session.blocks.filter((block) => block.key !== "stderr");
-  patch(conn.sessionId, {
-    blocks: [...blocks, { key: "stderr", kind: "status", text }],
-    keys: session.keys,
-  });
+  if (!session || !text) return;
+  const blocks = session.blocks.filter((block) => block.key !== "notice");
+  patch(conn.sessionId, { blocks: [...blocks, { key: "notice", kind: "status", text }] });
+}
+
+/** Forget a process: fail its requests and clear any permission card. */
+function dropConn(conn: Conn): void {
+  conns.delete(conn.procId);
+  if (conn.permission) {
+    conn.permission = null;
+    permissions = { ...permissions, [conn.sessionId]: null };
+  }
+  for (const pending of conn.pending.values()) pending.reject(new Error("session ended"));
+  conn.pending.clear();
 }
 
 function onExit(conn: Conn, _code: number | null): void {
-  for (const pending of conn.pending.values()) pending.reject(new Error("session ended"));
-  conn.pending.clear();
-  conns.delete(conn.procId);
-  if (conn.permission) {
-    permissions = { ...permissions, [conn.sessionId]: null };
-  }
+  const before = get(conn.sessionId)?.phase;
+  dropConn(conn);
   const session = get(conn.sessionId);
   if (!session) {
     emit();
@@ -304,6 +291,10 @@ function onExit(conn: Conn, _code: number | null): void {
   }
   if (session.phase === "readonly" || session.phase === "error" || session.phase === "ended") {
     patch(conn.sessionId, { procId: null });
+    return;
+  }
+  if (before === "starting") {
+    patch(conn.sessionId, { phase: "error", note: EXITED, procId: null });
     return;
   }
   patch(conn.sessionId, { phase: "ended", note: "Session ended.", procId: null });
@@ -373,7 +364,7 @@ export async function newSession(): Promise<void> {
     id: crypto.randomUUID(),
     procId: null,
     acpSessionId: null,
-    title: "New session",
+    title: DEFAULT_TITLE,
     cwd,
     createdAt: now(),
     updatedAt: now(),
@@ -399,7 +390,36 @@ export function openSession(id: string): void {
   if (!session) return;
   if (session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy")) return;
   if (session.phase === "draft") return;
-  void connect(id, session.acpSessionId ? "load" : "new");
+  // Without an agent session to load, wait for a prompt before starting one.
+  if (!session.acpSessionId) return;
+  void connect(id, "load");
+}
+
+/** Read-only transcript: start a new agent session in the same folder, below the saved one. */
+export async function continueSession(id: string): Promise<void> {
+  const session = get(id);
+  if (!session || session.procId) return;
+  patch(id, { acpSessionId: null });
+  await connect(id, "new");
+}
+
+/** Close the process if any, and remove the session and its saved transcript. */
+export async function deleteSession(id: string): Promise<void> {
+  await loadStore();
+  const session = get(id);
+  if (!session) return;
+  const conn = session.procId ? conns.get(session.procId) : undefined;
+  if (conn) dropConn(conn);
+  sessions = sessions.filter((item) => item.id !== id);
+  const { [id]: _gone, ...rest } = permissions;
+  permissions = rest;
+  if (activeId === id) {
+    activeId = null;
+    setTerminalUsage(null);
+  }
+  emit();
+  if (session.procId) await invoke("terminal_close", { id: session.procId }).catch(() => {});
+  await flushStore();
 }
 
 export function setCwd(id: string, cwd: string): void {
@@ -428,9 +448,10 @@ async function deliverPrompt(id: string, text: string, wait: boolean): Promise<b
   if (!session?.procId || !session.acpSessionId) return false;
   const conn = conns.get(session.procId);
   if (!conn) return false;
-  const title = session.title === "New session" ? titleFrom(trimmed) : session.title;
+  const title = session.title === DEFAULT_TITLE ? titleFrom(trimmed) : session.title;
   const blocks: Block[] = [...session.blocks, { key: `u${session.keys + 1}`, kind: "user", text: trimmed }];
   patch(id, { phase: "busy", title, blocks, keys: session.keys + 1, note: "" });
+  void flushStore();
   const finished = request(conn, "session/prompt", {
     sessionId: session.acpSessionId,
     prompt: [{ type: "text", text: trimmed }],
@@ -444,6 +465,7 @@ async function deliverPrompt(id: string, text: string, wait: boolean): Promise<b
         phase: "ready",
         note: stop && stop !== "end_turn" ? `Stopped: ${stop}` : "",
       });
+      void flushStore();
     }
     return true;
   }).catch((error: unknown) => {
@@ -523,20 +545,15 @@ function objStop(result: unknown): string | null {
   return typeof stop === "string" ? stop : null;
 }
 
-function titleFrom(text: string): string {
-  const line = text.split("\n")[0]?.trim() ?? "";
-  if (!line) return "New session";
-  return line.length > 48 ? line.slice(0, 48) + "…" : line;
-}
-
 async function connect(id: string, mode: "new" | "load"): Promise<void> {
   const session = get(id);
-  if (!session) return;
-  if (liveCount() >= MAX_LIVE) {
-    patch(id, { note: "Close a running session first." });
+  // "starting" is set before any await, so a second click cannot start a second process.
+  if (!session || session.phase === "starting") return;
+  patch(id, { phase: "starting", note: "Starting grok…" });
+  if (liveCount() >= MAX_LIVE && !(await suspendIdle(id))) {
+    patch(id, { phase: session.phase, note: "Close a running session first." });
     return;
   }
-  patch(id, { phase: "starting", note: "Starting grok…" });
   let procId = "";
   try {
     procId = await invoke<string>("terminal_open", { cwd: session.cwd });
@@ -551,6 +568,11 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
           ? "The grok CLI path in Settings is not usable. Fix or clear it."
           : message,
     });
+    return;
+  }
+  if (!get(id)) {
+    // Deleted while the process was starting.
+    await invoke("terminal_close", { id: procId }).catch(() => {});
     return;
   }
   const conn: Conn = {
@@ -584,20 +606,21 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
       }
       conn.replaying = true;
       conn.replay = [];
+      conn.replayKeys = { n: current.keys };
       try {
         await request(conn, "session/load", {
           sessionId: current.acpSessionId,
           cwd: current.cwd,
           mcpServers: [],
         }, 30_000);
-        const replayed = conn.replay;
         patch(id, {
           phase: "ready",
           note: "",
-          blocks: replayed.length ? replayed : current.blocks,
+          blocks: mergeReplay(current.blocks, conn.replay),
           keys: Math.max(current.keys, conn.replayKeys.n),
         });
-      } catch {
+      } catch (error) {
+        if (isAuthError(error)) throw error;
         await failReadonly(id, procId, READONLY_LOAD);
       } finally {
         conn.replaying = false;
@@ -607,18 +630,43 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
     const created = await request(conn, "session/new", { cwd: session.cwd, mcpServers: [] }, 30_000);
     const acp = created && typeof created === "object" ? (created as { sessionId?: unknown }).sessionId : null;
     if (typeof acp !== "string" || !acp) throw new Error("the CLI did not return a session id");
-    patch(id, { phase: "ready", acpSessionId: acp, note: "" });
+    const fresh = get(id);
+    if (!fresh) return;
+    const last = fresh.blocks[fresh.blocks.length - 1];
+    const marked: Partial<Session> =
+      last && !isContinuation(last)
+        ? { blocks: [...fresh.blocks, { key: `cont${fresh.keys + 1}`, kind: "status", text: CONTINUED_NOTE }], keys: fresh.keys + 1 }
+        : {};
+    patch(id, { ...marked, phase: "ready", acpSessionId: acp, note: "" });
+    void flushStore();
   } catch (error) {
-    const note = isAuthError(error) ? LOGIN_HINT : errorMessage(error);
+    const exited = errorMessage(error) === "session ended";
+    const note = isAuthError(error) ? LOGIN_HINT : exited ? EXITED : errorMessage(error);
     patch(id, { phase: "error", note, procId: null });
     conns.delete(procId);
     await invoke("terminal_close", { id: procId }).catch(() => {});
   }
 }
 
+/** Make room under the process limit by closing the longest-idle session. */
+async function suspendIdle(keep: string): Promise<boolean> {
+  const idle = sessions
+    .filter((item) => item.id !== keep && item.procId && item.phase === "ready" && !item.scheduled && !permissions[item.id])
+    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
+  if (!idle?.procId) return false;
+  const procId = idle.procId;
+  const conn = conns.get(procId);
+  if (conn) dropConn(conn);
+  sessions = sessions.map((item) => (item.id === idle.id ? { ...item, procId: null, phase: "saved" as const } : item));
+  emit();
+  await invoke("terminal_close", { id: procId }).catch(() => {});
+  return true;
+}
+
 async function failReadonly(id: string, procId: string, note: string): Promise<void> {
   patch(id, { phase: "readonly", note, procId: null });
   conns.delete(procId);
+  void flushStore();
   await invoke("terminal_close", { id: procId }).catch(() => {});
 }
 
