@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
+  botIndex,
   emptyHistory,
   mergeHistory,
   mergeInventory,
@@ -34,7 +35,7 @@ function loadCache(): HistoryView {
       nextPageToken: "",
       pinned: parsePinned(saved.pinned ?? ""),
       projects: parseProjects(saved.projects ?? ""),
-      entries: parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots" && entry.href),
+      entries: parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots"),
     };
   } catch {
     return empty;
@@ -60,7 +61,7 @@ function saveCache(): void {
         list,
         pinned: JSON.stringify({ status: "ok", conversations: view.pinned }),
         projects: JSON.stringify({ status: "ok", projects: view.projects }),
-        entries: JSON.stringify({ entries: view.entries.filter((entry) => entry.section === "bots" && entry.href) }),
+        entries: JSON.stringify({ entries: view.entries.filter((entry) => entry.section === "bots") }),
       }),
     );
   } catch {
@@ -141,6 +142,13 @@ function scheduleBotRetry(): void {
     botTimer = null;
     void enqueue(() => pullInventory(true));
   }, wait);
+}
+
+/** Clicks a button-only bot where it is now. Throws when this page has no such row. */
+export async function openBot(label: string): Promise<void> {
+  const index = botIndex(parseInventory(await invoke<string>("history_inventory")), label);
+  if (index === null) throw new Error("bot not on this page");
+  await invoke("history_click", { index });
 }
 
 async function pullPinned(): Promise<void> {

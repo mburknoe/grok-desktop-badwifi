@@ -16,7 +16,7 @@
   import { reloadChat } from "./lib/chatLoad";
   import { applyZoom, copyLast, loadZoom, stepZoom, zoomLabel } from "./lib/chatTools";
   import FindBar from "./components/FindBar.svelte";
-  import { historySnapshot } from "./lib/history/runtime";
+  import { historySnapshot, openBot } from "./lib/history/runtime";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
@@ -208,7 +208,8 @@
     if (target.type === "grok-click") {
       view = "chat";
       try {
-        await invoke("history_click", { index: target.index });
+        if (target.bot) await openBot(target.bot);
+        else await invoke("history_click", { index: target.index });
       } catch {
         const current = loadChatLayout();
         commitChatLayout({ ...current, hideSidebar: false });

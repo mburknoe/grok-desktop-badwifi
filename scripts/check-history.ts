@@ -167,7 +167,7 @@ const filesLink = accountLinks([], false).find((link) => link.id === "files")!;
 assert.equal(targetOf({ key: "files", kind: "link", section: "chats", depth: 0, label: filesLink.label }).type, "show-grok");
 assert.equal(targetOf(rows.find((row) => row.key === "entry:i7")!).type, "grok-click");
 assert.equal(targetOf(rows.find((row) => row.key === "link:imagine")!).type, "grok-url");
-assert.equal(targetOf(rows.find((row) => row.key === "bots:i8")!).type, "grok-click");
+assert.equal(targetOf(rows.find((row) => row.key === "bots:n:james")!).type, "grok-click");
 assert.equal(rows.find((row) => row.key === "i:abcd1234")?.label, "Pinned hello");
 
 const grouped = composeSidebar(

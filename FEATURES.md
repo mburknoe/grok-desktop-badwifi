@@ -405,7 +405,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-046 Sidebar bots stay during conversation switch
-- **Status**: todo
+- **Status**: review
 - **Owner**: Claude Code (Herdr worker)
 - **Desc**: Switching conversations never blanks or reloads the sidebar, and bots, pins and history stay visible and update in place.
 - **Human**: Mike (t122u): "When switching conversations, the side bar appears to reload, the bots go away for a minute and return."

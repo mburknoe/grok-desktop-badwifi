@@ -33,6 +33,9 @@ export interface InventoryEntry {
   label: string;
   href: string;
   section: "" | "bots" | "projects" | "chats";
+  /** A bot a smaller read left out (F-046): when that began, and how many reads. */
+  missedAt?: number;
+  misses?: number;
 }
 
 export interface ProjectItem {
@@ -165,13 +168,42 @@ export function mergeHistory(
   return { ...prev, ...parsed };
 }
 
-/** Bots stay until a page shows a new set: grok.com only renders them on some pages. */
-export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[]): InventoryEntry[] {
+const BOT_FORGET_MS = 150_000;
+const BOT_FORGET_READS = 3;
+
+/**
+ * Bots stay until a page shows a new set: grok.com only renders them on some
+ * pages, and a settling page can show just a few (F-046). A read with no bots
+ * changes nothing. A read with at least as many bots replaces them. A smaller
+ * one updates what it shows, and a bot it leaves out goes only after several
+ * such reads over a few minutes, so a bot deleted on grok.com still leaves.
+ */
+export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], now = Date.now()): InventoryEntry[] {
   if (fresh.length === 0) return prev;
+  const kept = prev.filter((entry) => entry.section === "bots");
   const freshBots = fresh.filter((entry) => entry.section === "bots");
-  if (freshBots.length > 0) return fresh;
-  const keptBots = prev.filter((entry) => entry.section === "bots" && entry.href);
-  return [...fresh, ...keptBots];
+  if (freshBots.length === 0) return [...fresh, ...kept];
+  if (freshBots.length >= kept.length) return fresh;
+  const unused = new Set(freshBots);
+  const bots: InventoryEntry[] = [];
+  for (const old of kept) {
+    const seen = freshBots.find((entry) => unused.has(entry) && sameBot(old, entry));
+    if (seen) {
+      unused.delete(seen);
+      // A half-built row may not be a link yet; keep the one we had.
+      bots.push({ ...seen, href: seen.href || old.href });
+      continue;
+    }
+    const missedAt = old.missedAt ?? now;
+    const misses = (old.misses ?? 0) + 1;
+    if (misses >= BOT_FORGET_READS && now - missedAt >= BOT_FORGET_MS) continue;
+    bots.push({ ...old, missedAt, misses });
+  }
+  return [...fresh.filter((entry) => entry.section !== "bots"), ...bots, ...unused];
+}
+
+function sameBot(a: InventoryEntry, b: InventoryEntry): boolean {
+  return a.href && b.href ? a.href === b.href : norm(a.label) === norm(b.label);
 }
 
 /** Plain-language line for the sidebar when chat history can't load. The raw
@@ -453,14 +485,22 @@ function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, Histo
   for (const entry of history.entries) {
     if (entry.section !== "bots" || isChrome(entry.label)) continue;
     push({
-      id: `i${entry.index}`,
+      // Not the page index, which shifts between pages and would rebuild the row.
+      id: `n:${norm(entry.label)}`,
       label: entry.label,
       url: entry.href || undefined,
       clickIndex: entry.href ? undefined : entry.index,
+      bot: entry.href ? undefined : entry.label,
       avatar: avatarSlot(entry.label),
     });
   }
   return links;
+}
+
+/** Where a button-only bot sits on the page that is open now. */
+export function botIndex(entries: InventoryEntry[], label: string): number | null {
+  const hit = entries.find((entry) => entry.section === "bots" && norm(entry.label) === norm(label));
+  return hit ? hit.index : null;
 }
 
 function projectLinks(history: HistoryView, query: string): SideLink[] {

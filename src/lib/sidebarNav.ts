@@ -28,6 +28,8 @@ export interface SideLink {
   label: string;
   url?: string;
   clickIndex?: number;
+  /** A button-only bot, found by name at click time: its index is page-specific. */
+  bot?: string;
   kind?: "search" | "link";
   /** Avatar token slot, 1 through 6. */
   avatar?: number;
@@ -94,6 +96,7 @@ export interface Row {
   groupId?: string;
   group?: ItemGroup;
   clickIndex?: number;
+  bot?: string;
   collapsible?: boolean;
   expanded?: boolean;
   starred?: boolean;
@@ -141,7 +144,7 @@ export type Target =
   | { type: "session"; id: string }
   | { type: "search" }
   | { type: "grok-url"; url: string }
-  | { type: "grok-click"; index: number }
+  | { type: "grok-click"; index: number; bot?: string }
   | { type: "show-grok" };
 
 export function defaultFlags(): Flags {
@@ -226,6 +229,7 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
       parentKey: which,
       url: item.url,
       clickIndex: item.clickIndex,
+      bot: item.bot,
       avatar: item.avatar,
     });
   }
@@ -619,7 +623,7 @@ export function targetOf(row: Row): Target | null {
   if (row.kind === "search") return { type: "search" };
   if (row.kind === "link" || row.kind === "entry" || row.kind === "bot" || row.kind === "project") {
     if (row.url) return { type: "grok-url", url: row.url };
-    if (typeof row.clickIndex === "number") return { type: "grok-click", index: row.clickIndex };
+    if (typeof row.clickIndex === "number") return { type: "grok-click", index: row.clickIndex, ...(row.bot ? { bot: row.bot } : {}) };
     return { type: "show-grok" };
   }
   return null;
