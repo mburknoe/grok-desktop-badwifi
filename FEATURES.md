@@ -376,12 +376,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-08
 
 ## F-042 Sessions talk to each other
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: in progress
+- **Owner**: claude-f042
 - **Desc**: A session can list, message, and read other sessions (for example Grok asks a Claude tab to do something, and they talk), with labeled messages, a hop limit (default 8, configurable), a busy queue, first-contact approval, and a visible Stop.
 - **Human**: Mike, 2026-12-07: user-configurable hop limit with a good default; queue when busy; permission prompts.
-- **Architect**: Phase 3 of `docs/architecture/agent-hub.md`; after F-041. Task file when it starts.
-- **Updated**: 2026-12-07
+- **Architect**: Task: `tasks/F-042.md` (branch `f042-session-messaging`). Phase 3 of `docs/architecture/agent-hub.md`; after F-041. Devboard card #43.
+- **Updated**: 2026-12-08
 
 ## F-043 Web chat and bot bridge
 - **Status**: todo
