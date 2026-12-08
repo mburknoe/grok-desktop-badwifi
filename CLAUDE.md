@@ -27,6 +27,8 @@ python3 board.py ask <card> "question for Mike or Archi"            # blocked: m
 python3 board.py submit <card> "what was done (20+ chars)" --verified "tests and checks run" --not-verified none -r <branch-or-commit>   # finished: moves to Review
 ```
 
+Use `update` for progress. Use `submit` only when the feature is complete (branch pushed, report written, FEATURES.md status set to review).
+
 Cards for F-040, F-045 and F-046 are already claimed as `claude-f040`, `claude-f045` and `claude-f046`; use that exact `DEVBOARD_ACTOR`. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
 
 ## Releases
