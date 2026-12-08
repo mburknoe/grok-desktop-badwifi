@@ -346,6 +346,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-038.md`. Depends on F-037 (Settings pages). Assets in `assets/icons/`. Blocked until the source sheets and the master are on the box (they had not arrived when this was filed).
 - **Updated**: 2026-12-07
 
+## F-039 Stable alpha polish
+- **Status**: in progress
+- **Owner**: Claude Code (Herdr worker f039)
+- **Desc**: Small fixes before the stable alpha: the sidebar history line's hover tooltip no longer shows the raw "History unavailable: http 401" and uses friendly copy with a sign-in hint instead, and agent thinking text in the Terminal transcript is collapsed or dimmed instead of mixed into the reply. The confusing Chat pane text in Settings is handled in the F-037 review.
+- **Human**: 
+- **Architect**: Task: `tasks/F-039.md`. Branch `f039-alpha-polish`.
+- **Updated**: 2026-12-07
+
 ## F-040 Multi-agent Terminal
 - **Status**: todo
 - **Owner**: unassigned
