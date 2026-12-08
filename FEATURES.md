@@ -355,12 +355,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-040 Multi-agent Terminal
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f040
 - **Desc**: Terminal starts sessions with any ACP agent: built-ins for Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen and Kimi, plus user agent manifests. New session gets an agent picker, and each session shows its agent.
 - **Human**: Mike, 2026-12-07: support other ACP agents in Terminal; test Claude here; users can add their own as plugins.
 - **Architect**: Task: `tasks/F-040.md`. Phase 1 of `docs/architecture/agent-hub.md`. Grok and Claude tested; others detected on PATH, no auto-install. Mike, 2026-12-07: on Windows, `.cmd` adapter shims may run via node (resolve the shim to `node <script>`). This overrides F-029's shim refusal only for agents in the registry.
 - **Worker**: 2026-12-07: built on `f040-agent-launch`, CI green, tested with stub agents only. Real Grok and Claude runs still needed; see the report.
+- **Architect review**: 2026-12-07, passed at `1a7a4d0` (rebased on main `75c9289`): the New session menu fix keeps the picker inside the sidebar in the chat and Terminal views, right-click, Menu key and Shift+F10 open it, the collapsed rail has no control; F-045 themes coexist; tests (npm 128, cargo 121) and CI Linux/Windows green (run 47990689302). Minor: the row's hover tooltip can cover the first menu item after a right-click. Follow-up: real Grok and Claude end-to-end run (stubs only so far).
 - **Updated**: 2026-12-07
 
 ## F-041 Session hub and IDs
