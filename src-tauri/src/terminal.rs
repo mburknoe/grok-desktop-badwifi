@@ -1,17 +1,17 @@
-//! Spawn and supervise `grok agent --no-leader stdio`.
+//! Spawn and supervise an ACP agent on stdio (grok, Claude Code, and the rest
+//! of the registry in `agents.rs`).
 //!
 //! Rust only moves newline-delimited bytes. ACP (session state, rendering,
-//! permission answers) lives in the TypeScript UI. The child is always the
-//! `grok` binary with a fixed argument list — never a shell, never a string
-//! built from the prompt. `--no-leader` keeps this process off the shared
-//! leader socket so it does not attach to another grok already running here.
-//! Session resume is `session/load` against the CLI's own on-disk sessions.
+//! permission answers) lives in the TypeScript UI. The child is a resolved
+//! program with a fixed argument list — never a shell, never a string built from
+//! the prompt. Grok keeps `--no-leader` so it does not attach to another grok
+//! already running here. Session resume is `session/load` against the agent's
+//! own sessions.
 //!
 //! This module never reads or logs `auth.json` or any credential.
 
 use serde::Serialize;
 use std::collections::HashMap;
-use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -21,8 +21,7 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
-/// Fixed argv. Do not append user input, a shell, or `--always-approve`.
-pub const GROK_ARGS: &[&str] = &["agent", "--no-leader", "stdio"];
+use crate::agents;
 
 pub const STORE_NAME: &str = "terminal-sessions.json";
 pub const MAX_STORE: usize = 8 * 1024 * 1024;
@@ -33,27 +32,6 @@ pub const MAX_LOG: u64 = 1024 * 1024;
 static LOG_LOCK: Mutex<()> = Mutex::new(());
 
 static IDS: AtomicU64 = AtomicU64::new(1);
-
-pub fn grok_file_name() -> &'static str {
-    if cfg!(windows) {
-        "grok.exe"
-    } else {
-        "grok"
-    }
-}
-
-/// Resolve `grok` / `grok.exe` on `PATH`. Shell shims (`grok.cmd`, `grok.bat`)
-/// are ignored so Windows never goes through `cmd.exe`.
-pub fn find_grok_in_path(path: &OsStr) -> Result<PathBuf, String> {
-    let name = grok_file_name();
-    for dir in std::env::split_paths(path) {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-    }
-    Err("grok is not on PATH".into())
-}
 
 /// Optional user-chosen grok binary (F-029), kept in the app config dir.
 pub const CLI_STORE: &str = "grok-cli.json";
@@ -77,7 +55,7 @@ pub fn validate_cli_path(raw: &str) -> Result<PathBuf, String> {
     }
     #[cfg(windows)]
     {
-        let ext = path.extension().and_then(OsStr::to_str).unwrap_or("").to_ascii_lowercase();
+        let ext = path.extension().and_then(std::ffi::OsStr::to_str).unwrap_or("").to_ascii_lowercase();
         if ext != "exe" {
             return Err("Pick grok.exe. Script shims (.cmd, .bat) are not run.".into());
         }
@@ -105,29 +83,13 @@ pub fn parse_cli_store(body: &str) -> String {
         .unwrap_or_default()
 }
 
-fn saved_cli_path(app: &AppHandle) -> String {
+pub(crate) fn saved_cli_path(app: &AppHandle) -> String {
     let Some(file) = cli_store(app) else { return String::new() };
     match std::fs::metadata(&file) {
         Ok(meta) if meta.len() <= MAX_CLI_STORE => {}
         _ => return String::new(),
     }
     std::fs::read_to_string(&file).map(|body| parse_cli_store(&body)).unwrap_or_default()
-}
-
-/// The saved path when one is set (and still valid), else PATH.
-pub fn resolve_grok(app: &AppHandle) -> Result<PathBuf, String> {
-    let saved = saved_cli_path(app);
-    if saved.is_empty() {
-        return find_grok();
-    }
-    validate_cli_path(&saved).map_err(|_| "grok CLI path in Settings is not usable".to_string())
-}
-
-pub fn find_grok() -> Result<PathBuf, String> {
-    match std::env::var_os("PATH") {
-        Some(path) => find_grok_in_path(&path),
-        None => Err("grok is not on PATH".into()),
-    }
 }
 
 pub fn validate_cwd(cwd: &str) -> Result<PathBuf, String> {
@@ -397,10 +359,10 @@ fn home_dir() -> Result<String, String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// Whether the grok CLI is on PATH, so the Terminal can say so before the first Send.
+/// Whether the grok CLI can be started, for the Settings hint.
 #[tauri::command]
 pub fn terminal_cli_found(app: AppHandle) -> bool {
-    resolve_grok(&app).is_ok()
+    agents::prepare(&app, agents::GROK).is_ok()
 }
 
 /// Settings > Terminal: the saved grok CLI path ("" = search PATH).
@@ -432,17 +394,19 @@ pub fn terminal_default_cwd() -> Result<String, String> {
     home_dir()
 }
 
-#[tauri::command]
-pub fn terminal_open(app: AppHandle, state: tauri::State<Supervisor>, cwd: String) -> Result<String, String> {
-    let dir = validate_cwd(&cwd)?;
-    let bin = resolve_grok(&app)?;
-    let mut cmd = Command::new(&bin);
-    cmd.args(GROK_ARGS);
-    cmd.current_dir(&dir);
+/// The one way an agent is started: fixed argv, piped stdio, own process group,
+/// no console window.
+pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
+    let mut cmd = Command::new(&prepared.launch.program);
+    cmd.args(&prepared.launch.args);
+    // A manifest's literal values. Names in `envPassthrough` are inherited from
+    // the app's environment, as grok's variables always were.
+    cmd.envs(&prepared.env);
+    cmd.current_dir(dir);
     cmd.stdin(Stdio::piped());
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
-    // A new process group so closing the session kills grok and anything it spawned.
+    // A new process group so closing the session kills the agent and anything it spawned.
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -451,20 +415,40 @@ pub fn terminal_open(app: AppHandle, state: tauri::State<Supervisor>, cwd: Strin
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW. The program is grok.exe, not a console shell.
+        // CREATE_NO_WINDOW. The program is an .exe or node, never a console shell.
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd.spawn().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            "grok is not on PATH".to_string()
-        } else {
-            format!("couldn't start grok ({e})")
-        }
-    })?;
+    cmd
+}
+
+/// Values of the manifest's `envPassthrough` variables, so they never reach the log.
+fn secret_values(names: &[String]) -> Vec<String> {
+    names.iter().filter_map(|name| std::env::var(name).ok()).filter(|value| value.len() >= 6).collect()
+}
+
+fn hide_values(line: String, secrets: &[String]) -> String {
+    if secrets.iter().any(|secret| line.contains(secret.as_str())) {
+        "[redacted]".into()
+    } else {
+        line
+    }
+}
+
+#[tauri::command]
+pub fn terminal_open(
+    app: AppHandle,
+    state: tauri::State<Supervisor>,
+    agent_id: String,
+    cwd: String,
+) -> Result<String, String> {
+    let dir = validate_cwd(&cwd)?;
+    let prepared = agents::prepare(&app, &agent_id)?;
+    let name = &prepared.name;
+    let mut child = command_for(&prepared, &dir).spawn().map_err(|e| format!("Couldn't start {name} ({e})."))?;
     let pid = child.id();
-    let stdin = child.stdin.take().ok_or_else(|| "grok stdin was not piped".to_string())?;
-    let stdout = child.stdout.take().ok_or_else(|| "grok stdout was not piped".to_string())?;
-    let stderr = child.stderr.take().ok_or_else(|| "grok stderr was not piped".to_string())?;
+    let stdin = child.stdin.take().ok_or_else(|| "stdin was not piped".to_string())?;
+    let stdout = child.stdout.take().ok_or_else(|| "stdout was not piped".to_string())?;
+    let stderr = child.stderr.take().ok_or_else(|| "stderr was not piped".to_string())?;
 
     let id = new_id();
     state.insert(
@@ -475,22 +459,23 @@ pub fn terminal_open(app: AppHandle, state: tauri::State<Supervisor>, cwd: Strin
     let app_out = app.clone();
     let id_out = id.clone();
     thread::Builder::new()
-        .name("grok-stdout".into())
+        .name("agent-stdout".into())
         .spawn(move || read_stdout(app_out, id_out, stdout))
         .map_err(|e| e.to_string())?;
 
+    let secrets = secret_values(&prepared.env_passthrough);
     let app_err = app.clone();
     let id_err = id.clone();
     thread::Builder::new()
-        .name("grok-stderr".into())
-        .spawn(move || read_stderr(app_err, id_err, stderr))
+        .name("agent-stderr".into())
+        .spawn(move || read_stderr(app_err, id_err, stderr, secrets))
         .map_err(|e| e.to_string())?;
 
     // The wait thread owns the Child so the process is reaped. Kill goes to the process group.
     let app_wait = app.clone();
     let id_wait = id.clone();
     thread::Builder::new()
-        .name("grok-wait".into())
+        .name("agent-wait".into())
         .spawn(move || wait_child(app_wait, id_wait, child))
         .map_err(|e| e.to_string())?;
 
@@ -525,7 +510,7 @@ fn read_stdout(app: AppHandle, id: String, stdout: impl Read) {
     }
 }
 
-fn read_stderr(app: AppHandle, id: String, stderr: impl Read) {
+fn read_stderr(app: AppHandle, id: String, stderr: impl Read, secrets: Vec<String>) {
     let dir = data_dir(&app).ok();
     let mut reader = BufReader::new(stderr);
     loop {
@@ -537,7 +522,7 @@ fn read_stderr(app: AppHandle, id: String, stderr: impl Read) {
         };
         // Keep draining the pipe even when the log cannot be written.
         if let Some(dir) = &dir {
-            let _ = append_log(dir, &id, &line, MAX_LOG);
+            let _ = append_log(dir, &id, &hide_values(plain(&line), &secrets), MAX_LOG);
         }
     }
 }
@@ -556,7 +541,7 @@ fn wait_child(app: AppHandle, id: String, mut child: Child) {
 pub fn terminal_write(state: tauri::State<Supervisor>, id: String, line: String) -> Result<(), String> {
     check_outbound_line(&line)?;
     // Copy the stdin handle out of the map before writing so a full pipe cannot
-    // hold the process map (and block terminal_close) while grok catches up.
+    // hold the process map (and block terminal_close) while the agent catches up.
     let stdin = {
         let procs = state.procs.lock().unwrap_or_else(|p| p.into_inner());
         let proc = procs.get(&id).ok_or_else(|| "session ended".to_string())?;
@@ -601,37 +586,6 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
-    fn argv_is_fixed_and_does_not_auto_approve() {
-        assert_eq!(GROK_ARGS, ["agent", "--no-leader", "stdio"]);
-        let joined = GROK_ARGS.join(" ");
-        assert!(!joined.contains("always-approve"));
-        assert!(!joined.contains("yolo"));
-        assert!(!joined.contains("sh"));
-        assert!(!joined.contains("cmd"));
-    }
-
-    #[test]
-    fn find_grok_skips_shell_shims() {
-        let dir = std::env::temp_dir().join(format!("gd-f002-path-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("grok.cmd"), b"@echo off\r\n").unwrap();
-        std::fs::write(dir.join("grok.bat"), b"@echo off\r\n").unwrap();
-        let real = dir.join(grok_file_name());
-        std::fs::write(&real, b"#!/bin/sh\n").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut perms = std::fs::metadata(&real).unwrap().permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&real, perms).unwrap();
-        }
-        let found = find_grok_in_path(dir.as_os_str()).unwrap();
-        assert_eq!(found, real);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn cli_path_must_be_an_absolute_executable_file() {
         let dir = std::env::temp_dir().join(format!("gd-f029-cli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -646,7 +600,7 @@ mod tests {
         std::fs::write(&shim, b"@echo off\r\n").unwrap();
         #[cfg(windows)]
         assert!(validate_cli_path(&shim.to_string_lossy()).is_err());
-        let real = dir.join(grok_file_name());
+        let real = dir.join(if cfg!(windows) { "grok.exe" } else { "grok" });
         std::fs::write(&real, b"#!/bin/sh\n").unwrap();
         #[cfg(unix)]
         {
@@ -666,16 +620,6 @@ mod tests {
         assert_eq!(parse_cli_store(r#"{"path":7}"#), "");
         assert_eq!(parse_cli_store("not json"), "");
         assert_eq!(parse_cli_store(&format!(r#"{{"path":"{}"}}"#, "a".repeat(2000))), "");
-    }
-
-    #[test]
-    fn missing_grok_is_a_plain_error() {
-        let dir = std::env::temp_dir().join(format!("gd-f002-empty-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let err = find_grok_in_path(dir.as_os_str()).unwrap_err();
-        assert_eq!(err, "grok is not on PATH");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -759,6 +703,15 @@ mod tests {
         let path = store_path(Path::new("/tmp/grok-desktop-data"));
         assert!(path.ends_with(STORE_NAME));
         assert!(!path.to_string_lossy().contains("auth.json"));
+    }
+
+    #[test]
+    fn passthrough_values_are_never_logged() {
+        let secrets = vec!["zz-secret-value".to_string()];
+        assert_eq!(hide_values("using zz-secret-value now".into(), &secrets), "[redacted]");
+        assert_eq!(hide_values("ready".into(), &secrets), "ready");
+        std::env::set_var("GD_F040_SHORT", "1");
+        assert!(secret_values(&["GD_F040_SHORT".to_string(), "GD_F040_UNSET".to_string()]).is_empty());
     }
 
     #[test]

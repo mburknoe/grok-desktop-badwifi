@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import AgentBadge from "./AgentBadge.svelte";
+  import AgentMenu from "./AgentMenu.svelte";
   import Icon from "./Icon.svelte";
+  import { agentName, agentsSnapshot, refreshAgents, watchAgents } from "../lib/agents";
   import { registerSidebar } from "../lib/sidebarBridge";
   import { setSidebarActive } from "../lib/shortcutStore";
   import {
@@ -96,6 +99,10 @@
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
+  let agentOf = $state<Record<string, string>>({});
+  let agents = $state(agentsSnapshot());
+  /** Where the New session agent menu is open. */
+  let picker = $state<{ x: number; y: number } | null>(null);
 
   let tree = $derived.by<TreeModel>(() => {
     const local = searchOpen && searchMode === "local";
@@ -159,6 +166,7 @@
       const snap = snapshot();
       applyTerminal(terminalRefs(snap.sessions), snap.loaded);
       const next: Record<string, "scheduled" | "waiting"> = {};
+      agentOf = Object.fromEntries(snap.sessions.map((session) => [session.id, session.agentId]));
       for (const session of snap.sessions) {
         if (!session.scheduled) continue;
         next[session.id] = snap.permissions[session.id] ? "waiting" : "scheduled";
@@ -166,6 +174,8 @@
       marks = next;
     };
     const stopTerm = watch(pullTerminal);
+    const stopAgents = watchAgents(() => (agents = agentsSnapshot()));
+    void refreshAgents();
     void initOrg().then(() => {
       store = orgSnapshot();
       chatUrl = activeChatUrl();
@@ -187,6 +197,7 @@
       unregister();
       stopOrg();
       stopTerm();
+      stopAgents();
       stopHistory();
       if (searchTimer) clearTimeout(searchTimer);
       window.removeEventListener("mousedown", onDown);
@@ -441,6 +452,19 @@
     addFolder(name, crypto.randomUUID());
   }
 
+  function openPicker(anchor: Element) {
+    menu = null;
+    const rect = anchor.getBoundingClientRect();
+    // Keep the whole list on screen even when the row sits low in the sidebar.
+    const y = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 420));
+    picker = { x: Math.max(8, rect.left), y };
+  }
+
+  function closePicker(refocus: boolean) {
+    picker = null;
+    if (refocus) void focusCurrent();
+  }
+
   function rowActive(item: OrgItem): boolean {
     if (item.kind === "terminal") return view === "terminal" && activeId === item.id;
     return view === "chat" && !!item.url && item.url === chatUrl;
@@ -481,6 +505,44 @@
     {/if}
     {#if row.kind === "item"}
       {@render orgItem(row, i)}
+    {:else if row.kind === "new"}
+      <!-- F-040: split button. The row starts the default agent; the arrow picks another. -->
+      <div
+        class="navrow tall newrow"
+        role="treeitem"
+        aria-selected={i === index}
+        aria-level={row.depth + 1}
+        tabindex={i === index ? 0 : -1}
+        data-row={i}
+        onclick={() => select(i, false)}
+        oncontextmenu={(event) => {
+          event.preventDefault();
+          openPicker(event.currentTarget);
+        }}
+        onkeydown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
+        <span class="label" title={`New ${agentName(agents.default)} session`}>{row.label}</span>
+        <button
+          type="button"
+          class="pickagent"
+          aria-label="Choose agent for new session"
+          aria-haspopup="menu"
+          aria-expanded={picker !== null}
+          onmousedown={(event) => event.stopPropagation()}
+          onclick={(event) => {
+            event.stopPropagation();
+            if (picker) picker = null;
+            else openPicker(event.currentTarget);
+          }}
+        >
+          <Icon name="chevron" size={14} />
+        </button>
+      </div>
+      {#if !store.items.some((item) => item.kind === "terminal")}
+        <p class="empty">No sessions yet.</p>
+      {/if}
     {:else if row.kind === "folder"}
       {@render orgFolder(row, i)}
     {:else if row.kind === "search"}
@@ -585,7 +647,7 @@
         class="navrow"
         class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "recent"}
         class:sub={row.kind === "hgroup" || row.kind === "recent"}
-        class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "new" || row.kind === "more"}
+        class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "more"}
         class:more-row={row.kind === "more"}
         class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
         role="treeitem"
@@ -619,15 +681,28 @@
       {#if row.kind === "chats" && chatsEmpty && !historyQuiet}
         <p class="empty">Recent chats will appear here.</p>
       {/if}
-      {#if row.kind === "new" && !store.items.some((item) => item.kind === "terminal")}
-        <p class="empty">No sessions yet.</p>
-      {/if}
     {/if}
   {/each}
   {#if history.nextPageToken && wantsMore}
     <div class="sentinel" bind:this={sentinel}></div>
   {/if}
 </div>
+
+{#if picker}
+  <AgentMenu
+    x={picker.x}
+    y={picker.y}
+    onpick={(agent) => {
+      picker = null;
+      onactivate({ type: "new", agent }, true);
+    }}
+    onsettings={() => {
+      picker = null;
+      onactivate({ type: "agent-settings" }, false);
+    }}
+    onclose={closePicker}
+  />
+{/if}
 
 {#if menu && (menuItem || menuFolder)}
   <div
@@ -709,6 +784,9 @@
           onblur={() => commitRename(item.id)}
         />
       {:else}
+        {#if item.kind === "terminal" && agentOf[item.id]}
+          <AgentBadge id={agentOf[item.id]} name={agents.agents.find((agent) => agent.id === agentOf[item.id])?.name} />
+        {/if}
         <span class="title">{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
         {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
         {#if item.kind === "terminal" && row.section !== "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
@@ -1070,6 +1148,12 @@
     opacity: 0;
   }
   .row:hover .more, .more:focus-visible { opacity: 1; }
+  .newrow { display: flex; align-items: center; justify-content: space-between; }
+  .pickagent {
+    flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; padding: 0;
+    background: none; border: 0; border-left: 1px solid var(--border); cursor: pointer; color: var(--ink-tertiary);
+  }
+  .pickagent:hover, .pickagent[aria-expanded="true"] { background: var(--pane); color: var(--ink); }
   .row:hover .pin, .row:hover .kind, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind { visibility: hidden; }
   .row:hover .title { padding-right: 14px; }
   .add {

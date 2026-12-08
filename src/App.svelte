@@ -166,9 +166,15 @@
       }
       return;
     }
+    if (target.type === "agent-settings") {
+      goToSettings("terminal");
+      openSettings();
+      await focusUi();
+      return;
+    }
     if (target.type === "new") {
       view = "terminal";
-      await newSession();
+      await newSession({ agent: target.agent });
       if (focus) await focusComposer();
       return;
     }
@@ -426,7 +432,8 @@
         onend={() => active && void endSession(active.id)}
         onanswer={(optionId) => active && answerPermission(active.id, optionId)}
         oncwd={(cwd) => active && setCwd(active.id, cwd)}
-        onnew={() => { void newSession(); }}
+        onnew={(agent) => { void newSession({ agent }); }}
+        onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
         oncontinue={() => active && void continueSession(active.id)}
         onresume={() => active && openSession(active.id)}
       />

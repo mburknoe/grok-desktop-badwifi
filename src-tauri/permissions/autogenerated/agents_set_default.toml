@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agents-set-default"
+description = "Enables the agents_set_default command without any pre-configured scope."
+commands.allow = ["agents_set_default"]
+
+[[permission]]
+identifier = "deny-agents-set-default"
+description = "Denies the agents_set_default command without any pre-configured scope."
+commands.deny = ["agents_set_default"]

@@ -136,7 +136,8 @@ export type Target =
   | { type: "chat" }
   | { type: "chat-item"; id: string; url: string }
   | { type: "terminal" }
-  | { type: "new" }
+  | { type: "agent-settings" }
+  | { type: "new"; agent?: string }
   | { type: "session"; id: string }
   | { type: "search" }
   | { type: "grok-url"; url: string }

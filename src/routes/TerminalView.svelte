@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { tick } from "svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import AgentBadge from "../components/AgentBadge.svelte";
+  import AgentMenu from "../components/AgentMenu.svelte";
+  import Icon from "../components/Icon.svelte";
+  import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
+  import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { hideAgentTags } from "../lib/markdown";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
@@ -18,6 +21,7 @@
     onnew,
     oncontinue = () => {},
     onresume = () => {},
+    onagentsettings = () => {},
   }: {
     session: Session | null;
     name?: string;
@@ -27,7 +31,8 @@
     onend: () => void;
     onanswer: (optionId: string) => void;
     oncwd: (cwd: string) => void;
-    onnew: () => void;
+    onnew: (agentId?: string) => void;
+    onagentsettings?: () => void;
     oncontinue?: () => void;
     onresume?: () => void;
   } = $props();
@@ -36,26 +41,33 @@
   let scroller: HTMLDivElement | undefined = $state();
 
   const busy = $derived(session?.phase === "busy" || session?.phase === "starting");
-  // Say up front when the CLI is missing, not only after the first Send.
-  let cliMissing = $state(false);
+  let agents = $state(agentsSnapshot());
+  onMount(() => watchAgents(() => (agents = agentsSnapshot())));
+  const agentId = $derived(session?.agentId ?? agents.default);
+  const info = $derived(agents.agents.find((agent) => agent.id === agentId) ?? null);
+  const agentLabel = $derived(info?.name ?? agentName(agentId));
+  // Say up front when the agent is missing, not only after the first Send.
+  const missing = $derived(!!info && !info.found);
   const locked = $derived(
     !session ||
-      (session.phase === "draft" && cliMissing) || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
+      (session.phase === "draft" && missing) || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
   );
+  let picker = $state<{ x: number; y: number } | null>(null);
+  let pickButton = $state<HTMLButtonElement>();
+
+  function togglePicker() {
+    if (picker) {
+      picker = null;
+      return;
+    }
+    const rect = pickButton!.getBoundingClientRect();
+    picker = { x: Math.max(8, rect.right - 300), y: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 420)) };
+  }
   const empty = $derived(!session || session.blocks.length === 0);
   const drafting = $derived(session?.phase === "draft");
 
   $effect(() => {
-    if (!drafting) return;
-    let live = true;
-    invoke<boolean>("terminal_cli_found")
-      .then((found) => {
-        if (live) cliMissing = !found;
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+    if (!session || drafting) void refreshAgents();
   });
 
   $effect(() => {
@@ -89,13 +101,44 @@
     <div class="scroll" bind:this={scroller}>
       <div class="col empty">
         <h1>Terminal</h1>
-        <p class="hint">Start a local grok session. If you are not signed in, run `grok login` in a terminal.</p>
-        <button class="primary" onclick={onnew}>New session</button>
+        <p class="hint">Start a local {agentLabel} session. If you are not signed in, {signInHint(agentId)}.</p>
+        <div class="split">
+          <button class="primary main" onclick={() => onnew()}>New session</button>
+          <button
+            type="button"
+            class="primary arrow"
+            bind:this={pickButton}
+            aria-label="Choose agent for new session"
+            aria-haspopup="menu"
+            aria-expanded={picker !== null}
+            onmousedown={(event) => event.stopPropagation()}
+            onclick={togglePicker}
+          ><Icon name="chevron" size={14} /></button>
+        </div>
+        {#if picker}
+          <AgentMenu
+            x={picker.x}
+            y={picker.y}
+            onpick={(agent) => {
+              picker = null;
+              onnew(agent);
+            }}
+            onsettings={() => {
+              picker = null;
+              onagentsettings();
+            }}
+            onclose={(refocus) => {
+              picker = null;
+              if (refocus) pickButton?.focus();
+            }}
+          />
+        {/if}
       </div>
     </div>
   {:else}
     <header class="bar">
       <h1 title={name}>{name}</h1>
+      <span class="who"><AgentBadge id={agentId} name={agentLabel} />{agentLabel}</span>
       {#if session.phase === "draft" || session.phase === "error"}
         <input
           class="cwd"
@@ -112,7 +155,7 @@
       <div class="col" class:empty>
         {#if empty}
           <h1 class="greet">Terminal</h1>
-          <p class="hint">Plain transcript from the local grok CLI. Run `grok login` in a terminal if you are not signed in.</p>
+          <p class="hint">Plain transcript from the local {agentId === GROK ? "grok CLI" : agentLabel}. If you are not signed in, {signInHint(agentId)}.</p>
         {/if}
         <!-- Block keys repeat across sessions; the id keeps an opened Thinking block from carrying over. -->
         {#each session.blocks as block (`${session.id}:${block.key}`)}
@@ -140,8 +183,11 @@
         {/each}
         {#if session.note}
           <p class="status">{session.note}</p>
-        {:else if drafting && cliMissing}
-          <p class="status">grok CLI not found. Install it, or set its path in Settings &gt; Terminal.</p>
+        {:else if drafting && missing}
+          <p class="status">
+            {agentLabel} not found. {info?.problem || (info?.install ? `Install: ${info.install}.` : "Install it.")}
+            Or set its path in Settings &gt; Terminal &amp; Agents.
+          </p>
         {/if}
         {#if session.phase === "readonly"}
           <div class="resume">
@@ -209,6 +255,10 @@
     background: transparent; border: 0; padding: 0;
   }
   input.cwd { color: var(--ink-secondary); }
+  .who { flex: none; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); white-space: nowrap; }
+  .split { display: flex; gap: 1px; width: fit-content; }
+  .split .main { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+  .split .arrow { display: grid; place-items: center; padding: 6px 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
   .scroll { flex: 1; min-height: 0; overflow: auto; }
   .col { width: min(800px, 100%); margin: 0 auto; padding: 28px 20px 16px; }
   .col.empty { display: flex; flex-direction: column; justify-content: center; min-height: 100%; }

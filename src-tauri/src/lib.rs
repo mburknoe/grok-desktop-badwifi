@@ -1,3 +1,4 @@
+mod agents;
 mod chat_layout;
 mod chat_load;
 mod chat_tools;
@@ -34,6 +35,13 @@ pub fn run() {
             terminal::terminal_cli_found,
             terminal::terminal_cli_path_get,
             terminal::terminal_cli_path_set,
+            agents::agents_list,
+            agents::agents_set_default,
+            agents::agents_set_enabled,
+            agents::agents_set_path,
+            agents::agents_approve,
+            agents::agents_open_folder,
+            agents::agents_open_docs,
             commands::chat_apply_layout,
             commands::chat_apply_theme,
             commands::chat_focus_composer,

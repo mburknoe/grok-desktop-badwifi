@@ -5,10 +5,11 @@
   import { onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import "./settings.css";
-  import AgentsPreview from "../components/AgentsPreview.svelte";
+  import AgentsSettings from "../components/AgentsSettings.svelte";
   import ChatSettings from "../components/ChatSettings.svelte";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import Icon from "../components/Icon.svelte";
+  import MessagingPreview from "../components/MessagingPreview.svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
@@ -377,7 +378,8 @@
               <ChatSettings />
             {:else if item.id === "terminal"}
               <TerminalSettings />
-              <AgentsPreview />
+              <AgentsSettings active={shown === "terminal"} />
+              <MessagingPreview />
             {:else if item.id === "scheduled"}
               <ScheduleSettings />
             {:else if item.id === "shortcuts"}

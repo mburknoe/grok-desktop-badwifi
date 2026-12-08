@@ -133,10 +133,8 @@ describe("SettingsView", () => {
   it("keeps the Coming later controls inert", async () => {
     open("#settings/terminal");
     await flush();
-    expect(screen.getAllByText("Coming later")).toHaveLength(2);
+    expect(screen.getAllByText("Coming later")).toHaveLength(1);
     const controls = [
-      ...screen.getAllByRole("radio", { name: /Default agent/ }),
-      screen.getByRole("button", { name: "Add agent from plugin…" }),
       screen.getByRole("switch", { name: "Let sessions message each other" }),
       screen.getByRole("button", { name: "Raise hop limit" }),
     ];

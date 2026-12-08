@@ -11,6 +11,10 @@ const shell = vi.hoisted(() => ({
   loadSupported: true,
   loadFails: false,
   opened: [] as string[],
+  agents: [] as string[],
+  defaultAgent: "grok",
+  openError: "",
+  authFails: false,
   closed: [] as string[],
   sent: [] as string[],
   emit: (_payload: unknown) => {},
@@ -44,7 +48,10 @@ vi.mock("@tauri-apps/api/core", () => ({
       return;
     }
     if (command === "terminal_default_cwd") return "/home/x";
+    if (command === "agents_list") return { default: shell.defaultAgent, agents: [], notes: [] };
     if (command === "terminal_open") {
+      shell.agents.push(args.agentId);
+      if (shell.openError) throw shell.openError;
       const id = `proc${shell.opened.length + 1}`;
       shell.opened.push(id);
       return id;
@@ -63,7 +70,9 @@ function agent(id: string, message: { id?: number; method?: string }) {
   const reply = (result: unknown) => send({ jsonrpc: "2.0", id: message.id, result });
   shell.sent.push(message.method ?? "");
   if (message.method === "initialize") reply({ agentCapabilities: { loadSession: shell.loadSupported } });
-  else if (message.method === "session/new") reply({ sessionId: `acp-${id}` });
+  else if (message.method === "session/new" && shell.authFails) {
+    send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
+  } else if (message.method === "session/new") reply({ sessionId: `acp-${id}` });
   else if (message.method === "session/load") {
     if (shell.loadFails) return send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "gone" } });
     update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "which windows?" } });
@@ -108,6 +117,10 @@ beforeEach(() => {
     saves: 0,
     loadSupported: true,
     loadFails: false,
+    agents: [],
+    defaultAgent: "grok",
+    openError: "",
+    authFails: false,
   });
   shell.opened.length = 0;
   shell.closed.length = 0;
@@ -289,5 +302,58 @@ describe("empty sessions across a restart", () => {
     expect(next.rt.snapshot().sessions.map((s) => s.id)).toEqual([id]);
     expect(shell.orgSaves).toBe(0);
     expect(shell.org).toBe(saved);
+  });
+});
+
+describe("agents (F-040)", () => {
+  it("starts the default or the picked agent, and keeps it across a restart", async () => {
+    const first = await launch();
+    shell.defaultAgent = "claude";
+    await first.newSession();
+    expect(active(first).agentId).toBe("claude");
+    await first.sendPrompt(active(first).id, "hello");
+    await first.newSession({ agent: "codex" });
+    await first.sendPrompt(active(first).id, "hello");
+    expect(shell.agents).toEqual(["claude", "codex"]);
+    await first.flushStore();
+
+    const next = await launch();
+    const claude = next.snapshot().sessions.find((s) => s.agentId === "claude")!;
+    next.openSession(claude.id);
+    await vi.waitFor(() => expect(shell.sent).toContain("session/load"));
+    expect(shell.agents.at(-1)).toBe("claude");
+  });
+
+  it("starts schedules with grok whatever the default is", async () => {
+    const rt = await launch();
+    shell.defaultAgent = "claude";
+    expect(await rt.beginScheduled({ name: "nightly", prompt: "go", cwd: "/home/x" })).toBe("ran");
+    expect(shell.agents).toEqual(["grok"]);
+    expect(rt.snapshot().sessions[0].agentId).toBe("grok");
+  });
+
+  it("leaves a saved session read-only when its agent cannot load", async () => {
+    const first = await launch();
+    await first.newSession({ agent: "goose" });
+    const id = active(first).id;
+    await first.sendPrompt(id, "hello");
+    await first.flushStore();
+    shell.loadSupported = false;
+    const next = await launch();
+    next.openSession(id);
+    await vi.waitFor(() => expect(active(next).phase).toBe("readonly"));
+  });
+
+  it("shows the agent's own sign-in hint, and the shell's reason when it cannot start", async () => {
+    const rt = await launch();
+    shell.authFails = true;
+    await rt.newSession({ agent: "codex" });
+    await rt.sendPrompt(active(rt).id, "hello");
+    expect(active(rt).note).toBe("Codex CLI needs a sign-in: run `codex login` in a terminal");
+    shell.openError = "Kimi Code is not installed (kimi is not on PATH).";
+    await rt.newSession({ agent: "kimi" });
+    await rt.sendPrompt(active(rt).id, "hello");
+    expect(active(rt).phase).toBe("error");
+    expect(active(rt).note).toBe(shell.openError);
   });
 });

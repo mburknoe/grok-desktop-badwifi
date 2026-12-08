@@ -2,6 +2,7 @@
   // F-029: optional grok CLI path. Rust validates and stores it; empty means PATH.
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { refreshAgents } from "../lib/agents";
 
   let saved = $state("");
   let draft = $state("");
@@ -37,6 +38,7 @@
     } finally {
       busy = false;
       void probe();
+      void refreshAgents();
     }
   }
 </script>

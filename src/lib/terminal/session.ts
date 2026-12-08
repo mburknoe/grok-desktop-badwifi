@@ -6,6 +6,8 @@ export type Phase = "draft" | "saved" | "starting" | "ready" | "busy" | "ended" 
 
 export interface Session {
   id: string;
+  /** Which registry agent this session talks to (F-040). */
+  agentId: string;
   procId: string | null;
   acpSessionId: string | null;
   title: string;
@@ -88,6 +90,8 @@ function revive(value: unknown, now: string): Session | null {
   const keys = typeof raw.keys === "number" && Number.isFinite(raw.keys) ? raw.keys : 0;
   return {
     id: raw.id,
+    // Sessions saved before there was a choice are grok sessions.
+    agentId: typeof raw.agentId === "string" && /^[a-z0-9-]{1,40}$/.test(raw.agentId) ? raw.agentId : "grok",
     procId: null,
     acpSessionId,
     title: typeof raw.title === "string" && raw.title.trim() ? raw.title : DEFAULT_TITLE,

@@ -2,9 +2,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { GROK, agentName, refreshAgents, signInHint } from "../agents";
 import { initOrg, keepsTerminal } from "../org/runtime";
 import {
-  LOGIN_HINT,
+  authHint,
   canLoadSession,
   encodeLine,
   errorMessage,
@@ -56,12 +57,13 @@ interface Conn {
   replay: Block[];
   replayKeys: { n: number };
   permission: PermissionAsk | null;
+  /** What to say when this agent wants a sign-in. */
+  signIn: string;
 }
 
 const MAX_LIVE = 3;
-const READONLY_LOAD = "Saved transcript is read-only. The CLI could not resume this session.";
-const READONLY_UNSUPPORTED = "Saved transcript is read-only. This CLI does not support session load.";
-const EXITED = "The grok CLI stopped. Details are in terminal-debug.log in the app's data folder.";
+const READONLY_LOAD = "Saved transcript is read-only. The agent could not resume this session.";
+const READONLY_UNSUPPORTED = "Saved transcript is read-only. This agent does not support session load.";
 /** Longest a change waits before it is written. Not reset by further changes. */
 const SAVE_MS = 500;
 
@@ -77,6 +79,19 @@ let saveTimer = 0;
 let loaded = false;
 let loading: Promise<void> | null = null;
 let savedBody = "";
+
+function cliName(agentId: string): string {
+  return agentId === GROK ? "grok CLI" : agentName(agentId);
+}
+
+function exitedNote(agentId: string): string {
+  return `The ${cliName(agentId)} stopped. Details are in terminal-debug.log in the app's data folder.`;
+}
+
+function signInNote(agentId: string, offered = ""): string {
+  const hint = signInHint(agentId, offered);
+  return agentId === GROK ? hint : `${agentName(agentId)} needs a sign-in: ${hint}`;
+}
 
 function now(): string {
   return new Date().toISOString();
@@ -298,7 +313,7 @@ function onExit(conn: Conn, _code: number | null): void {
     return;
   }
   if (before === "starting") {
-    patch(conn.sessionId, { phase: "error", note: EXITED, procId: null });
+    patch(conn.sessionId, { phase: "error", note: exitedNote(session.agentId), procId: null });
     return;
   }
   patch(conn.sessionId, { phase: "ended", note: "Session ended.", procId: null });
@@ -357,8 +372,12 @@ export async function runFixedPrompt(prompt: string): Promise<void> {
   await sendPrompt(activeId, text);
 }
 
-/** `placeholder`: the app needed something to show; the user did not ask for a session. */
-export async function newSession({ placeholder = false } = {}): Promise<void> {
+/**
+ * `placeholder`: the app needed something to show; the user did not ask for a session.
+ * `agent`: the one picked from the menu; without it, the default.
+ */
+export async function newSession({ placeholder = false, agent = "" } = {}): Promise<void> {
+  const agentId = agent || (await refreshAgents()).default;
   let cwd = "";
   try {
     cwd = await invoke<string>("terminal_default_cwd");
@@ -367,6 +386,7 @@ export async function newSession({ placeholder = false } = {}): Promise<void> {
   }
   const session: Session = {
     id: crypto.randomUUID(),
+    agentId,
     procId: null,
     acpSessionId: null,
     title: DEFAULT_TITLE,
@@ -479,7 +499,7 @@ async function deliverPrompt(id: string, text: string, wait: boolean): Promise<b
     if (!current || current.phase === "ended") return true;
     patch(id, {
       phase: isAuthError(error) ? "error" : "ready",
-      note: isAuthError(error) ? LOGIN_HINT : errorMessage(error),
+      note: isAuthError(error) ? signInNote(session!.agentId, conn.signIn) : errorMessage(error),
     });
     return true;
   });
@@ -513,6 +533,7 @@ export async function beginScheduled(input: { name: string; prompt: string; cwd:
     const name = input.name.trim() || "task";
     const session: Session = {
       id: crypto.randomUUID(),
+      agentId: GROK,
       procId: null,
       acpSessionId: null,
       title: `Scheduled: ${name}`,
@@ -556,25 +577,18 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
   const session = get(id);
   // "starting" is set before any await, so a second click cannot start a second process.
   if (!session || session.phase === "starting") return;
-  patch(id, { phase: "starting", note: "Starting grok…" });
+  const agentId = session.agentId;
+  patch(id, { phase: "starting", note: `Starting ${agentId === GROK ? "grok" : agentName(agentId)}…` });
   if (liveCount() >= MAX_LIVE && !(await suspendIdle(id))) {
     patch(id, { phase: session.phase, note: "Close a running session first." });
     return;
   }
   let procId = "";
   try {
-    procId = await invoke<string>("terminal_open", { cwd: session.cwd });
+    procId = await invoke<string>("terminal_open", { agentId, cwd: session.cwd });
   } catch (error) {
-    const message = errorMessage(error);
-    patch(id, {
-      phase: "error",
-      procId: null,
-      note: message.includes("not on PATH")
-        ? `grok is not on PATH. Install it or set its path in Settings, then ${LOGIN_HINT}.`
-        : message.includes("CLI path")
-          ? "The grok CLI path in Settings is not usable. Fix or clear it."
-          : message,
-    });
+    // Rust says which agent, what is missing and how to install it.
+    patch(id, { phase: "error", procId: null, note: errorMessage(error) });
     return;
   }
   if (!get(id)) {
@@ -591,6 +605,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
     replay: [],
     replayKeys: { n: 1 },
     permission: null,
+    signIn: "",
   };
   conns.set(procId, conn);
   patch(id, { procId });
@@ -604,6 +619,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
       },
       clientInfo: { name: "grok-desktop", title: "Grok Desktop", version: await appVersion() },
     }, 20_000);
+    conn.signIn = authHint(init);
     const loadSupported = canLoadSession(init);
     const current = get(id);
     if (mode === "load" && current?.acpSessionId) {
@@ -636,7 +652,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
     }
     const created = await request(conn, "session/new", { cwd: session.cwd, mcpServers: [] }, 30_000);
     const acp = created && typeof created === "object" ? (created as { sessionId?: unknown }).sessionId : null;
-    if (typeof acp !== "string" || !acp) throw new Error("the CLI did not return a session id");
+    if (typeof acp !== "string" || !acp) throw new Error("the agent did not return a session id");
     const fresh = get(id);
     if (!fresh) return;
     const last = fresh.blocks[fresh.blocks.length - 1];
@@ -648,7 +664,7 @@ async function connect(id: string, mode: "new" | "load"): Promise<void> {
     void flushStore();
   } catch (error) {
     const exited = errorMessage(error) === "session ended";
-    const note = isAuthError(error) ? LOGIN_HINT : exited ? EXITED : errorMessage(error);
+    const note = isAuthError(error) ? signInNote(agentId, conn.signIn) : exited ? exitedNote(agentId) : errorMessage(error);
     patch(id, { phase: "error", note, procId: null });
     conns.delete(procId);
     await invoke("terminal_close", { id: procId }).catch(() => {});

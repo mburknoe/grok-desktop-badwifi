@@ -184,7 +184,7 @@ impl Notes {
     }
 }
 
-fn safe_label(name: &str) -> String {
+pub(crate) fn safe_label(name: &str) -> String {
     if !name.is_empty()
         && name.len() <= 80
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
@@ -282,7 +282,7 @@ fn valid_font(value: &str) -> bool {
     letter
 }
 
-fn valid_name(value: &str) -> bool {
+pub(crate) fn valid_name(value: &str) -> bool {
     let trimmed = value.trim();
     if trimmed.is_empty() || trimmed.len() > 60 || trimmed != value {
         return false;
@@ -417,7 +417,7 @@ fn parse_theme(bytes: &[u8], seen: &mut HashSet<String>) -> Result<ThemePayload,
     })
 }
 
-fn ensure_file_inside(root: &Path, path: &Path) -> Result<(), &'static str> {
+pub(crate) fn ensure_file_inside(root: &Path, path: &Path) -> Result<(), &'static str> {
     let root_canon = root.canonicalize().map_err(|_| "unreadable")?;
     let canon = path.canonicalize().map_err(|_| "unreadable")?;
     if !canon.starts_with(&root_canon) {
@@ -429,7 +429,7 @@ fn ensure_file_inside(root: &Path, path: &Path) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn read_capped(path: &Path, cap: usize) -> Result<Vec<u8>, &'static str> {
+pub(crate) fn read_capped(path: &Path, cap: usize) -> Result<Vec<u8>, &'static str> {
     let meta = fs::metadata(path).map_err(|_| "unreadable")?;
     if !meta.is_file() || meta.len() > cap as u64 {
         return Err(if meta.is_file() { "too large" } else { "unreadable" });

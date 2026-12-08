@@ -2,7 +2,7 @@
 import type { Action } from "../shortcuts";
 import { BUILTINS } from "../theme";
 import { USAGE_MODES } from "../usage/prefs";
-import { AGENT_HUB_LIVE, SETTINGS_PAGES, pageLabel, type PageId } from "./pages";
+import { MESSAGING_LIVE, SETTINGS_PAGES, pageLabel, type PageId } from "./pages";
 
 export interface Entry {
   /** Matches data-setting (outline) and data-title (underline) in the page. */
@@ -35,7 +35,7 @@ const PAGE_HINTS: Partial<Record<PageId, string>> = {
 };
 
 export function buildIndex(sources: IndexSources): Entry[] {
-  const later = !AGENT_HUB_LIVE;
+  const later = !MESSAGING_LIVE;
   const entries: Entry[] = [
     {
       id: "appearance.theme",
@@ -105,9 +105,8 @@ export function buildIndex(sources: IndexSources): Entry[] {
       page: "terminal",
       section: "Agents",
       title: "Agents",
-      options: ["Grok Build", "Claude Code", "Codex CLI", "Gemini CLI", "OpenCode", "Copilot", "Cursor", "goose", "Qwen", "Kimi", "Add agent from plugin"],
+      options: ["Grok Build", "Claude Code", "Codex CLI", "Gemini CLI", "GitHub Copilot CLI", "Cursor CLI", "OpenCode", "goose", "Qwen Code", "Kimi Code", "Default agent", "Agent path", "Add agent", "Reload agents"],
       desc: "Agents found on this computer. The app never installs them; a missing one shows its install hint.",
-      later,
     },
     {
       id: "terminal.messaging",

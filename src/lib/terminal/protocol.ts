@@ -192,6 +192,15 @@ export function canLoadSession(initializeResult: unknown): boolean {
   return caps?.loadSession === true;
 }
 
+/** The agent's own words about signing in, from the `initialize` result. */
+export function authHint(initializeResult: unknown): string {
+  const root = obj(initializeResult);
+  const methods = root && Array.isArray(root.authMethods) ? root.authMethods : [];
+  const first = obj(methods[0]);
+  const text = first?.description ?? first?.name;
+  return typeof text === "string" ? scrub(text).trim().slice(0, 200) : "";
+}
+
 export function isAuthError(error: unknown): boolean {
   const record = obj(error);
   if (!record) return false;

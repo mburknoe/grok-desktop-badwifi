@@ -14,6 +14,7 @@ const now = "2026-12-07T12:00:00.000Z";
 function make(id: string, patch: Partial<Session> = {}): Session {
   return {
     id,
+    agentId: "grok",
     procId: "t1",
     acpSessionId: `acp-${id}`,
     title: "New session",
@@ -96,5 +97,15 @@ describe("save and load", () => {
     const replay: Block[] = [{ key: "b9", kind: "user", text: "new" }];
     expect(mergeReplay(saved, replay).map((b) => b.key)).toEqual(["u2", "cont3", "b9"]);
     expect(mergeReplay(saved, [])).toBe(saved);
+  });
+});
+
+describe("session agent (F-040)", () => {
+  it("makes old and damaged entries grok sessions and keeps a saved agent", () => {
+    const { agentId: _, ...old } = make("old");
+    const body = JSON.stringify({ sessions: [old, make("c", { agentId: "claude" }), make("bad", { agentId: "../x" })] });
+    expect(parseSessions(body, now).sessions.map((s) => s.agentId)).toEqual(["grok", "claude", "grok"]);
+    const saved = serializeSessions([make("c", { agentId: "claude" })], "c");
+    expect(parseSessions(saved, now).sessions[0].agentId).toBe("claude");
   });
 });

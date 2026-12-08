@@ -8,6 +8,51 @@ Unofficial, lightweight desktop client (Tauri 2 + Svelte/TypeScript) that embeds
 
 Linux (AppImage, deb) and Windows (NSIS) builds are on the [Releases](https://github.com/mburknoe/grok-desktop-badwifi/releases) page. Installed copies check GitHub for updates automatically (every 6 hours) and from Settings → "Check for updates". Stable builds use the latest GitHub Release; the "Include test builds" toggle also reads the rolling `updates-test` feed.
 
+## Terminal agents
+
+Terminal can run any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) over stdio. The arrow next to **New session** picks one; Settings → Terminal & Agents sets the default, turns agents on or off, and overrides where each program is.
+
+The app only looks for these programs on `PATH` (or at the path you set). It never installs them, never runs `npx`, and never handles their sign-in: sign in with the agent's own CLI.
+
+| Agent | Launch | Install |
+| --- | --- | --- |
+| Grok Build | `grok agent --no-leader stdio` | `curl -fsSL https://x.ai/cli/install.sh \| bash` (Windows: `irm https://x.ai/cli/install.ps1 \| iex`) |
+| Claude Code | `claude-agent-acp` | `npm i -g @agentclientprotocol/claude-agent-acp` |
+| Codex CLI | `codex-acp` | `npm i -g @agentclientprotocol/codex-acp` |
+| Gemini CLI | `gemini --acp` | `npm i -g @google/gemini-cli` |
+| GitHub Copilot CLI | `copilot --acp` | `npm i -g @github/copilot` |
+| Cursor CLI | `cursor-agent acp` | `curl https://cursor.com/install -fsS \| bash` |
+| OpenCode | `opencode acp` | `npm i -g opencode-ai` |
+| goose | `goose acp` | [goose install guide](https://goose-docs.ai/docs/getting-started/installation) |
+| Qwen Code | `qwen --acp` | `npm i -g @qwen-code/qwen-code` |
+| Kimi Code | `kimi acp` | `npm i -g @moonshot-ai/kimi-code` |
+
+Grok and Claude Code are the two the project targets first; the others are launched the same way and are less tried.
+
+On Windows, npm installs these as `.cmd` shims. The app does not run the shim: it reads it and starts `node <script>` directly, with no `cmd.exe`. A shim that is not npm's standard layout is refused. The "grok CLI path" setting still takes only `grok.exe`.
+
+### Your own agents
+
+Put a `.json` file in the app config folder's `agents/` directory (**Add agent…** opens it), press **Reload**, then approve it. A manifest runs a program with your account's access, so it stays off until you approve its command, arguments and variables, and any edit to the file asks again.
+
+```json
+{
+  "schema": 1,
+  "id": "auggie",
+  "name": "Auggie",
+  "command": "auggie",
+  "args": ["--acp"],
+  "env": { "NO_COLOR": "1" },
+  "envPassthrough": ["AUGMENT_SESSION_AUTH"],
+  "install": "npm i -g @augmentcode/auggie",
+  "docs": "https://docs.augmentcode.com"
+}
+```
+
+- `schema`, `id` (`a-z`, `0-9`, `-`, up to 40, not a built-in's), `name` and `command` are required.
+- `command` is a program name found on `PATH`, or a full path. `args` is passed as written: no shell, no expansion.
+- `env` holds fixed, non-secret values. `envPassthrough` names variables the agent reads from your environment; the app never shows or logs their values. Like grok, every agent inherits the app's environment.
+
 ## Keyboard shortcuts
 
 Every shortcut can be changed in Settings → Keyboard shortcuts. They also work while the grok.com page has focus.
