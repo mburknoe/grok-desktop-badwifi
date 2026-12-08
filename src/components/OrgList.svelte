@@ -15,7 +15,7 @@
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
   import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
-  import { sessionName } from "../lib/terminal/session";
+  import { terminalRefs } from "../lib/terminal/session";
   import { transcriptMatcher } from "../lib/localSearch";
   import { composeSidebar, historyMessage, historyPhase, signInLink } from "../lib/history/model";
   import {
@@ -157,10 +157,7 @@
     });
     const pullTerminal = () => {
       const snap = snapshot();
-      applyTerminal(
-        snap.sessions.map((session) => ({ id: session.id, title: sessionName(session), createdAt: session.createdAt })),
-        snap.loaded,
-      );
+      applyTerminal(terminalRefs(snap.sessions), snap.loaded);
       const next: Record<string, "scheduled" | "waiting"> = {};
       for (const session of snap.sessions) {
         if (!session.scheduled) continue;

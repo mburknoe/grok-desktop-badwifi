@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
+import { hideAgentTags } from "../lib/markdown";
 import Markdown from "./Markdown.svelte";
 
 afterEach(cleanup);
@@ -36,6 +37,33 @@ describe("markdown", () => {
     expect(box.textContent).toContain("bad (javascript:alert(1))");
     expect(box.textContent).toContain("[image: pic] (https://example.com/p.png)");
     expect(box.textContent?.match(/x\.ai/g)).toHaveLength(1);
+  });
+
+  it("hides next_action blocks, whole or still streaming", () => {
+    const reply = "Done **now**.\n\n<next_action>\nAsk the user to `run grok login`.\n</next_action>\n\nBye.";
+    const box = html(reply);
+    expect(box.textContent).not.toMatch(/next_action|grok login/);
+    expect(box.textContent).toContain("Done now.");
+    expect(box.textContent).toContain("Bye.");
+    // Every prefix of the stream, wherever a chunk boundary falls.
+    for (let end = "Done **now**.\n\n<n".length; end <= reply.length; end += 1) {
+      expect(hideAgentTags(reply.slice(0, end))).not.toMatch(/<|next_action|grok login/);
+    }
+    expect(hideAgentTags("Ok.<next_action>go</next_action> Fine.")).toBe("Ok. Fine.");
+    expect(hideAgentTags("Ok.<next_action>\nstill typing")).toBe("Ok.");
+    expect(hideAgentTags("tail only\n</next_action>")).toBe("tail only\n");
+  });
+
+  it("keeps next_action where it is part of the reply", () => {
+    for (const text of [
+      "Use `<next_action>` for that.",
+      "```xml\n<next_action>x</next_action>\n```",
+      "~~~\n<next_action>\nunclosed fence",
+      "The <next_action> tag is internal.",
+      "if a < b and <nav> too",
+    ]) {
+      expect(hideAgentTags(text)).toBe(text);
+    }
   });
 
   it("survives deep nesting", () => {

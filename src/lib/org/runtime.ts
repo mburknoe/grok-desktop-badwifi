@@ -10,6 +10,7 @@ import {
   deleteFolder,
   emptyStore,
   forgetItem,
+  isMarkedTerminal,
   moveToFolder,
   noteChatVisit,
   parseStoreJson,
@@ -37,6 +38,8 @@ interface VisitPayload {
 const listeners = new Set<() => void>();
 let store: OrgStore = emptyStore();
 let loaded = false;
+/** False when the file could not be read. It is then never written over. */
+let readable = false;
 let currentChatUrl = "";
 let starting: Promise<void> | null = null;
 let saveTimer = 0;
@@ -57,6 +60,11 @@ export function activeChatUrl(): string {
 export function initOrg(): Promise<void> {
   if (!starting) starting = doInit();
   return starting;
+}
+
+/** Must this saved session be kept? Yes if marked, or if the marks could not be read. */
+export function keepsTerminal(id: string): boolean {
+  return !readable || isMarkedTerminal(store, id);
 }
 
 export function applyTerminal(sessions: TerminalRef[], complete = false): void {
@@ -144,6 +152,7 @@ async function doInit(): Promise<void> {
   try {
     const raw = await invoke<string>("org_store_load");
     store = parseStoreJson(raw);
+    readable = true;
   } catch {
     store = emptyStore();
   }
@@ -182,6 +191,7 @@ function notify(): void {
 }
 
 function scheduleSave(): void {
+  if (!readable) return;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     const body = serializeStore(store);

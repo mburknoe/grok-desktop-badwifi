@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const shell = vi.hoisted(() => ({
   store: '{"version":1,"sessions":[]}',
   storeBroken: false,
+  org: '{"version":1,"items":[],"folders":[],"dismissed":[]}',
+  orgBroken: false,
+  orgSaves: 0,
   saves: 0,
   loadSupported: true,
   loadFails: false,
@@ -15,8 +18,8 @@ const shell = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: async (_name: string, handler: (event: { payload: unknown }) => void) => {
-    shell.emit = (payload) => handler({ payload });
+  listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
+    if (name === "terminal-output") shell.emit = (payload) => handler({ payload });
     return () => {};
   },
 }));
@@ -29,6 +32,15 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (command === "terminal_store_save") {
       shell.saves += 1;
       shell.store = args.body;
+      return;
+    }
+    if (command === "org_store_load") {
+      if (shell.orgBroken) throw new Error("file is locked");
+      return shell.org;
+    }
+    if (command === "org_store_save") {
+      shell.orgSaves += 1;
+      shell.org = args.body;
       return;
     }
     if (command === "terminal_default_cwd") return "/home/x";
@@ -90,6 +102,9 @@ beforeEach(() => {
   Object.assign(shell, {
     store: '{"version":1,"sessions":[]}',
     storeBroken: false,
+    org: '{"version":1,"items":[],"folders":[],"dismissed":[]}',
+    orgBroken: false,
+    orgSaves: 0,
     saves: 0,
     loadSupported: true,
     loadFails: false,
@@ -190,5 +205,75 @@ describe("terminal runtime", () => {
     expect(active(rt).phase).toBe("ready");
     expect(shell.closed).toEqual(["proc1"]);
     expect(rt.snapshot().sessions.filter((s) => s.procId)).toHaveLength(3);
+  });
+});
+
+/** The app with the sidebar mounted: sessions are synced into organization.json as OrgList does it. */
+async function launchWithSidebar() {
+  vi.resetModules();
+  const rt = await import("./runtime");
+  const org = await import("../org/runtime");
+  const { terminalRefs } = await import("./session");
+  const pull = () => {
+    const snap = rt.snapshot();
+    org.applyTerminal(terminalRefs(snap.sessions), snap.loaded);
+  };
+  rt.watch(pull);
+  void org.initOrg().then(pull);
+  await rt.initTerminal();
+  await org.initOrg();
+  pull();
+  return { rt, org };
+}
+
+/** Longer than both save delays. */
+const written = () => new Promise((resolve) => setTimeout(resolve, 650));
+
+describe("empty sessions across a restart", () => {
+  it.each([
+    ["renamed", (org: typeof import("../org/runtime"), id: string) => org.renameOrgItem(id, "My box"), { customTitle: "My box" }],
+    ["pinned", (org: typeof import("../org/runtime"), id: string) => org.pinItem(id, true), { pinned: true }],
+  ])("%s empty session survives reload, and the next save keeps it", async (_name, mark, expected) => {
+    const first = await launchWithSidebar();
+    await first.rt.newSession();
+    const id = active(first.rt).id;
+    mark(first.org, id);
+    await written();
+    for (let run = 0; run < 2; run += 1) {
+      const next = await launchWithSidebar();
+      await written();
+      await next.rt.flushStore();
+      expect(next.rt.snapshot().sessions.map((s) => s.id)).toEqual([id]);
+      expect(next.rt.snapshot().activeId).toBe(id);
+      expect(shell.store).toContain(id);
+      expect(next.org.orgSnapshot().items).toMatchObject([{ id, ...expected }]);
+      expect(JSON.parse(shell.org).items).toMatchObject([{ id, ...expected }]);
+    }
+  });
+
+  it("still drops an empty session nobody touched, with its row", async () => {
+    const first = await launchWithSidebar();
+    await first.rt.newSession();
+    await written();
+    const next = await launchWithSidebar();
+    await written();
+    expect(next.rt.snapshot().sessions).toHaveLength(0);
+    expect(next.org.orgSnapshot().items).toHaveLength(0);
+  });
+
+  it("drops nothing and leaves organization.json alone when it cannot be read", async () => {
+    const first = await launchWithSidebar();
+    await first.rt.newSession();
+    const id = active(first.rt).id;
+    first.org.renameOrgItem(id, "My box");
+    await written();
+    const saved = shell.org;
+    shell.orgBroken = true;
+    shell.orgSaves = 0;
+    const next = await launchWithSidebar();
+    await written();
+    expect(next.rt.snapshot().sessions.map((s) => s.id)).toEqual([id]);
+    expect(shell.orgSaves).toBe(0);
+    expect(shell.org).toBe(saved);
   });
 });

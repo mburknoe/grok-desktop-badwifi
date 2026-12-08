@@ -393,6 +393,13 @@ export function syncTerminal(store: OrgStore, sessions: TerminalRef[], now: stri
   return next;
 }
 
+/** True when the user renamed, pinned, filed, or colored this Terminal session. */
+export function isMarkedTerminal(store: OrgStore, id: string): boolean {
+  return store.items.some(
+    (item) => item.id === id && item.kind === "terminal" && !!(item.customTitle || item.pinned || item.folderId || item.color),
+  );
+}
+
 /** Remove a deleted Terminal session. Unlike Forget there is nothing left to hide. */
 export function removeTerminal(store: OrgStore, id: string): OrgStore {
   const items = store.items.filter((item) => !(item.id === id && item.kind === "terminal"));
