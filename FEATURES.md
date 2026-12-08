@@ -393,3 +393,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-07: the user runs the server; Tailscale or VPN; toggle in the app.
 - **Architect**: Post-alpha / horizon: Mike, 2026-12-07, keep it on the horizon, not an alpha feature. Phase 5 (later). Design in `docs/architecture/agent-hub.md` section 7. Takes over the remote-terminal half of F-009.
 - **Updated**: 2026-12-07
+
+## F-045 Launch theme pack
+- **Status**: todo
+- **Owner**: Claude Code (Herdr worker)
+- **Desc**: 12 new built-in themes: Dracula, Nord, Catppuccin Mocha, Catppuccin Latte, Tokyo Night, Gruvbox Dark, One Dark, Solarized Light, Solarized Dark, GitHub Light, GitHub Dark, Rosé Pine. Existing built-ins stay as they are: Grok Dark, Ayu Dark, Grok Light and System.
+- **Human**: Mike (t120u/t121u): add a pack of popular themes for launch.
+- **Architect**: Task: `tasks/F-045.md`. Branch `f045-theme-pack`.
+- **Updated**: 2026-12-07
