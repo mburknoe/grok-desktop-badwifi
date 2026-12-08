@@ -395,11 +395,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-045 Launch theme pack
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code (Herdr worker)
 - **Desc**: 12 new built-in themes: Dracula, Nord, Catppuccin Mocha, Catppuccin Latte, Tokyo Night, Gruvbox Dark, One Dark, Solarized Light, Solarized Dark, GitHub Light, GitHub Dark, Rosé Pine. Existing built-ins stay as they are: Grok Dark, Ayu Dark, Grok Light and System.
 - **Human**: Mike (t120u/t121u): add a pack of popular themes for launch.
-- **Architect**: Task: `tasks/F-045.md`. Branch `f045-theme-pack`. Report in the task file; CI green.
+- **Architect**: Task: `tasks/F-045.md`. Reviewed 2026-12-07: palettes match upstream, all 12 have the full token set and preview cards, chat pane gets light scheme for the 3 light themes, tests and Linux/Windows CI green, headless screenshots checked. Credits in `THEME-CREDITS.md`. Not tried: packaged app on Windows, signed-in grok.com page.
 - **Updated**: 2026-12-07
 
 ## F-046 Sidebar bots stay during conversation switch
