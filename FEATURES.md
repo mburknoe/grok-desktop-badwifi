@@ -366,12 +366,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-041 Session hub and IDs
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f041
 - **Desc**: Every Terminal session gets a stable ID and runs in one in-app hub with an event log, so sessions keep working when the view is hidden and later features can attach.
 - **Human**: Mike, 2026-12-07: each session should have an id; the hub is the foundation for remote control.
 - **Architect**: Task: `tasks/F-041.md`. Phase 2; after F-040. Same behavior as before, no new UI. Worker brief with checklist added; branch `f041-session-hub`, Devboard card #42.
 - **Worker**: Built on `f041-session-hub`; Linux and Windows CI green. Review point: prompts mentioning keys read `[redacted]` after restart. See report.
+- **Architect review**: 2026-12-08, passed and merged: checklist met, no new crates, old transcripts migrate losslessly (stub run with renamed, pinned, filed and colored sessions), hidden-view replay, schedules, MAX_LIVE and the 16 MB log cap checked; CI Linux/Windows green (run 48007955340). Accepted: key-like prompts read `[redacted]` after restart; downgrade to alpha.3 loses transcript display. Not yet run with real agents.
 - **Updated**: 2026-12-08
 
 ## F-042 Sessions talk to each other
