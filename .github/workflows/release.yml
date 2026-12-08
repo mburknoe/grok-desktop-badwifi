@@ -110,13 +110,16 @@ jobs:
           releaseBody: |
             Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
 
-            What's new since alpha 2:
-            - Terminal sessions now persist across restarts and keep their names.
-            - Settings is split into separate pages with search that jumps straight to a setting.
-            - The Grok Bot usage segment is now violet.
-            - Friendlier signed-out history tooltip, and a collapsible Thinking block in Terminal.
+            What's new since alpha 3:
+            - Theme pack: 12 new built-in themes, including Dracula, Nord, Catppuccin, Tokyo Night, Gruvbox, One Dark, Solarized, GitHub and Rosé Pine (F-045).
+            - Switching conversations no longer blanks the sidebar; bots, pins and history stay put (F-046).
+            - App icon picker in Settings > Appearance, with 8 icon marks (F-038).
+            - Agent picker: Terminal sessions can start Grok, Claude Code, Codex, Gemini and other agents, plus your own (F-040).
+            - Session hub: Terminal sessions get stable IDs and run through one hub with an event log (F-041). The first launch moves existing transcripts into `hub/log/`; going back to alpha.3 hides them.
+            - Sessions can message each other: first contact asks for your approval, there is a hop limit, and a Stop button (F-042).
+            - Send to Chat / Send to session: one-click handoff between a Terminal session and the grok.com chat. Send to Chat only fills the grok.com composer and never presses Send (F-043). Not yet verified against the real signed-in grok.com composer.
 
-            Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so in-app auto-update is not active: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
+            Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so the in-app updater cannot verify updates yet: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
           releaseDraft: false
           prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
           # tauri.conf.json turns updater packages on. They need the signing key,

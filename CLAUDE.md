@@ -33,7 +33,7 @@ Cards for F-040, F-045 and F-046 are already claimed as `claude-f040`, `claude-f
 
 ## Releases
 
-Current version is `1.0.0-alpha.2`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
+Current version is `1.0.0-alpha.4`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
 
 How alpha.2 was cut, and how the next one should work:
 
