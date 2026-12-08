@@ -33,6 +33,7 @@ export const ACTIONS: readonly Action[] = [
   { id: "chat.reloadKey", label: "Reload chat (second key)", group: "Chat", scope: "global", def: "F5" },
   { id: "chat.copyAnswer", label: "Copy last answer", group: "Chat", scope: "global", def: "Ctrl+Shift+C" },
   { id: "chat.copyCode", label: "Copy last code block", group: "Chat", scope: "global", def: "Ctrl+Shift+;" },
+  { id: "chat.sendToSession", label: "Send last chat answer to session…", group: "Chat", scope: "global", def: "Ctrl+Shift+E" },
   { id: "sidebar.focus", label: "Focus sidebar", group: "Sidebar", scope: "sidebar", def: "Escape" },
   { id: "sidebar.up", label: "Move up", group: "Sidebar", scope: "sidebar", def: "ArrowUp" },
   { id: "sidebar.down", label: "Move down", group: "Sidebar", scope: "sidebar", def: "ArrowDown" },

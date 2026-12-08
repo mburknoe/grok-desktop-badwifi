@@ -42,7 +42,7 @@ const BUILTINS: [&str; 16] = [
 ];
 
 /// Action ids from `src/lib/shortcuts.ts`. A plugin command may name one of these, and nothing else.
-const ACTIONS: [&str; 33] = [
+const ACTIONS: [&str; 34] = [
     "chat.new",
     "chat.search",
     "chat.searchGrok",
@@ -54,6 +54,7 @@ const ACTIONS: [&str; 33] = [
     "chat.reloadKey",
     "chat.copyAnswer",
     "chat.copyCode",
+    "chat.sendToSession",
     "help.shortcuts",
     "view.chat",
     "view.terminal",

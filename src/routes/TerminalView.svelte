@@ -8,7 +8,9 @@
   import Markdown from "../components/Markdown.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
+  import { CHAT_LABEL } from "../lib/handoff";
   import { hideAgentTags } from "../lib/markdown";
+  import { draftOf, setDraft } from "../lib/terminal/drafts.svelte";
   import type { Ask } from "../lib/terminal/messaging";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
@@ -28,6 +30,7 @@
     oncontinue = () => {},
     onresume = () => {},
     onagentsettings = () => {},
+    onsendchat,
   }: {
     session: Session | null;
     name?: string;
@@ -38,7 +41,7 @@
     queued?: number;
     /** A prompt of yours is already waiting ahead of them. */
     held?: boolean;
-    onsend: (text: string) => Promise<boolean> | boolean;
+    onsend: (text: string, fromChat?: boolean) => Promise<boolean> | boolean;
     onstop: () => void;
     onend: () => void;
     onanswer: (optionId: string) => void;
@@ -47,9 +50,24 @@
     onagentsettings?: () => void;
     oncontinue?: () => void;
     onresume?: () => void;
+    /** "Send to Chat": only ever from a click on a message or a selection. */
+    onsendchat?: (text: string) => void;
   } = $props();
 
-  let draft = $state("");
+  const draft = $derived(session ? draftOf(session.id) : { text: "", fromChat: false });
+  // The box has no auto-grow; show enough of a longer draft to review it.
+  const rows = $derived(
+    Math.min(6, draft.text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 80)), 0)),
+  );
+  /** Transcript text the person has selected. */
+  let picked = $state("");
+
+  function onSelection() {
+    const selection = window.getSelection();
+    const inside = (node: Node | null) => !!node && !!scroller?.contains(node);
+    const held = selection && !selection.isCollapsed && inside(selection.anchorNode) && inside(selection.focusNode);
+    picked = held ? selection.toString().trim() : "";
+  }
   let scroller: HTMLDivElement | undefined = $state();
 
   const busy = $derived(session?.phase === "busy" || session?.phase === "starting");
@@ -95,12 +113,13 @@
   });
 
   async function submit() {
-    const text = draft.trim();
-    if (!text || locked) return;
+    const text = draft.text.trim();
+    if (!session || !text || locked) return;
+    const id = session.id;
     const sent = draft;
-    draft = "";
-    const ok = await onsend(text);
-    if (!ok) draft = sent;
+    setDraft(id, "");
+    const ok = await (sent.fromChat ? onsend(text, true) : onsend(text));
+    if (!ok) setDraft(id, sent.text, sent.fromChat);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -110,6 +129,8 @@
     }
   }
 </script>
+
+<svelte:document onselectionchange={onSelection} />
 
 <section class="term">
   {#if !session}
@@ -177,9 +198,18 @@
         <!-- Block keys repeat across sessions; the id keeps an opened Thinking block from carrying over. -->
         {#each session.blocks as block (`${session.id}:${block.key}`)}
           {#if block.kind === "user"}
-            <p class="user">{block.text}</p>
+            <div class="msg">
+              {#if block.from === "chat"}
+                <span class="chip"><Icon name="chat" size={12} />{CHAT_LABEL}</span>
+              {/if}
+              <p class="user">{block.text}</p>
+              {@render toChat(block.text)}
+            </div>
           {:else if block.kind === "agent"}
-            <div class="agent"><Markdown text={block.text} /></div>
+            <div class="msg">
+              <div class="agent"><Markdown text={block.text} /></div>
+              {@render toChat(hideAgentTags(block.text))}
+            </div>
           {:else if block.kind === "thought"}
             {#if hideAgentTags(block.text).trim()}
               <details class="thought">
@@ -254,12 +284,23 @@
         {/if}
       </div>
     </div>
+    <div class="above">
+      {#if picked && onsendchat}
+        <!-- Pressing it must not drop the selection it is about to send. -->
+        <button type="button" class="ghost selection" onmousedown={(e) => e.preventDefault()} onclick={() => onsendchat(picked)}>
+          <Icon name="chat" size={14} />Send selection to Chat
+        </button>
+      {/if}
+      {#if draft.fromChat}
+        <span class="chip"><Icon name="chat" size={12} />{CHAT_LABEL}</span>
+      {/if}
+    </div>
     <form class="dock" class:island={empty} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
         id="gd-terminal-composer"
-        rows="1"
+        {rows}
         placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : jumping ? "Your prompt goes ahead of the queued messages" : "Send a prompt"}
-        bind:value={draft}
+        bind:value={() => draft.text, (value) => setDraft(session.id, value)}
         disabled={locked}
         onkeydown={onKey}
       ></textarea>
@@ -268,13 +309,19 @@
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" /></svg>
         </button>
       {:else}
-        <button type="submit" class="send" disabled={locked || !draft.trim()} aria-label="Send" title="Send">
+        <button type="submit" class="send" disabled={locked || !draft.text.trim()} aria-label="Send" title="Send">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14V4M4.5 8.5 9 4l4.5 4.5" /></svg>
         </button>
       {/if}
     </form>
   {/if}
 </section>
+
+{#snippet toChat(text: string)}
+  {#if onsendchat && text.trim()}
+    <button type="button" class="tochat" onclick={() => onsendchat(text)}><Icon name="chat" size={12} />Send to Chat</button>
+  {/if}
+{/snippet}
 
 <style>
   .term { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); }
@@ -303,6 +350,29 @@
   .brand { margin: 0 0 12px; }
   .greet, .empty h1 { margin: 0 0 8px; font-size: 28px; font-weight: 525; line-height: normal; }
   .hint { margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--ink-secondary); max-width: 46ch; }
+  .msg { position: relative; margin: 0 0 20px; }
+  .msg > .user, .msg > .agent { margin: 0; }
+  .msg > .chip { margin-bottom: 6px; }
+  /* In the gap under the message, shown on hover and for the keyboard. */
+  .tochat {
+    position: absolute; top: 100%; right: 0; z-index: 1; margin-top: -2px; opacity: 0;
+    display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; cursor: pointer;
+    background: var(--canvas); color: var(--ink-secondary); border: 1px solid var(--border); border-radius: var(--radius-control);
+    font: inherit; font-size: 12px; line-height: 16px;
+  }
+  .msg:hover .tochat, .tochat:focus-visible { opacity: 1; }
+  .tochat:hover { color: var(--ink); }
+  .tochat:focus-visible, .selection:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+  /* Floats over the transcript's end, so selecting text does not move it. */
+  .above {
+    position: relative; z-index: 2; flex: none; width: min(800px, calc(100% - 32px)); margin: 0 auto;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .above .chip { margin-bottom: 6px; }
+  .above .selection {
+    position: absolute; right: 0; bottom: 6px; display: inline-flex; align-items: center; gap: 6px;
+    background: var(--elevated); border-color: var(--border-strong);
+  }
   .user, .agent { margin: 0 0 16px; font-size: 15px; font-weight: 425; line-height: 24px; }
   .user { white-space: pre-wrap; }
   .thought { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--ink-tertiary); }

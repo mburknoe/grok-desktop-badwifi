@@ -5,6 +5,7 @@ mod chat_tools;
 mod chat_theme;
 mod commands;
 mod ext;
+mod handoff;
 mod history;
 mod hub;
 mod keyhook;
@@ -76,6 +77,9 @@ pub fn run() {
             commands::chat_find_clear,
             commands::chat_set_zoom,
             commands::chat_copy_last,
+            handoff::chat_fill,
+            handoff::chat_read,
+            handoff::handoff_draft,
             commands::chat_set_theme_enabled,
             commands::chat_load_state,
             org::org_store_load,

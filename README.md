@@ -68,6 +68,7 @@ Every shortcut can be changed in Settings → Keyboard shortcuts. They also work
 | Ctrl+R or F5 | Reload the chat |
 | Ctrl+Shift+C | Copy the last answer |
 | Ctrl+Shift+; | Copy the last code block |
+| Ctrl+Shift+E | Send the last chat answer to a Terminal session… |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / zoom out / reset |
 | Ctrl+/ | Show all shortcuts (Settings) |
 | Ctrl+1 / Ctrl+2 | Open Chat / Open Terminal |

@@ -417,10 +417,19 @@ export function setCwd(id: string, cwd: string): void {
 }
 
 /** False means it was not sent, so the composer keeps the text. */
-export async function sendPrompt(id: string, text: string): Promise<boolean> {
+export async function sendPrompt(id: string, text: string, fromChat = false): Promise<boolean> {
   const trimmed = text.trim();
   if (!trimmed || !get(id)) return false;
+  if (fromChat) return (await sendFromChat(id, trimmed)) === "sent";
   return (await command<string>("session_prompt", { session: id, content: trimmed })) === "sent";
+}
+
+/** "Send now" from the grok.com chat (F-043): your prompt, labeled as brought over. */
+export async function sendFromChat(id: string, text: string): Promise<"sent" | "full" | "no"> {
+  const trimmed = text.trim();
+  if (!trimmed || !get(id)) return "no";
+  const sent = await command<"sent" | "full" | "no">("session_prompt", { session: id, content: trimmed, fromChat: true });
+  return sent ?? "no";
 }
 
 let scheduledStart = false;

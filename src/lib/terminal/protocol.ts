@@ -48,7 +48,8 @@ export interface ToolCard {
 }
 
 export type Block =
-  | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string }
+  /** `from: "chat"` marks a prompt the person brought over from grok.com (F-043). */
+  | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string; from?: "chat" }
   | { key: string; kind: "tool"; tool: ToolCard }
   /** Another session (F-042): its message to this one, ours to it, its reply, or a refusal. */
   | { key: string; kind: "peer"; text: string; dir: "in" | "out" | "reply" | "denied"; name: string };

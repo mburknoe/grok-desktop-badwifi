@@ -74,6 +74,11 @@ function withPeers(saved: Block[], replayed: Block[]): Block[] {
   let turn = 0;
   for (const block of saved) {
     if (startsTurn(block)) turn += 1;
+    // F-043: the agent does not know a prompt came from the chat; the same turn gets the label back.
+    if (block.kind === "user" && block.from === "chat") {
+      const same = out.filter(startsTurn)[turn - 1];
+      if (same?.kind === "user" && same.text === block.text) out[out.indexOf(same)] = { ...same, from: "chat" };
+    }
     if (block.kind !== "peer" || block.dir === "in") continue;
     let seen = 0;
     let at = out.findIndex((other) => startsTurn(other) && ++seen > turn);

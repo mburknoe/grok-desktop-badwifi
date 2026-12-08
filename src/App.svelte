@@ -16,6 +16,9 @@
   import { reloadChat } from "./lib/chatLoad";
   import { applyZoom, copyLast, loadZoom, stepZoom, zoomLabel } from "./lib/chatTools";
   import FindBar from "./components/FindBar.svelte";
+  import SendToSession from "./components/SendToSession.svelte";
+  import { fillChat, logDraft, sendFailure, targets, type Source } from "./lib/handoff";
+  import { addFromChat } from "./lib/terminal/drafts.svelte";
   import HubBar from "./components/HubBar.svelte";
   import { messaging, stopAll, watchMessaging } from "./lib/terminal/messaging";
   import { historySnapshot, openBot } from "./lib/history/runtime";
@@ -35,6 +38,7 @@
     newSession,
     openSession,
     runFixedPrompt,
+    sendFromChat,
     sendPrompt,
     setCwd,
     snapshot,
@@ -62,10 +66,63 @@
   let flashText = $state("");
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function flash(text: string) {
+  function flash(text: string, ms = 2500) {
     flashText = text;
     if (flashTimer) clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => (flashText = ""), 2500);
+    flashTimer = setTimeout(() => (flashText = ""), ms);
+  }
+
+  // F-043: handing text between Terminal and the grok.com chat. Each step starts
+  // with the person; the app never presses Send in the chat.
+  let handoff = $state<{ start: Source | "auto"; n: number } | null>(null);
+  let filling = false;
+
+  $effect(() => {
+    if (view !== "chat") handoff = null;
+  });
+
+  async function sendToChat(text: string) {
+    if (!active || filling) return;
+    filling = true;
+    const from = active.id;
+    // The pane has to be on screen first: a script in a hidden view can be lost.
+    view = "chat";
+    await tick();
+    const result = await fillChat(from, text);
+    if (!result.ok) view = "terminal";
+    flash(result.note, 8000);
+    filling = false;
+  }
+
+  async function openHandoff(start: Source | "auto") {
+    if (sessions.length === 0) {
+      flash("No Terminal session yet. Start one in Terminal first.", 8000);
+      return;
+    }
+    view = "chat";
+    handoff = { start, n: (handoff?.n ?? 0) + 1 };
+    await focusUi();
+  }
+
+  async function showSession(id: string) {
+    handoff = null;
+    view = "terminal";
+    openSession(id);
+    await focusUi();
+    await focusComposer();
+  }
+
+  function chatToDraft(id: string, text: string) {
+    addFromChat(id, text);
+    logDraft(id, text);
+    void showSession(id);
+  }
+
+  async function chatSendNow(id: string, text: string): Promise<string> {
+    const result = await sendFromChat(id, text);
+    if (result !== "sent") return sendFailure(result, sessions.find((s) => s.id === id)?.phase);
+    await showSession(id);
+    return "";
   }
 
   async function focusUi() {
@@ -310,6 +367,10 @@
       flash(await copyLast(id === "chat.copyAnswer" ? "answer" : "code"));
       return;
     }
+    if (id === "chat.sendToSession") {
+      await openHandoff("answer");
+      return;
+    }
     if (id === "view.zoomIn" || id === "view.zoomOut" || id === "view.zoomReset") {
       await setZoom(id === "view.zoomIn" ? 1 : id === "view.zoomOut" ? -1 : 0);
       return;
@@ -402,11 +463,10 @@
     await runFixedPrompt(extra.prompt);
   }
 
+  const nameOf = (session: Session) => orgItems.find((item) => item.id === session.id)?.customTitle ?? sessionName(session);
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);
   // The header shows the same name as the sidebar row, including a local rename.
-  const activeName = $derived(
-    active ? orgItems.find((item) => item.id === active.id)?.customTitle ?? sessionName(active) : "",
-  );
+  const activeName = $derived(active ? nameOf(active) : "");
 </script>
 
 <svelte:window onkeydown={onDomKey} />
@@ -441,7 +501,8 @@
         asks={talk.asks.filter((ask) => ask.to.id === active?.id)}
         queued={active ? talk.queued[active.id] ?? 0 : 0}
         held={active ? talk.next.includes(active.id) : false}
-        onsend={(text) => (active ? sendPrompt(active.id, text) : false)}
+        onsend={(text, fromChat) => (active ? sendPrompt(active.id, text, fromChat) : false)}
+        onsendchat={(text) => void sendToChat(text)}
         onstop={() => active && stopTurn(active.id)}
         onend={() => active && void endSession(active.id)}
         onanswer={(optionId) => active && answerPermission(active.id, optionId)}
@@ -454,11 +515,26 @@
     {/if}
       </div>
     {:else}
+      {#if handoff}
+        {#key handoff.n}
+          <SendToSession
+            sessions={targets(sessions, nameOf)}
+            {activeId}
+            start={handoff.start}
+            ondraft={chatToDraft}
+            onsend={chatSendNow}
+            onclose={() => (handoff = null)}
+          />
+        {/key}
+      {/if}
       <ChatView />
     {/if}
     <StatusLine
       sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
       tip={flashText || (collapsed ? usageTip : "")}
+      action={view === "chat" && !handoff && sessions.length
+        ? { label: "Send to session…", title: "Send chat text to a Terminal session", run: () => void openHandoff("auto") }
+        : null}
     />
   </main>
 </div>

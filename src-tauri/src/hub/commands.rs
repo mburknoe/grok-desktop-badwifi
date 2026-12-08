@@ -102,8 +102,13 @@ pub async fn session_open(hub: State<'_, Arc<Hub>>, session: String, fresh: bool
 
 /// "sent", "full" (no free slot) or "no".
 #[tauri::command]
-pub async fn session_prompt(hub: State<'_, Arc<Hub>>, session: String, content: String) -> Result<&'static str, String> {
-    blocking(hub, move |hub| match hub.prompt(&session, &content) {
+pub async fn session_prompt(
+    hub: State<'_, Arc<Hub>>,
+    session: String,
+    content: String,
+    from_chat: Option<bool>,
+) -> Result<&'static str, String> {
+    blocking(hub, move |hub| match hub.prompt_from(&session, &content, from_chat == Some(true)) {
         Sent::Sent => "sent",
         Sent::Full => "full",
         Sent::No => "no",

@@ -725,3 +725,49 @@ impl Write for Shared {
         Ok(())
     }
 }
+
+#[test]
+fn chat_text_is_a_draft_until_sent_and_a_sent_one_is_a_labeled_human_prompt() {
+    let (t, a, b) = two("handoff");
+    let handoffs = |id: &str| t.events(id).iter().filter(|e| e.kind == "handoff").map(data).collect::<Vec<_>>();
+    let before = t.prompts(&b).len();
+
+    // "Put in input" only records that it happened: nothing goes to the agent.
+    t.hub.note_handoff(&b.id, "session", "draft", 5);
+    assert_eq!(t.prompts(&b).len(), before);
+    assert_eq!(handoffs(&b.id), vec![json!({ "to": "session", "mode": "draft", "chars": 5 })]);
+
+    // "Send now" is a person's prompt: the text as it is, with no sender header.
+    assert_eq!(t.hub.prompt_from(&b.id, "from the page", true), Sent::Sent);
+    let prompt = t.delivered(&b, before + 1);
+    assert_eq!(prompt["params"]["prompt"], json!([{ "type": "text", "text": "from the page" }]));
+    assert!(prompt["params"].get("_meta").is_none());
+    let shown = t.events(&b.id).iter().map(data).filter(|d| d["type"] == "prompt").next_back().unwrap();
+    assert_eq!(shown["source"], "chat");
+    assert_eq!(handoffs(&b.id)[1], json!({ "to": "session", "mode": "sent", "chars": 13 }));
+    t.finish(&b, "ok");
+
+    // A typed prompt carries no label, and a refused one logs no handoff.
+    t.busy(&a);
+    let shown = t.events(&a.id).iter().map(data).filter(|d| d["type"] == "prompt").next_back().unwrap();
+    assert!(shown.get("source").is_none());
+    assert_eq!(t.hub.prompt_from(&a.id, "while busy", true), Sent::No);
+    assert!(handoffs(&a.id).is_empty());
+}
+
+#[test]
+fn a_chat_prompt_goes_ahead_of_queued_messages_and_keeps_its_label() {
+    let (t, a, b) = two("handoff-queue");
+    t.busy(&b);
+    t.busy(&a);
+    let call = t.tool(&a, "send_to_session", json!({ "to": b.id, "message": "queued", "wait": false }));
+    t.answer("once");
+    assert_eq!(t.ok(call)["status"], "queued");
+    assert_eq!(t.hub.prompt_from(&b.id, "from chat", true), Sent::Sent);
+    t.finish(&b, "first");
+    assert_eq!(t.delivered(&b, 3)["params"]["prompt"][0]["text"], "from chat");
+    let shown = t.events(&b.id).iter().map(data).filter(|d| d["type"] == "prompt").next_back().unwrap();
+    assert_eq!((shown["text"].as_str(), shown["source"].as_str()), (Some("from chat"), Some("chat")));
+    t.finish(&b, "second");
+    assert_eq!(t.delivered(&b, 4)["params"]["prompt"][1]["text"], "queued");
+}

@@ -13,7 +13,7 @@ pub mod commands;
 pub mod http;
 mod log;
 mod mcp;
-mod messaging;
+pub(crate) mod messaging;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -121,7 +121,8 @@ struct Entry {
     /// The running turn, for chains and reply routing.
     turn: Option<messaging::Turn>,
     /// A person's prompt waiting to go ahead of queued agent messages.
-    human_next: Option<String>,
+    /// The held text, and whether it came from the grok.com chat (F-043).
+    human_next: Option<(String, bool)>,
 }
 
 impl Entry {
@@ -850,6 +851,27 @@ impl Hub {
     /// Returns once it is sent; the turn is reported as events. While agent
     /// messages are queued, a prompt for a busy session goes ahead of them.
     pub fn prompt(&self, id: &str, content: &str) -> Sent {
+        self.prompt_from(id, content, false)
+    }
+
+    /// A person's prompt. `chat` marks one they brought over from the grok.com
+    /// chat: the transcript labels it, and the handoff is logged.
+    pub fn prompt_from(&self, id: &str, content: &str, chat: bool) -> Sent {
+        let sent = self.send_prompt(id, content, chat);
+        if chat && sent == Sent::Sent {
+            self.note_handoff(id, "session", "sent", content.trim().chars().count());
+        }
+        sent
+    }
+
+    /// Record that the person moved text between this session and the chat.
+    pub fn note_handoff(&self, id: &str, to: &str, mode: &str, chars: usize) {
+        if let Some(entry) = self.lock().sessions.get_mut(id) {
+            publish(self, id, entry, "handoff", raw(json!({ "to": to, "mode": mode, "chars": chars })));
+        }
+    }
+
+    fn send_prompt(&self, id: &str, content: &str, chat: bool) -> Sent {
         let text = content.trim();
         if text.is_empty() {
             return Sent::No;
@@ -859,7 +881,7 @@ impl Hub {
             let queued = registry.talk.queued(id) > 0;
             let Some(entry) = registry.sessions.get_mut(id) else { return Sent::No };
             if queued && matches!(entry.phase, Phase::Busy | Phase::Starting) && entry.human_next.is_none() {
-                entry.human_next = Some(text.into());
+                entry.human_next = Some((text.into(), chat));
                 self.changed(&mut registry);
                 return Sent::Sent;
             }
@@ -876,7 +898,7 @@ impl Hub {
                 let mut registry = self.lock();
                 let queued = registry.talk.queued(id) > 0;
                 let entry = registry.sessions.get_mut(id).filter(|_| queued);
-                entry.map(|e| e.human_next = Some(text.into())).is_some()
+                entry.map(|e| e.human_next = Some((text.into(), chat))).is_some()
             };
             let started = self.connect(id, mode);
             if held {
@@ -903,7 +925,7 @@ impl Hub {
         let (proc_id, line, request_id) = {
             let mut registry = self.lock();
             let Some(entry) = registry.sessions.get_mut(id) else { return Sent::No };
-            let Some(started) = self.start_turn(id, entry, text) else { return Sent::No };
+            let Some(started) = self.start_turn(id, entry, text, chat) else { return Sent::No };
             started
         };
         self.write_prompt(id, &proc_id, &line, request_id);
@@ -911,7 +933,7 @@ impl Hub {
     }
 
     /// Begin a person's turn on a ready session: what to write, and where.
-    fn start_turn(&self, id: &str, entry: &mut Entry, text: &str) -> Option<(String, String, u64)> {
+    fn start_turn(&self, id: &str, entry: &mut Entry, text: &str, chat: bool) -> Option<(String, String, u64)> {
         if entry.phase != Phase::Ready {
             return None;
         }
@@ -924,7 +946,11 @@ impl Hub {
         let params = json!({ "sessionId": acp_id, "prompt": [{ "type": "text", "text": text }] });
         // A person's prompt starts a new chain, named at its first message.
         entry.turn = Some(messaging::Turn::default());
-        update(self, id, entry, json!({ "type": "prompt", "text": text }));
+        let mut shown = json!({ "type": "prompt", "text": text });
+        if chat {
+            shown["source"] = "chat".into();
+        }
+        update(self, id, entry, shown);
         set_state(self, id, entry, Phase::Busy, json!({}));
         Some((proc_id, acp::request(request_id, "session/prompt", params), request_id))
     }

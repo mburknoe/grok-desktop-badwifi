@@ -556,7 +556,9 @@ impl Hub {
                 }
                 if entry.phase == Phase::Ready && entry.proc_id().is_some() {
                     let line = match registry.sessions.get_mut(session).and_then(|e| e.human_next.take()) {
-                        Some(text) => registry.sessions.get_mut(session).and_then(|e| self.start_turn(session, e, &text)),
+                        Some((text, chat)) => {
+                            registry.sessions.get_mut(session).and_then(|e| self.start_turn(session, e, &text, chat))
+                        }
                         None => head.and_then(|id| self.deliver(&mut registry, id)),
                     };
                     self.changed(&mut registry);
@@ -598,7 +600,7 @@ impl Hub {
             self.refuse(registry, id, NOT_RUNNING);
         }
         let lost = registry.sessions.get_mut(session).and_then(|e| e.human_next.take().map(|t| (e, t)));
-        if let Some((entry, text)) = lost {
+        if let Some((entry, (text, _))) = lost {
             let notice = json!({ "type": "notice", "text": format!("Your prompt was not sent: {text}") });
             super::update(self, session, entry, notice);
         }

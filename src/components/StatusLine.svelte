@@ -5,7 +5,16 @@
   import { getTerminalUsage, subscribeTerminalUsage, type TerminalUsage } from "../lib/terminal/usage";
   import { installWhenConvenient, subscribeUpdates, type UpdateView } from "../lib/updates";
 
-  let { sessionId = null, tip = "" }: { sessionId?: string | null; tip?: string } = $props();
+  let {
+    sessionId = null,
+    tip = "",
+    action = null,
+  }: {
+    sessionId?: string | null;
+    tip?: string;
+    /** A button for the view on screen, such as "Send to session…" in Chat. */
+    action?: { label: string; title: string; run: () => void } | null;
+  } = $props();
 
   let published = $state<TerminalUsage | null>(getTerminalUsage());
   let update = $state<UpdateView | null>(null);
@@ -24,7 +33,7 @@
   });
 </script>
 
-{#if tip || sessionText || update?.label || update?.canRestart}
+{#if tip || action || sessionText || update?.label || update?.canRestart}
   <footer class="status">
     {#if tip}
       <span class="text" role="status">{tip}</span>
@@ -32,6 +41,9 @@
       <span class="text">{sessionText}</span>
     {/if}
     <span class="gap"></span>
+    {#if action}
+      <button type="button" class="action" title={action.title} onclick={action.run}>{action.label}</button>
+    {/if}
     {#if update?.label}
       <span class="text">{update.label}</span>
     {/if}
@@ -59,4 +71,6 @@
   .gap { flex: 1; }
   button { flex: none; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
   button:hover { color: var(--ink); }
+  button:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+  .action { border: 1px solid var(--border); border-radius: var(--radius-control); padding: 1px 8px; color: var(--ink-secondary); }
 </style>

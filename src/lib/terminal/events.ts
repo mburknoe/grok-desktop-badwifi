@@ -92,7 +92,7 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
       const block: Block =
         typeof name === "string"
           ? { key: `u${keys}`, kind: "peer", dir: "in", name, text: data.text }
-          : { key: `u${keys}`, kind: "user", text: data.text };
+          : { key: `u${keys}`, kind: "user", text: data.text, ...(data.source === "chat" ? { from: "chat" as const } : {}) };
       return change({ title, keys, blocks: [...session.blocks, block] });
     }
     case "continued": {
