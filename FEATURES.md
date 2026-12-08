@@ -355,11 +355,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-040 Multi-agent Terminal
-- **Status**: todo
-- **Owner**: unassigned
+- **Status**: review
+- **Owner**: claude-f040
 - **Desc**: Terminal starts sessions with any ACP agent: built-ins for Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen and Kimi, plus user agent manifests. New session gets an agent picker, and each session shows its agent.
 - **Human**: Mike, 2026-12-07: support other ACP agents in Terminal; test Claude here; users can add their own as plugins.
 - **Architect**: Task: `tasks/F-040.md`. Phase 1 of `docs/architecture/agent-hub.md`. Grok and Claude tested; others detected on PATH, no auto-install. Mike, 2026-12-07: on Windows, `.cmd` adapter shims may run via node (resolve the shim to `node <script>`). This overrides F-029's shim refusal only for agents in the registry.
+- **Worker**: 2026-12-07: built on `f040-agent-launch`, CI green, tested with stub agents only. Real Grok and Claude runs still needed; see the report.
 - **Updated**: 2026-12-07
 
 ## F-041 Session hub and IDs
