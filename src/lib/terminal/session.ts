@@ -30,9 +30,6 @@ export const DEFAULT_TITLE = "New session";
 export const UNTITLED_SESSION = "Untitled session";
 export const CONTINUED_NOTE = "Continued in a new agent session. The agent does not see the messages above.";
 
-/** Must match MAX_STORE in src-tauri/src/terminal.rs. */
-export const MAX_STORE_BYTES = 8 * 1024 * 1024;
-const MAX_BLOCKS = 200;
 
 export function titleFrom(text: string): string {
   const line = text.split("\n").find((part) => part.trim())?.trim() ?? "";
@@ -70,7 +67,7 @@ export function mergeReplay(saved: Block[], replayed: Block[]): Block[] {
   return [...saved.slice(0, cut), ...replayed];
 }
 
-function isBlock(value: unknown): value is Block {
+export function isBlock(value: unknown): value is Block {
   if (!value || typeof value !== "object") return false;
   const block = value as Block;
   if (typeof block.key !== "string" || typeof block.kind !== "string") return false;
@@ -82,12 +79,9 @@ function revive(value: unknown, now: string): Session | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<Session>;
   if (typeof raw.id !== "string" || typeof raw.cwd !== "string") return null;
-  // Older builds saved agent stderr as a status block with this key. Drop it.
-  const blocks = Array.isArray(raw.blocks) ? raw.blocks.filter(isBlock).filter((block) => block.key !== "stderr") : [];
   const acpSessionId = typeof raw.acpSessionId === "string" ? raw.acpSessionId : null;
   // Nothing is running after a restart. Only "read-only" is worth remembering.
-  const phase: Phase = raw.phase === "readonly" ? "readonly" : acpSessionId || blocks.length ? "saved" : "draft";
-  const keys = typeof raw.keys === "number" && Number.isFinite(raw.keys) ? raw.keys : 0;
+  const phase: Phase = raw.phase === "readonly" ? "readonly" : "saved";
   return {
     id: raw.id,
     // Sessions saved before there was a choice are grok sessions.
@@ -100,9 +94,10 @@ function revive(value: unknown, now: string): Session | null {
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
     phase,
     note: phase === "readonly" && typeof raw.note === "string" ? raw.note : "",
-    blocks,
+    // The transcript comes from the hub's event log, which also rebuilds `keys`.
+    blocks: [],
     usage: raw.usage && typeof raw.usage === "object" ? raw.usage : null,
-    keys: Math.max(keys, blocks.length + 1),
+    keys: 1,
     scheduled: raw.scheduled === true,
     userCreated: raw.userCreated === true,
   };
@@ -118,62 +113,38 @@ export function terminalRefs(sessions: readonly Session[]): { id: string; title:
   return sessions.map((session) => ({ id: session.id, title: sessionName(session), createdAt: session.createdAt }));
 }
 
+/** At rest: nothing running, so a session is saved if there is something to come back to. */
+function atRest(session: Session): Session {
+  if (session.phase === "readonly") return session;
+  return { ...session, phase: session.acpSessionId || session.blocks.length ? "saved" : "draft" };
+}
+
 /**
  * Throws on text that is not JSON, so the caller does not overwrite what it could not read.
  * `keep` says which sessions the user renamed, pinned, or filed; those are never dropped.
+ * `restore` puts each transcript back before anything is judged empty.
  */
 export function parseSessions(
   raw: string,
   now: string,
   keep: (id: string) => boolean = () => false,
-): { sessions: Session[]; activeId: string | null } {
+  restore: (session: Session) => Session = (session) => session,
+): { sessions: Session[]; activeId: string | null; dropped: string[] } {
   const parsed = JSON.parse(raw) as { sessions?: unknown; activeId?: unknown };
   const list = Array.isArray(parsed.sessions) ? parsed.sessions : [];
-  const sessions = list
+  const all = list
     .map((value) => revive(value, now))
-    .filter((session): session is Session => session !== null && (!isEmpty(session) || keep(session.id)));
+    .filter((session): session is Session => session !== null)
+    .map((session) => atRest(restore(session)));
+  const sessions = all.filter((session) => !isEmpty(session) || keep(session.id));
+  const kept = new Set(sessions.map((session) => session.id));
+  const dropped = all.filter((session) => !kept.has(session.id)).map((session) => session.id);
   const activeId = sessions.some((session) => session.id === parsed.activeId) ? (parsed.activeId as string) : null;
-  return { sessions, activeId };
+  return { sessions, activeId, dropped };
 }
 
-function slim(session: Session, maxBlocks: number, maxText: number): Session {
-  const blocks = session.blocks.slice(Math.max(0, session.blocks.length - maxBlocks)).map((block): Block => {
-    if (block.kind === "tool") {
-      return {
-        ...block,
-        tool: { ...block.tool, detail: block.tool.detail.slice(0, maxText / 2), output: block.tool.output.slice(0, maxText) },
-      };
-    }
-    return { ...block, text: block.text.slice(0, maxText) };
-  });
-  return { ...session, procId: null, blocks };
-}
-
-function bytes(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
-/**
- * The file body. The shell refuses anything over its cap, which used to stop
- * every later save, so the oldest transcripts are shortened until it fits.
- */
-export function serializeSessions(sessions: readonly Session[], activeId: string | null, cap = MAX_STORE_BYTES): string {
-  const rows = sessions.map((session) => JSON.stringify(slim(session, MAX_BLOCKS, 8_000)));
-  const sizes = rows.map(bytes);
-  let total = sizes.reduce((sum, size) => sum + size + 1, 0) + 200;
-  if (total > cap) {
-    const oldestFirst = sessions
-      .map((_, index) => index)
-      .sort((a, b) => sessions[a].updatedAt.localeCompare(sessions[b].updatedAt));
-    for (const [maxBlocks, maxText] of [[40, 2_000], [6, 500], [0, 0]]) {
-      for (const index of oldestFirst) {
-        if (total <= cap) break;
-        rows[index] = JSON.stringify(slim(sessions[index], maxBlocks, maxText));
-        const size = bytes(rows[index]);
-        total += size - sizes[index];
-        sizes[index] = size;
-      }
-    }
-  }
-  return `{"version":1,"activeId":${JSON.stringify(activeId)},"sessions":[${rows.join(",")}]}`;
+/** The file body: metadata only. Transcripts live in the hub's event log. */
+export function serializeSessions(sessions: readonly Session[], activeId: string | null): string {
+  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, ...meta }) => ({ ...meta, procId: null }));
+  return JSON.stringify({ version: 1, activeId, sessions: rows });
 }

@@ -1,0 +1,98 @@
+// What a hub event means for a session's transcript. Pure, and the same code for
+// the live stream and for replaying the log, so the two cannot disagree.
+import { reduceUpdate, scrub, usageFromValue, type Block, type UsageSnapshot } from "./protocol";
+import { CONTINUED_NOTE, DEFAULT_TITLE, isBlock, isContinuation, mergeReplay, titleFrom, wasContinued, type Session } from "./session";
+
+export interface HubEvent {
+  v: number;
+  seq: number;
+  ts: number;
+  session: string;
+  kind: string;
+  chain?: string;
+  data: Record<string, unknown>;
+}
+
+/** Updates an agent replays during `session/load`, held until the load succeeds. */
+export interface Replay {
+  blocks: Block[];
+  keys: { n: number };
+}
+
+export interface Applied {
+  session: Session;
+  usage: UsageSnapshot | null;
+}
+
+/** `replays` carries load replays between calls. Anything unknown changes nothing. */
+export function applyTranscript(session: Session, event: HubEvent, replays: Map<string, Replay>): Applied {
+  const same: Applied = { session, usage: null };
+  const data = event.data ?? {};
+  if (event.kind === "session.state") {
+    // A new start throws away a replay that never finished.
+    if (data.state === "starting") replays.delete(session.id);
+    return same;
+  }
+  if (event.kind !== "session.update") return same;
+  const change = (partial: Partial<Session>, usage: UsageSnapshot | null = null): Applied => {
+    const next = { ...session, ...partial };
+    if (usage) next.usage = usage;
+    return { session: next, usage };
+  };
+  switch (data.type) {
+    case "update": {
+      // A continued session keeps its name; the new agent session only knows the tail.
+      const keepTitle = session.scheduled || wasContinued(session.blocks);
+      if (data.replay) {
+        const held = replays.get(session.id) ?? { blocks: [], keys: { n: session.keys } };
+        const reduced = reduceUpdate(held.blocks, data.update, held.keys);
+        replays.set(session.id, { blocks: reduced.blocks, keys: held.keys });
+        return change(reduced.title && !keepTitle ? { title: reduced.title } : {}, reduced.usage);
+      }
+      const keys = { n: session.keys };
+      const reduced = reduceUpdate(session.blocks, data.update, keys);
+      const partial: Partial<Session> = { blocks: reduced.blocks, keys: keys.n };
+      if (reduced.title && !keepTitle) partial.title = reduced.title;
+      return change(partial, reduced.usage);
+    }
+    case "loaded": {
+      const held = replays.get(session.id);
+      replays.delete(session.id);
+      if (!held) return same;
+      return change({ blocks: mergeReplay(session.blocks, held.blocks), keys: Math.max(session.keys, held.keys.n) });
+    }
+    case "prompt": {
+      if (typeof data.text !== "string") return same;
+      const title = session.title === DEFAULT_TITLE ? titleFrom(data.text) : session.title;
+      const keys = session.keys + 1;
+      return change({ title, keys, blocks: [...session.blocks, { key: `u${keys}`, kind: "user", text: data.text }] });
+    }
+    case "continued": {
+      const last = session.blocks[session.blocks.length - 1];
+      if (!last || isContinuation(last)) return same;
+      const keys = session.keys + 1;
+      return change({ keys, blocks: [...session.blocks, { key: `cont${keys}`, kind: "status", text: CONTINUED_NOTE }] });
+    }
+    case "result":
+      return change({}, usageFromValue(data.result));
+    case "notification":
+      return change({}, usageFromValue(data.params));
+    case "notice": {
+      const text = typeof data.text === "string" ? scrub(data.text).trim() : "";
+      if (!text) return same;
+      const blocks = session.blocks.filter((block) => block.key !== "notice");
+      return change({ blocks: [...blocks, { key: "notice", kind: "status", text }] });
+    }
+    case "history": {
+      // A transcript moved out of the old session file.
+      if (!Array.isArray(data.blocks)) return same;
+      const seen = new Set(session.blocks.map((block) => block.key));
+      const moved = data.blocks.filter(isBlock).map((block) => (seen.has(block.key) ? { ...block, key: `h${event.seq}-${block.key}` } : block));
+      const blocks = [...session.blocks, ...moved];
+      const keys = typeof data.keys === "number" && Number.isFinite(data.keys) ? data.keys : 0;
+      return change({ blocks, keys: Math.max(session.keys, keys, blocks.length + 1) });
+    }
+    default:
+      return same;
+  }
+}

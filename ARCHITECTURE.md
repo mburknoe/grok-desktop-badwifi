@@ -29,6 +29,7 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 Design: `docs/architecture/agent-hub.md` (F-040 to F-044).
 - Terminal becomes a generic ACP client. An agent registry holds built-ins (Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen, Kimi) and user manifests that run only after the user approves them; New session has an agent picker.
 - A Rust session hub owns every ACP connection, with stable `ses_` IDs, an event bus and a per-session JSONL event log. The UI, schedules and the later remote server all use the same commands and events. This is a deliberate exception to "Rust stays thin".
+  - Built (F-041): `src-tauri/src/hub/` holds the registry, ACP, the `MAX_LIVE` limit and the log; `terminal.rs` only spawns and moves lines; `src/lib/terminal/runtime.ts` sends commands and renders events through `events.ts`. Tauri command names use `_` (`session_prompt`), with `session_open`, `session_cwd` and `session_delete` added for the UI. `terminal-sessions.json` is metadata only; transcripts are in `<data>/hub/log/`.
 - Sessions message each other through an app-hosted MCP server injected into each ACP session (`list_sessions`, `send_to_session`, `read_session`). Messages are labeled with the sender and capped by a hop limit (default 8 per chain). Busy targets queue, first contact needs approval, and a Stop control is always visible.
 - The grok.com chat is bridged only with a person in the loop (xAI terms forbid automated access). Grok Bots are reached through official routine webhooks plus MCP, after the remote hub exists.
 - The remote control hub is an opt-in, user-hosted server (LAN or Tailscale) with device pairing and no cloud. It comes later.
@@ -73,7 +74,8 @@ src/                  # Frontend (Svelte/TS)
 src-tauri/            # Rust shell
   src/
     main.rs
-    commands/         # ACP / CLI process management, updater
+    commands/         # chat pane commands, updater
+    hub/              # session hub: ACP, events, per-session log
   tauri.conf.json
 DESIGN.md
 ARCHITECTURE.md       # this file

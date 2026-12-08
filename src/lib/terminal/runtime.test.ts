@@ -1,5 +1,16 @@
-// The runtime against a fake shell and ACP agent, including an app restart.
+// The runtime against a fake session hub, including an app restart. The hub's own
+// behavior (ACP, process limit, log) is tested in src-tauri/src/hub/tests.rs.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { HubEvent } from "./events";
+
+interface Row {
+  agent: string;
+  cwd: string;
+  state: string;
+  procId: string | null;
+  acp: string | null;
+  permission: { requestId: unknown; params: unknown } | null;
+}
 
 const shell = vi.hoisted(() => ({
   store: '{"version":1,"sessions":[]}',
@@ -8,27 +19,57 @@ const shell = vi.hoisted(() => ({
   orgBroken: false,
   orgSaves: 0,
   saves: 0,
-  loadSupported: true,
-  loadFails: false,
-  opened: [] as string[],
-  agents: [] as string[],
   defaultAgent: "grok",
-  openError: "",
-  authFails: false,
-  closed: [] as string[],
-  sent: [] as string[],
-  emit: (_payload: unknown) => {},
+  /** The hub's side: survives a restart of the window. */
+  log: [] as unknown[],
+  rows: new Map<string, unknown>(),
+  seq: 0,
+  ids: 0,
+  calls: [] as [string, Record<string, unknown>][],
+  /** What `session_prompt` answers, and what `session_create` throws. */
+  prompt: "sent",
+  createError: "",
+  /** Run inside `hub_subscribe`, after the log was read. */
+  duringSubscribe: () => {},
+  emit: (_event: unknown) => {},
 }));
 
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
+function publish(session: string, kind: string, data: Record<string, unknown>): void {
+  const event = { v: 1, seq: ++shell.seq, ts: 0, session, kind, data: structuredClone(data) };
+  shell.log.push(event);
+  shell.emit(event);
+}
+
+const row = (id: string) => shell.rows.get(id) as Row;
+
+function state(id: string, next: string, extra: Record<string, unknown> = {}): void {
+  const entry = row(id);
+  entry.state = next;
+  publish(id, next === "ended" ? "session.ended" : "session.state", { state: next, procId: entry.procId, acpSessionId: entry.acp, ...extra });
+}
+
+const update = (id: string, value: Record<string, unknown>, replay = false) =>
+  publish(id, "session.update", { type: "update", update: value, replay });
+const text = (kind: string, body: string) => ({ sessionUpdate: kind, content: { type: "text", text: body } });
+
+function start(id: string): void {
+  const entry = row(id);
+  state(id, "starting");
+  entry.procId = `proc-${id}`;
+  entry.acp ??= `acp-${id}`;
+  publish(id, "session.update", { type: "continued" });
+  state(id, "ready");
+}
+
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
-    if (name === "terminal-output") shell.emit = (payload) => handler({ payload });
+    if (name === "hub-event") shell.emit = (payload) => handler({ payload });
     return () => {};
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (command: string, args: Record<string, string> = {}) => {
+  invoke: async (command: string, args: Record<string, any> = {}) => {
+    shell.calls.push([command, args]);
     if (command === "terminal_store_load") {
       if (shell.storeBroken) throw new Error("file is locked");
       return shell.store;
@@ -49,46 +90,56 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (command === "terminal_default_cwd") return "/home/x";
     if (command === "agents_list") return { default: shell.defaultAgent, agents: [], notes: [] };
-    if (command === "terminal_open") {
-      shell.agents.push(args.agentId);
-      if (shell.openError) throw shell.openError;
-      const id = `proc${shell.opened.length + 1}`;
-      shell.opened.push(id);
+    if (command === "hub_subscribe") {
+      const sessions = [...shell.rows].map(([session, entry]) => {
+        const r = entry as Row;
+        return { session, agent: r.agent, cwd: r.cwd, title: "", scheduled: false, state: r.state, procId: r.procId, acpSessionId: r.acp, permission: r.permission };
+      });
+      const result = { seq: shell.seq, events: structuredClone(shell.log), sessions };
+      shell.duringSubscribe();
+      return result;
+    }
+    if (command === "session_create") {
+      if (shell.createError) throw shell.createError;
+      const id = `ses_${++shell.ids}`;
+      shell.rows.set(id, { agent: args.agent, cwd: args.cwd, state: "draft", procId: null, acp: null, permission: null });
+      publish(id, "session.created", {});
       return id;
     }
-    if (command === "terminal_close") {
-      shell.closed.push(args.id);
+    if (command === "session_prompt") {
+      const id = args.session;
+      if (shell.prompt !== "sent") return shell.prompt;
+      if (!row(id).procId) start(id);
+      publish(id, "session.update", { type: "prompt", text: args.content });
+      state(id, "busy");
+      update(id, text("agent_message_chunk", "**Windows 11 Pro**"));
+      update(id, { sessionUpdate: "session_info_update", title: "Identify current Windows version" });
+      publish(id, "session.update", { type: "result", result: { stopReason: "end_turn", usage: { inputTokens: 7 } } });
+      state(id, "ready", { stopReason: "end_turn" });
+      return "sent";
+    }
+    if (command === "session_open") {
+      const entry = row(args.session);
+      if (args.fresh) entry.acp = null;
+      if (args.fresh) return start(args.session);
+      state(args.session, "starting");
+      entry.procId = `proc-${args.session}`;
+      update(args.session, text("user_message_chunk", "which windows?"), true);
+      update(args.session, text("agent_message_chunk", "replayed answer"), true);
+      publish(args.session, "session.update", { type: "loaded" });
+      state(args.session, "ready");
       return;
     }
-    if (command === "terminal_write") agent(args.id, JSON.parse(args.line));
+    if (command === "session_delete") {
+      shell.rows.delete(args.session);
+      shell.log = shell.log.filter((event) => (event as HubEvent).session !== args.session);
+    }
   },
 }));
 
-function agent(id: string, message: { id?: number; method?: string }) {
-  const send = (value: unknown) => queueMicrotask(() => shell.emit({ id, kind: "stdout", line: JSON.stringify(value) }));
-  const update = (value: unknown) => send({ jsonrpc: "2.0", method: "session/update", params: { update: value } });
-  const reply = (result: unknown) => send({ jsonrpc: "2.0", id: message.id, result });
-  shell.sent.push(message.method ?? "");
-  if (message.method === "initialize") reply({ agentCapabilities: { loadSession: shell.loadSupported } });
-  else if (message.method === "session/new" && shell.authFails) {
-    send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
-  } else if (message.method === "session/new") reply({ sessionId: `acp-${id}` });
-  else if (message.method === "session/load") {
-    if (shell.loadFails) return send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "gone" } });
-    update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "which windows?" } });
-    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "replayed answer" } });
-    reply({});
-  } else if (message.method === "session/prompt") {
-    queueMicrotask(() => shell.emit({ id, kind: "stderr", line: "ERROR Skipping MCP tool server=x" }));
-    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "**Windows 11 Pro**" } });
-    update({ sessionUpdate: "session_info_update", title: "Identify current Windows version" });
-    reply({ stopReason: "end_turn" });
-  }
-}
-
 type Runtime = typeof import("./runtime");
 
-/** A fresh module is a restarted app: only `shell.store` survives. */
+/** A fresh module is a restarted window: only the shell's side survives. */
 async function launch(): Promise<Runtime> {
   vi.resetModules();
   const runtime = await import("./runtime");
@@ -96,8 +147,24 @@ async function launch(): Promise<Runtime> {
   return runtime;
 }
 
+/** The app quit: the processes are gone, the files stay. */
+function quit(): void {
+  for (const entry of shell.rows.values() as Iterable<Row>) {
+    entry.procId = null;
+    entry.permission = null;
+    entry.state = entry.state === "readonly" ? "readonly" : entry.acp ? "saved" : "draft";
+  }
+}
+
+async function relaunch(): Promise<Runtime> {
+  quit();
+  return launch();
+}
+
 const active = (rt: Runtime) => rt.snapshot().sessions.find((s) => s.id === rt.snapshot().activeId)!;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const texts = (rt: Runtime) => active(rt).blocks.map((b) => (b.kind === "tool" ? "" : b.text));
+const called = (name: string) => shell.calls.filter(([command]) => command === name).map(([, args]) => args);
 
 async function onePrompt(): Promise<Runtime> {
   const rt = await launch();
@@ -115,109 +182,168 @@ beforeEach(() => {
     orgBroken: false,
     orgSaves: 0,
     saves: 0,
-    loadSupported: true,
-    loadFails: false,
-    agents: [],
     defaultAgent: "grok",
-    openError: "",
-    authFails: false,
+    log: [],
+    seq: 0,
+    ids: 0,
+    prompt: "sent",
+    createError: "",
+    duringSubscribe: () => {},
   });
-  shell.opened.length = 0;
-  shell.closed.length = 0;
-  shell.sent.length = 0;
+  shell.rows.clear();
+  shell.calls.length = 0;
 });
 
 describe("terminal runtime", () => {
-  it("never turns agent stderr into a transcript block", async () => {
+  it("renders a turn from hub events and keeps the transcript out of the session file", async () => {
     const rt = await onePrompt();
     expect(active(rt).blocks.map((b) => b.kind)).toEqual(["user", "agent"]);
-    expect(JSON.stringify(rt.snapshot())).not.toContain("Skipping MCP tool");
-  });
-
-  it("saves at once and reopens after a restart with session/load", async () => {
-    const first = await onePrompt();
-    const id = active(first).id;
+    expect(active(rt)).toMatchObject({ phase: "ready", note: "", title: "Identify current Windows version", usage: { inputTokens: 7 } });
     // No debounce to wait out: the finished turn is already on disk.
     expect(shell.store).toContain("Identify current Windows version");
-    const rt = await launch();
-    expect(rt.snapshot().activeId).toBe(id);
-    expect(active(rt)).toMatchObject({ phase: "saved", title: "Identify current Windows version" });
-    expect(active(rt).blocks).toHaveLength(2);
-    expect(shell.opened).toHaveLength(1);
-    rt.openSession(id);
-    await settle();
-    expect(shell.sent).toContain("session/load");
-    expect(active(rt).phase).toBe("ready");
-    expect(active(rt).blocks.map((b) => (b.kind === "tool" ? "" : b.text))).toEqual(["which windows?", "replayed answer"]);
+    expect(shell.store).not.toContain("Windows 11 Pro");
   });
 
-  it.each([
-    ["the CLI cannot load sessions", { loadSupported: false }],
-    ["the load fails", { loadFails: true }],
-  ])("shows the saved transcript read-only when %s, and Continue keeps it", async (_name, patch) => {
+  it("replays the log after a restart, then resumes with session/load", async () => {
     const first = await onePrompt();
     const id = active(first).id;
-    Object.assign(shell, patch);
-    const rt = await launch();
+    const before = active(first).blocks;
+    const rt = await relaunch();
+    expect(rt.snapshot().activeId).toBe(id);
+    expect(active(rt)).toMatchObject({ phase: "saved", title: "Identify current Windows version" });
+    expect(active(rt).blocks).toEqual(before);
     rt.openSession(id);
     await settle();
-    expect(active(rt).phase).toBe("readonly");
-    expect(active(rt).blocks).toHaveLength(2);
+    expect(called("session_open")).toEqual([{ session: id, fresh: false }]);
+    expect(active(rt).phase).toBe("ready");
+    expect(texts(rt)).toEqual(["which windows?", "replayed answer"]);
+    // The replay is itself in the log, and reads back the same.
+    expect(texts(await relaunch())).toEqual(["which windows?", "replayed answer"]);
+  });
+
+  it("has no gaps or duplicates when events arrive while the log is being read", async () => {
+    const first = await onePrompt();
+    const id = active(first).id;
+    shell.duringSubscribe = () => {
+      shell.duringSubscribe = () => {};
+      // One event the reply already covers, delivered late, and one after it.
+      shell.emit(shell.log.at(-4));
+      update(id, text("agent_message_chunk", " and more"));
+    };
+    // The window reloads while the agent keeps running.
+    const rt = await launch();
+    expect(texts(rt)).toEqual(["which windows?", "**Windows 11 Pro** and more"]);
+    expect(active(rt)).toMatchObject({ id, phase: "ready", procId: `proc-${id}` });
+  });
+
+  it("shows a running session and its permission request again after the window reloads", async () => {
+    const first = await onePrompt();
+    const id = active(first).id;
+    row(id).state = "busy";
+    row(id).permission = { requestId: 9, params: { toolCall: { title: "Write file" }, options: [{ optionId: "ok", name: "Allow" }] } };
+    const rt = await launch();
+    expect(active(rt).phase).toBe("busy");
+    expect(rt.snapshot().permissions[id]).toMatchObject({ rpcId: 9, title: "Write file" });
+    rt.answerPermission(id, "nope");
+    rt.answerPermission(id, "ok");
+    expect(called("permission_answer")).toEqual([{ session: id, requestId: 9, optionId: "ok" }]);
+    expect(rt.snapshot().permissions[id]).toBeNull();
+  });
+
+  it("shows and clears permission requests, and drops one with its process", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    const ask = { requestId: "p1", params: { options: [{ optionId: "ok", name: "Allow" }] } };
+    publish(id, "permission.ask", ask);
+    expect(rt.snapshot().permissions[id]?.rpcId).toBe("p1");
+    publish(id, "permission.answered", { requestId: "p1", optionId: null });
+    expect(rt.snapshot().permissions[id]).toBeNull();
+    publish(id, "permission.ask", ask);
+    row(id).procId = null;
+    state(id, "ended", { reason: "exit" });
+    expect(rt.snapshot().permissions[id]).toBeNull();
+    expect(active(rt)).toMatchObject({ phase: "ended", note: "Session ended." });
+  });
+
+  it("words each reason the hub gives", async () => {
+    const rt = await launch();
+    await rt.newSession({ agent: "codex" });
+    const id = active(rt).id;
+    const note = (next: string, extra: Record<string, unknown>) => {
+      state(id, next, extra);
+      return active(rt).note;
+    };
+    expect(note("starting", {})).toBe("Starting Codex CLI…");
+    expect(note("error", { reason: "auth" })).toBe("Codex CLI needs a sign-in: run `codex login` in a terminal");
+    expect(note("error", { reason: "failed", detail: "Codex CLI is not installed." })).toBe("Codex CLI is not installed.");
+    expect(note("error", { reason: "exited" })).toContain("The Codex CLI stopped.");
+    expect(note("error", { reason: "failed", detail: "session ended" })).toContain("terminal-debug.log");
+    expect(note("saved", { reason: "full" })).toBe("Close a running session first.");
+    expect(note("readonly", { reason: "unsupported" })).toContain("does not support session load");
+    expect(note("readonly", { reason: "loadFailed" })).toContain("could not resume");
+    expect(note("readonly", { reason: "exit" })).toContain("could not resume");
+    expect(note("ready", { stopReason: "cancelled" })).toBe("Stopped: cancelled");
+    expect(note("ready", { stopReason: "end_turn" })).toBe("");
+  });
+
+  it("continues a read-only transcript below the saved one", async () => {
+    const first = await onePrompt();
+    const id = active(first).id;
+    const rt = await relaunch();
+    row(id).state = "readonly";
+    state(id, "readonly", { reason: "loadFailed" });
     await rt.continueSession(id);
     expect(active(rt).phase).toBe("ready");
     expect(active(rt).blocks).toHaveLength(3);
     expect(active(rt).blocks[2].key).toMatch(/^cont/);
     await rt.sendPrompt(id, "and the build?");
-    await settle();
     expect(active(rt).blocks[0]).toMatchObject({ kind: "user", text: "which windows?" });
     expect(active(rt).title).toBe("Identify current Windows version");
     expect(new Set(active(rt).blocks.map((b) => b.key)).size).toBe(active(rt).blocks.length);
   });
 
-  it("delete closes the process and removes the saved transcript", async () => {
+  it("reads a transcript that was moved out of the old session file", async () => {
+    shell.store = JSON.stringify({ activeId: "old", sessions: [{ id: "old", cwd: "/w", title: "Kept", acpSessionId: "a" }] });
+    publish("old", "session.update", {
+      type: "history",
+      keys: 3,
+      blocks: [{ key: "u2", kind: "user", text: "hi" }, { key: "b3", kind: "agent", text: "hello" }],
+    });
+    const rt = await launch();
+    expect(active(rt)).toMatchObject({ id: "old", title: "Kept", phase: "saved", keys: 3 });
+    expect(texts(rt)).toEqual(["hi", "hello"]);
+  });
+
+  it("keeps the composer's text when the prompt is not sent", async () => {
+    const rt = await launch();
+    await rt.newSession();
+    shell.prompt = "full";
+    expect(await rt.sendPrompt(active(rt).id, "hello")).toBe(false);
+    expect(await rt.sendPrompt(active(rt).id, "   ")).toBe(false);
+  });
+
+  it("delete removes the session and its transcript", async () => {
     const rt = await onePrompt();
     const id = active(rt).id;
     await rt.deleteSession(id);
     expect(rt.snapshot().sessions).toHaveLength(0);
-    expect(shell.closed).toEqual(["proc1"]);
-    expect(shell.store).not.toContain("which windows?");
-    expect((await launch()).snapshot().sessions).toHaveLength(0);
+    expect(called("session_delete")).toEqual([{ session: id }]);
+    expect(shell.store).not.toContain(id);
+    expect((await relaunch()).snapshot().sessions).toHaveLength(0);
   });
 
   it("does not overwrite a file it could not read, and merges once it can", async () => {
     await onePrompt();
     const saved = shell.store;
     shell.storeBroken = true;
-    const rt = await launch();
+    const rt = await relaunch();
     await rt.newSession();
     await rt.flushStore();
     expect(shell.store).toBe(saved);
     shell.storeBroken = false;
     await rt.flushStore();
     expect(rt.snapshot().sessions).toHaveLength(2);
-    expect(shell.store).toContain("which windows?");
-  });
-
-  it("starts one process when a saved session is clicked twice", async () => {
-    const id = active(await onePrompt()).id;
-    const rt = await launch();
-    rt.openSession(id);
-    rt.openSession(id);
-    await settle();
-    expect(shell.opened).toHaveLength(2);
-    expect(active(rt).phase).toBe("ready");
-  });
-
-  it("closes the longest-idle process to open a fourth session", async () => {
-    const rt = await launch();
-    for (let i = 0; i < 4; i += 1) {
-      await rt.newSession();
-      await rt.sendPrompt(active(rt).id, `prompt ${i}`);
-      await settle();
-    }
-    expect(active(rt).phase).toBe("ready");
-    expect(shell.closed).toEqual(["proc1"]);
-    expect(rt.snapshot().sessions.filter((s) => s.procId)).toHaveLength(3);
+    expect(rt.snapshot().sessions[1].blocks).toHaveLength(2);
   });
 });
 
@@ -305,55 +431,41 @@ describe("empty sessions across a restart", () => {
   });
 });
 
-describe("agents (F-040)", () => {
-  it("starts the default or the picked agent, and keeps it across a restart", async () => {
+describe("agents and schedules", () => {
+  it("creates the default or the picked agent, and keeps it across a restart", async () => {
     const first = await launch();
     shell.defaultAgent = "claude";
     await first.newSession();
-    expect(active(first).agentId).toBe("claude");
     await first.sendPrompt(active(first).id, "hello");
     await first.newSession({ agent: "codex" });
     await first.sendPrompt(active(first).id, "hello");
-    expect(shell.agents).toEqual(["claude", "codex"]);
+    expect(called("session_create").map((a) => a.agent)).toEqual(["claude", "codex"]);
     await first.flushStore();
-
-    const next = await launch();
-    const claude = next.snapshot().sessions.find((s) => s.agentId === "claude")!;
-    next.openSession(claude.id);
-    await vi.waitFor(() => expect(shell.sent).toContain("session/load"));
-    expect(shell.agents.at(-1)).toBe("claude");
+    const next = await relaunch();
+    expect(next.snapshot().sessions.map((s) => s.agentId)).toEqual(["codex", "claude"]);
   });
 
-  it("starts schedules with grok whatever the default is", async () => {
+  it("starts schedules with grok, one create and one prompt, and answers nothing", async () => {
     const rt = await launch();
     shell.defaultAgent = "claude";
     expect(await rt.beginScheduled({ name: "nightly", prompt: "go", cwd: "/home/x" })).toBe("ran");
-    expect(shell.agents).toEqual(["grok"]);
-    expect(rt.snapshot().sessions[0].agentId).toBe("grok");
+    expect(called("session_create")).toEqual([{ agent: "grok", cwd: "/home/x", title: "Scheduled: nightly", scheduled: true }]);
+    expect(called("session_prompt").map((a) => a.content)).toEqual(["go"]);
+    expect(called("permission_answer")).toEqual([]);
+    expect(rt.snapshot().activeId).toBeNull();
+    expect(rt.snapshot().sessions[0]).toMatchObject({ agentId: "grok", scheduled: true, title: "Scheduled: nightly" });
   });
 
-  it("leaves a saved session read-only when its agent cannot load", async () => {
-    const first = await launch();
-    await first.newSession({ agent: "goose" });
-    const id = active(first).id;
-    await first.sendPrompt(id, "hello");
-    await first.flushStore();
-    shell.loadSupported = false;
-    const next = await launch();
-    next.openSession(id);
-    await vi.waitFor(() => expect(active(next).phase).toBe("readonly"));
-  });
-
-  it("shows the agent's own sign-in hint, and the shell's reason when it cannot start", async () => {
+  it("skips a schedule when there is no free slot, leaving no session behind", async () => {
     const rt = await launch();
-    shell.authFails = true;
-    await rt.newSession({ agent: "codex" });
-    await rt.sendPrompt(active(rt).id, "hello");
-    expect(active(rt).note).toBe("Codex CLI needs a sign-in: run `codex login` in a terminal");
-    shell.openError = "Kimi Code is not installed (kimi is not on PATH).";
-    await rt.newSession({ agent: "kimi" });
-    await rt.sendPrompt(active(rt).id, "hello");
-    expect(active(rt).phase).toBe("error");
-    expect(active(rt).note).toBe(shell.openError);
+    shell.createError = "too many active";
+    expect(await rt.beginScheduled({ name: "n", prompt: "go", cwd: "/home/x" })).toBe("too many");
+    shell.createError = "";
+    shell.prompt = "full";
+    expect(await rt.beginScheduled({ name: "n", prompt: "go", cwd: "/home/x" })).toBe("too many");
+    expect(rt.snapshot().sessions).toHaveLength(0);
+    shell.prompt = "no";
+    expect(await rt.beginScheduled({ name: "n", prompt: "go", cwd: "/home/x" })).toBe("failed");
+    expect(rt.snapshot().sessions).toHaveLength(1);
   });
 });

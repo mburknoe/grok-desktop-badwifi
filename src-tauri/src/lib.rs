@@ -6,6 +6,7 @@ mod chat_theme;
 mod commands;
 mod ext;
 mod history;
+mod hub;
 mod keyhook;
 mod layout;
 mod nav;
@@ -22,14 +23,19 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(terminal::Supervisor::default())
         .invoke_handler(tauri::generate_handler![
             commands::chat_set_bounds,
             commands::chat_set_visible,
-            terminal::terminal_open,
-            terminal::terminal_write,
-            terminal::terminal_close,
-            terminal::terminal_store_load,
+            hub::commands::session_create,
+            hub::commands::session_open,
+            hub::commands::session_prompt,
+            hub::commands::session_cwd,
+            hub::commands::session_cancel,
+            hub::commands::session_close,
+            hub::commands::session_delete,
+            hub::commands::permission_answer,
+            hub::commands::hub_subscribe,
+            hub::commands::terminal_store_load,
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
             terminal::terminal_cli_found,
@@ -87,6 +93,8 @@ pub fn run() {
         ])
         .setup(|app| {
             history::note_main_thread();
+            // Before the UI loads, so its first command finds the hub.
+            hub::commands::start(app.handle())?;
             layout::build(app.handle())?;
             commands::updates::updates_start(app.handle().clone());
             app.manage(schedule::start(app.handle().clone()));

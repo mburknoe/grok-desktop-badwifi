@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-hub-subscribe"
+description = "Enables the hub_subscribe command without any pre-configured scope."
+commands.allow = ["hub_subscribe"]
+
+[[permission]]
+identifier = "deny-hub-subscribe"
+description = "Denies the hub_subscribe command without any pre-configured scope."
+commands.deny = ["hub_subscribe"]

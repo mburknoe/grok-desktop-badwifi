@@ -1,8 +1,8 @@
 //! Spawn and supervise an ACP agent on stdio (grok, Claude Code, and the rest
 //! of the registry in `agents.rs`).
 //!
-//! Rust only moves newline-delimited bytes. ACP (session state, rendering,
-//! permission answers) lives in the TypeScript UI. The child is a resolved
+//! This module only moves newline-delimited bytes. ACP is spoken by the session
+//! hub (`hub/`), and rendering stays in the TypeScript UI. The child is a resolved
 //! program with a fixed argument list — never a shell, never a string built from
 //! the prompt. Grok keeps `--no-leader` so it does not attach to another grok
 //! already running here. Session resume is `session/load` against the agent's
@@ -10,7 +10,6 @@
 //!
 //! This module never reads or logs `auth.json` or any credential.
 
-use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -19,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::agents;
 
@@ -271,18 +270,16 @@ fn new_id() -> String {
     format!("t{t}-{n}")
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TerminalEvent {
-    id: String,
-    kind: String,
-    line: Option<String>,
-    code: Option<i32>,
+/// What a running agent does.
+pub enum ProcEvent {
+    /// One line of its stdout.
+    Line(String),
+    /// The app's own notice about it.
+    Notice(String),
+    Exit(Option<i32>),
 }
 
-fn emit(app: &AppHandle, event: TerminalEvent) {
-    let _ = app.emit("terminal-output", event);
-}
+pub type ProcSink = Arc<dyn Fn(ProcEvent) + Send + Sync>;
 
 struct Proc {
     pid: u32,
@@ -301,6 +298,73 @@ impl Supervisor {
 
     fn remove(&self, id: &str) -> Option<Proc> {
         self.procs.lock().unwrap_or_else(|p| p.into_inner()).remove(id)
+    }
+
+    /// Start an agent. `logs` is where its stderr goes, scrubbed.
+    pub fn open(
+        self: &Arc<Self>,
+        prepared: &agents::Prepared,
+        dir: &Path,
+        logs: Option<PathBuf>,
+        sink: ProcSink,
+    ) -> Result<String, String> {
+        let name = &prepared.name;
+        let mut child = command_for(prepared, dir).spawn().map_err(|e| format!("Couldn't start {name} ({e})."))?;
+        let pid = child.id();
+        let stdin = child.stdin.take().ok_or_else(|| "stdin was not piped".to_string())?;
+        let stdout = child.stdout.take().ok_or_else(|| "stdout was not piped".to_string())?;
+        let stderr = child.stderr.take().ok_or_else(|| "stderr was not piped".to_string())?;
+
+        let id = new_id();
+        self.insert(id.clone(), Proc { pid, stdin: Arc::new(Mutex::new(Some(stdin))) });
+
+        let sink_out = sink.clone();
+        thread::Builder::new()
+            .name("agent-stdout".into())
+            .spawn(move || read_stdout(sink_out, stdout))
+            .map_err(|e| e.to_string())?;
+
+        let secrets = secret_values(&prepared.env_passthrough);
+        let id_err = id.clone();
+        thread::Builder::new()
+            .name("agent-stderr".into())
+            .spawn(move || read_stderr(logs, id_err, stderr, secrets))
+            .map_err(|e| e.to_string())?;
+
+        // The wait thread owns the Child so the process is reaped. Kill goes to the process group.
+        let supervisor = self.clone();
+        let id_wait = id.clone();
+        thread::Builder::new()
+            .name("agent-wait".into())
+            .spawn(move || wait_child(supervisor, id_wait, child, sink))
+            .map_err(|e| e.to_string())?;
+
+        Ok(id)
+    }
+
+    pub fn write(&self, id: &str, line: &str) -> Result<(), String> {
+        check_outbound_line(line)?;
+        // Copy the stdin handle out of the map before writing so a full pipe cannot
+        // hold the process map (and block close) while the agent catches up.
+        let stdin = {
+            let procs = self.procs.lock().unwrap_or_else(|p| p.into_inner());
+            let proc = procs.get(id).ok_or_else(|| "session ended".to_string())?;
+            Arc::clone(&proc.stdin)
+        };
+        let mut slot = stdin.lock().unwrap_or_else(|p| p.into_inner());
+        let pipe = slot.as_mut().ok_or_else(|| "session ended".to_string())?;
+        pipe.write_all(line.as_bytes()).map_err(|_| "session ended".to_string())?;
+        pipe.write_all(b"\n").map_err(|_| "session ended".to_string())?;
+        pipe.flush().map_err(|_| "session ended".to_string())?;
+        Ok(())
+    }
+
+    /// Stop the agent and anything it started.
+    pub fn close(&self, id: &str) {
+        if let Some(proc) = self.remove(id) {
+            drop_stdin(&proc);
+            signal_tree(proc.pid);
+        }
     }
 
     fn kill_all(&self) {
@@ -340,7 +404,7 @@ fn signal_tree(pid: u32) {
 }
 
 pub fn shutdown(app: &AppHandle) {
-    if let Some(state) = app.try_state::<Supervisor>() {
+    if let Some(state) = app.try_state::<Arc<Supervisor>>() {
         state.kill_all();
     }
 }
@@ -422,7 +486,7 @@ pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
 }
 
 /// Values of the manifest's `envPassthrough` variables, so they never reach the log.
-fn secret_values(names: &[String]) -> Vec<String> {
+pub(crate) fn secret_values(names: &[String]) -> Vec<String> {
     names.iter().filter_map(|name| std::env::var(name).ok()).filter(|value| value.len() >= 6).collect()
 }
 
@@ -434,55 +498,7 @@ fn hide_values(line: String, secrets: &[String]) -> String {
     }
 }
 
-#[tauri::command]
-pub fn terminal_open(
-    app: AppHandle,
-    state: tauri::State<Supervisor>,
-    agent_id: String,
-    cwd: String,
-) -> Result<String, String> {
-    let dir = validate_cwd(&cwd)?;
-    let prepared = agents::prepare(&app, &agent_id)?;
-    let name = &prepared.name;
-    let mut child = command_for(&prepared, &dir).spawn().map_err(|e| format!("Couldn't start {name} ({e})."))?;
-    let pid = child.id();
-    let stdin = child.stdin.take().ok_or_else(|| "stdin was not piped".to_string())?;
-    let stdout = child.stdout.take().ok_or_else(|| "stdout was not piped".to_string())?;
-    let stderr = child.stderr.take().ok_or_else(|| "stderr was not piped".to_string())?;
-
-    let id = new_id();
-    state.insert(
-        id.clone(),
-        Proc { pid, stdin: Arc::new(Mutex::new(Some(stdin))) },
-    );
-
-    let app_out = app.clone();
-    let id_out = id.clone();
-    thread::Builder::new()
-        .name("agent-stdout".into())
-        .spawn(move || read_stdout(app_out, id_out, stdout))
-        .map_err(|e| e.to_string())?;
-
-    let secrets = secret_values(&prepared.env_passthrough);
-    let app_err = app.clone();
-    let id_err = id.clone();
-    thread::Builder::new()
-        .name("agent-stderr".into())
-        .spawn(move || read_stderr(app_err, id_err, stderr, secrets))
-        .map_err(|e| e.to_string())?;
-
-    // The wait thread owns the Child so the process is reaped. Kill goes to the process group.
-    let app_wait = app.clone();
-    let id_wait = id.clone();
-    thread::Builder::new()
-        .name("agent-wait".into())
-        .spawn(move || wait_child(app_wait, id_wait, child))
-        .map_err(|e| e.to_string())?;
-
-    Ok(id)
-}
-
-fn read_stdout(app: AppHandle, id: String, stdout: impl Read) {
+fn read_stdout(sink: ProcSink, stdout: impl Read) {
     let mut reader = BufReader::new(stdout);
     loop {
         match read_line_capped(&mut reader, MAX_LINE) {
@@ -491,27 +507,16 @@ fn read_stdout(app: AppHandle, id: String, stdout: impl Read) {
                 if line.is_empty() {
                     continue;
                 }
-                emit(&app, TerminalEvent { id: id.clone(), kind: "stdout".into(), line: Some(line), code: None });
+                sink(ProcEvent::Line(line));
             }
-            Ok(ReadLine::Overflow) => {
-                emit(
-                    &app,
-                    TerminalEvent {
-                        id: id.clone(),
-                        kind: "error".into(),
-                        line: Some("a CLI line was too large and was dropped".into()),
-                        code: None,
-                    },
-                );
-            }
+            Ok(ReadLine::Overflow) => sink(ProcEvent::Notice("a CLI line was too large and was dropped".into())),
             Ok(ReadLine::Eof) => break,
             Err(_) => break,
         }
     }
 }
 
-fn read_stderr(app: AppHandle, id: String, stderr: impl Read, secrets: Vec<String>) {
-    let dir = data_dir(&app).ok();
+fn read_stderr(dir: Option<PathBuf>, id: String, stderr: impl Read, secrets: Vec<String>) {
     let mut reader = BufReader::new(stderr);
     loop {
         let line = match read_line_capped(&mut reader, MAX_LINE) {
@@ -527,46 +532,12 @@ fn read_stderr(app: AppHandle, id: String, stderr: impl Read, secrets: Vec<Strin
     }
 }
 
-fn wait_child(app: AppHandle, id: String, mut child: Child) {
+fn wait_child(supervisor: Arc<Supervisor>, id: String, mut child: Child, sink: ProcSink) {
     let code = child.wait().ok().and_then(|s| s.code());
-    if let Some(state) = app.try_state::<Supervisor>() {
-        if let Some(proc) = state.remove(&id) {
-            drop_stdin(&proc);
-        }
-    }
-    emit(&app, TerminalEvent { id, kind: "exit".into(), line: None, code });
-}
-
-#[tauri::command]
-pub fn terminal_write(state: tauri::State<Supervisor>, id: String, line: String) -> Result<(), String> {
-    check_outbound_line(&line)?;
-    // Copy the stdin handle out of the map before writing so a full pipe cannot
-    // hold the process map (and block terminal_close) while the agent catches up.
-    let stdin = {
-        let procs = state.procs.lock().unwrap_or_else(|p| p.into_inner());
-        let proc = procs.get(&id).ok_or_else(|| "session ended".to_string())?;
-        Arc::clone(&proc.stdin)
-    };
-    let mut slot = stdin.lock().unwrap_or_else(|p| p.into_inner());
-    let pipe = slot.as_mut().ok_or_else(|| "session ended".to_string())?;
-    pipe.write_all(line.as_bytes()).map_err(|_| "session ended".to_string())?;
-    pipe.write_all(b"\n").map_err(|_| "session ended".to_string())?;
-    pipe.flush().map_err(|_| "session ended".to_string())?;
-    Ok(())
-}
-
-#[tauri::command]
-pub fn terminal_close(state: tauri::State<Supervisor>, id: String) -> Result<(), String> {
-    if let Some(proc) = state.remove(&id) {
+    if let Some(proc) = supervisor.remove(&id) {
         drop_stdin(&proc);
-        signal_tree(proc.pid);
     }
-    Ok(())
-}
-
-#[tauri::command]
-pub fn terminal_store_load(app: AppHandle) -> Result<String, String> {
-    read_store(&data_dir(&app)?)
+    sink(ProcEvent::Exit(code));
 }
 
 #[tauri::command]

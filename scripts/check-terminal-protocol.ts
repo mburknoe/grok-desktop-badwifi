@@ -1,26 +1,11 @@
 import assert from "node:assert/strict";
 import {
-  canLoadSession,
   contentText,
-  encodeLine,
-  isAuthError,
-  permissionCancelled,
   permissionFromRequest,
-  permissionResult,
   reduceUpdate,
   scrub,
   usageFromValue,
 } from "../src/lib/terminal/protocol.ts";
-
-const init = {
-  protocolVersion: 1,
-  agentCapabilities: { loadSession: true, sessionCapabilities: { list: {}, resume: {}, close: {} } },
-};
-assert.equal(canLoadSession(init), true);
-assert.equal(canLoadSession({ agentCapabilities: { loadSession: false } }), false);
-
-assert.equal(isAuthError({ code: -32000, message: "auth required" }), true);
-assert.equal(isAuthError({ code: -32601, message: "nope" }), false);
 
 assert.equal(scrub("see ~/.grok/auth.json"), "[redacted]");
 assert.equal(scrub("pong"), "pong");
@@ -96,9 +81,6 @@ const ask = permissionFromRequest({
 });
 assert.ok(ask);
 assert.equal(ask?.options.length, 2);
-assert.deepEqual(permissionResult("reject"), { outcome: { outcome: "selected", optionId: "reject" } });
-assert.deepEqual(permissionCancelled(), { outcome: { outcome: "cancelled" } });
-assert.equal(encodeLine({ a: "x\u2028y" }).includes("\u2028"), false);
 assert.equal(contentText({ type: "text", text: "pong" }), "pong");
 
 console.log("protocol checks ok");

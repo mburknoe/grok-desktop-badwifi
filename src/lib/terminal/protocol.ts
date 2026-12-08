@@ -17,6 +17,7 @@
  * - session/request_permission params: { sessionId, toolCall, options[{optionId,name,kind}] }
  *   result: { outcome: { outcome: "selected", optionId } | { outcome: "cancelled" } }
  *
+ * The session hub (src-tauri/src/hub) speaks the protocol; this file renders it.
  * Nothing here reads credentials. Text that mentions an auth file or a token is replaced.
  */
 
@@ -186,12 +187,6 @@ export function usageFromValue(value: unknown): UsageSnapshot | null {
   return null;
 }
 
-export function canLoadSession(initializeResult: unknown): boolean {
-  const root = obj(initializeResult);
-  const caps = root && obj(root.agentCapabilities);
-  return caps?.loadSession === true;
-}
-
 /** The agent's own words about signing in, from the `initialize` result. */
 export function authHint(initializeResult: unknown): string {
   const root = obj(initializeResult);
@@ -201,24 +196,12 @@ export function authHint(initializeResult: unknown): string {
   return typeof text === "string" ? scrub(text).trim().slice(0, 200) : "";
 }
 
-export function isAuthError(error: unknown): boolean {
-  const record = obj(error);
-  if (!record) return false;
-  if (record.code === -32000) return true;
-  const message = String(record.message ?? "").toLowerCase();
-  return message.includes("auth") || message.includes("sign in") || message.includes("not logged") || message.includes("login");
-}
-
 export function errorMessage(error: unknown): string {
   const record = obj(error);
   if (record && typeof record.message === "string" && record.message.trim()) return record.message.trim();
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string") return error;
   return "something went wrong";
-}
-
-export function encodeLine(value: unknown): string {
-  return JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
 
 export function permissionFromRequest(message: unknown): PermissionAsk | null {
@@ -245,14 +228,6 @@ export function permissionFromRequest(message: unknown): PermissionAsk | null {
     detail: summarizeInput(tool?.rawInput),
     options: parsed,
   };
-}
-
-export function permissionResult(optionId: string): { outcome: { outcome: "selected"; optionId: string } } {
-  return { outcome: { outcome: "selected", optionId } };
-}
-
-export function permissionCancelled(): { outcome: { outcome: "cancelled" } } {
-  return { outcome: { outcome: "cancelled" } };
 }
 
 function nextKey(keys: { n: number }): string {

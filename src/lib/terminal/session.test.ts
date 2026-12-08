@@ -40,42 +40,34 @@ describe("session names", () => {
   });
 });
 
+/** What the hub's log gives back for a session. */
+const logged = (blocks: Record<string, Block[]>) => (session: Session) => ({ ...session, blocks: blocks[session.id] ?? [] });
+
 describe("save and load", () => {
-  it("round-trips history, names and the open session, with nothing running", () => {
+  it("saves metadata only, and round-trips names and the open session with nothing running", () => {
     const body = serializeSessions([make("a", { title: "Kept", phase: "busy" })], "a");
-    const out = parseSessions(body, now);
+    expect(body).not.toContain("what windows is this?");
+    expect(JSON.parse(body).sessions[0]).not.toHaveProperty("blocks");
+    const out = parseSessions(body, now, undefined, logged({ a: make("a").blocks }));
     expect(out.activeId).toBe("a");
     expect(out.sessions[0]).toMatchObject({ id: "a", title: "Kept", acpSessionId: "acp-a", phase: "saved", procId: null });
     expect(out.sessions[0].blocks).toEqual(make("a").blocks);
   });
 
-  it("drops unused drafts and old stderr blocks, and keeps read-only", () => {
-    const stale: Block = { key: "stderr", kind: "status", text: "ERROR Skipping MCP tool" };
+  it("drops unused drafts, judged with their transcript, and keeps read-only", () => {
     const body = serializeSessions(
       [
-        make("draft", { blocks: [], acpSessionId: null, phase: "draft" }),
-        make("ro", { phase: "readonly", note: "Saved transcript is read-only.", blocks: [...make("ro").blocks, stale] }),
+        make("draft", { acpSessionId: null, phase: "draft" }),
+        make("ro", { phase: "readonly", note: "Saved transcript is read-only." }),
+        make("said", { acpSessionId: null }),
       ],
       "draft",
     );
-    const out = parseSessions(body, now);
-    expect(out.sessions.map((s) => s.id)).toEqual(["ro"]);
+    const out = parseSessions(body, now, undefined, logged({ ro: make("ro").blocks, said: make("said").blocks }));
+    expect(out.sessions.map((s) => s.id)).toEqual(["ro", "said"]);
+    expect(out.dropped).toEqual(["draft"]);
     expect(out.activeId).toBeNull();
-    expect(out.sessions[0].phase).toBe("readonly");
-    expect(out.sessions[0].blocks).toHaveLength(1);
-  });
-
-  it("stays under the size cap by shortening the oldest transcripts, keeping every session", () => {
-    const big = (id: string, updatedAt: string) =>
-      make(id, {
-        updatedAt,
-        blocks: Array.from({ length: 100 }, (_, i): Block => ({ key: `b${i}`, kind: "agent", text: "é".repeat(2_000) })),
-      });
-    const body = serializeSessions([big("new", "2026-12-07"), big("old", "2026-01-01")], null, 600_000);
-    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(600_000);
-    const [fresh, old] = parseSessions(body, now).sessions;
-    expect(fresh.blocks).toHaveLength(100);
-    expect(old.blocks.length).toBeLessThan(100);
+    expect(out.sessions.map((s) => s.phase)).toEqual(["readonly", "saved"]);
   });
 
   it("keeps an empty session the user created", () => {
@@ -104,8 +96,8 @@ describe("session agent (F-040)", () => {
   it("makes old and damaged entries grok sessions and keeps a saved agent", () => {
     const { agentId: _, ...old } = make("old");
     const body = JSON.stringify({ sessions: [old, make("c", { agentId: "claude" }), make("bad", { agentId: "../x" })] });
-    expect(parseSessions(body, now).sessions.map((s) => s.agentId)).toEqual(["grok", "claude", "grok"]);
+    expect(parseSessions(body, now, () => true).sessions.map((s) => s.agentId)).toEqual(["grok", "claude", "grok"]);
     const saved = serializeSessions([make("c", { agentId: "claude" })], "c");
-    expect(parseSessions(saved, now).sessions[0].agentId).toBe("claude");
+    expect(parseSessions(saved, now, () => true).sessions[0].agentId).toBe("claude");
   });
 });
