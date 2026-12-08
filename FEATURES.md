@@ -386,11 +386,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-08
 
 ## F-043 Web chat and bot bridge
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f043
 - **Desc**: Hand messages between Terminal sessions and the grok.com chat with one click (you press Send), and later let a Terminal session message a Grok Bot through its routine webhook.
 - **Human**: Mike, 2026-12-07: asked whether a Claude session could talk directly to a Grok bot.
 - **Architect**: Task: `tasks/F-043.md` (branch `f043-chat-handoff`). Phase 4; this round is the one-click web chat handoff only (you press Send). Bot bridge half deferred to F-044. No automated grok.com chat (xAI terms forbid bot access). See doc section 6. Devboard card #44.
+- **Worker**: Handoff both ways is built; report in `tasks/F-043.md`. CI green on Linux and Windows; checked against a stub chat page and stub agents only, so the real grok.com composer is untested. Not merged.
 - **Updated**: 2026-12-08
 
 ## F-044 Remote control hub
