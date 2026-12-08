@@ -7,7 +7,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, f040-agent-launch] # TEMPORARY (F-040): remove before merge
   pull_request:
   workflow_dispatch:
 
