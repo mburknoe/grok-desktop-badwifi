@@ -54,7 +54,7 @@ impl Hub {
         }
         let data = raw(json!({ "blocks": blocks, "keys": keys, "type": "history" }));
         // These bytes are already on disk, so the text rules would only lose history.
-        self.bus.publish(id, "session.update", data, &self.procs.secrets(agent), false).map(|_| ())
+        self.bus.publish(id, "session.update", None, data, &self.procs.secrets(agent), false).map(|_| ())
     }
 }
 

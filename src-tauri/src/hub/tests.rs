@@ -17,6 +17,10 @@ struct Script {
     auth_fails: bool,
     asks: bool,
     holds_prompt: bool,
+    /// `agentCapabilities.mcpCapabilities`.
+    mcp: Value,
+    /// Like `sent`, with the process each line went to.
+    routed: Vec<(String, Value)>,
     open_error: Option<String>,
     secrets: Vec<String>,
     opened: Vec<(String, String)>,
@@ -31,6 +35,12 @@ struct Fake(Arc<Mutex<Script>>);
 impl Fake {
     fn script(&self) -> std::sync::MutexGuard<'_, Script> {
         self.0.lock().unwrap()
+    }
+
+    /// The latest prompt written to this process.
+    fn prompt_of(&self, proc_id: &str) -> Option<Value> {
+        let script = self.script();
+        script.routed.iter().rev().find(|(p, m)| p == proc_id && m["method"] == "session/prompt").map(|(_, m)| m.clone())
     }
 
     fn methods(&self) -> Vec<String> {
@@ -77,6 +87,7 @@ impl Procs for Fake {
                 return Err("session ended".into());
             }
             s.sent.push(message.clone());
+            s.routed.push((proc_id.into(), message.clone()));
             (s.load_unsupported, s.load_fails, s.auth_fails, s.asks, s.holds_prompt)
         };
         let id = message["id"].clone();
@@ -92,7 +103,8 @@ impl Procs for Fake {
             )
         };
         match message["method"].as_str() {
-            Some("initialize") => reply(json!({ "agentCapabilities": { "loadSession": !load_unsupported },
+            Some("initialize") => reply(json!({ "agentCapabilities": { "loadSession": !load_unsupported,
+                                                                       "mcpCapabilities": self.script().mcp.clone() },
                                                 "authMethods": [{ "name": "Log in" }] })),
             Some("session/new") if auth_fails => refuse(-32000, "Authentication required"),
             Some("session/new") => reply(json!({ "sessionId": format!("acp-{proc_id}") })),
@@ -107,6 +119,12 @@ impl Procs for Fake {
                         "params": { "toolCall": { "title": "Run" }, "options": [{ "optionId": "yes", "name": "Allow" }] } }),
             ),
             Some("session/prompt") if holds => {}
+            // A real agent ends a cancelled turn.
+            Some("session/cancel") if holds => {
+                if let Some(prompt) = self.prompt_of(proc_id) {
+                    self.say(proc_id, json!({ "id": prompt["id"], "result": { "stopReason": "cancelled" } }));
+                }
+            }
             Some("session/prompt") => {
                 chunk("agent_message_chunk", "hello");
                 reply(json!({ "stopReason": "end_turn" }));
@@ -175,6 +193,8 @@ fn one_turn(hub: &Hub, cwd: &str) -> String {
     wait_phase(hub, &id, Phase::Ready);
     id
 }
+
+mod talk;
 
 #[test]
 fn envelope_parsing_separates_requests_responses_and_notifications() {

@@ -82,6 +82,7 @@ impl Bus {
         &self,
         session: &str,
         kind: &str,
+        chain: Option<&str>,
         data: Box<RawValue>,
         secrets: &[String],
         rules: bool,
@@ -95,7 +96,7 @@ impl Bus {
             let _ = fs::create_dir_all(&hub).and_then(|_| log::replace(&hub.join("seq"), inner.reserved.to_string().as_bytes()));
         }
         let event =
-            Event { v: 1, seq, ts: now_ms(), session: session.into(), kind: kind.into(), chain: None, data };
+            Event { v: 1, seq, ts: now_ms(), session: session.into(), kind: kind.into(), chain: chain.map(str::to_string), data };
         let written = self.write(&event, secrets, rules);
         inner.subscribers.retain(|subscriber| subscriber.send(event.clone()).is_ok());
         written.map(|_| seq)

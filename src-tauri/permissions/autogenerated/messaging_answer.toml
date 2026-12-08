@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-messaging-answer"
+description = "Enables the messaging_answer command without any pre-configured scope."
+commands.allow = ["messaging_answer"]
+
+[[permission]]
+identifier = "deny-messaging-answer"
+description = "Denies the messaging_answer command without any pre-configured scope."
+commands.deny = ["messaging_answer"]

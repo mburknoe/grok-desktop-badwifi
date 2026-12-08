@@ -10,6 +10,8 @@ use crate::terminal::{self, ProcSink, Supervisor};
 
 /// The UI event carrying one hub event.
 const EVENT: &str = "hub-event";
+/// Queues, chains and open questions, whenever they change. Not logged.
+const MESSAGING_EVENT: &str = "hub-messaging";
 
 struct AppProcs {
     app: AppHandle,
@@ -35,6 +37,10 @@ impl Procs for AppProcs {
     fn close(&self, proc_id: &str) {
         self.supervisor.close(proc_id);
     }
+
+    fn agent_name(&self, agent: &str) -> String {
+        crate::agents::prepare(&self.app, agent).map(|p| p.name).unwrap_or_else(|_| agent.into())
+    }
 }
 
 /// Build the hub and forward its events to the UI.
@@ -51,6 +57,16 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         .spawn(move || {
             for event in events {
                 let _ = out.emit(EVENT, event);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let states = hub.watch_messaging();
+    let out = app.clone();
+    thread::Builder::new()
+        .name("hub-messaging".into())
+        .spawn(move || {
+            for state in states {
+                let _ = out.emit(MESSAGING_EVENT, state);
             }
         })
         .map_err(|e| e.to_string())?;
@@ -133,6 +149,42 @@ pub async fn hub_subscribe(
     from_seq: u64,
 ) -> Result<Subscription, String> {
     blocking(hub, move |hub| hub.subscribe(sessions, from_seq)).await
+}
+
+#[tauri::command]
+pub async fn chain_stop(hub: State<'_, Arc<Hub>>, chain: String) -> Result<(), String> {
+    blocking(hub, move |hub| hub.stop_chain(&chain)).await
+}
+
+#[tauri::command]
+pub async fn chain_continue(hub: State<'_, Arc<Hub>>, chain: String) -> Result<(), String> {
+    blocking(hub, move |hub| hub.continue_chain(&chain)).await
+}
+
+#[tauri::command]
+pub async fn chain_stop_all(hub: State<'_, Arc<Hub>>) -> Result<(), String> {
+    blocking(hub, |hub| hub.stop_all()).await
+}
+
+#[tauri::command]
+pub async fn messaging_state(hub: State<'_, Arc<Hub>>) -> Result<Value, String> {
+    blocking(hub, |hub| hub.messaging_state()).await
+}
+
+#[tauri::command]
+pub async fn messaging_set(hub: State<'_, Arc<Hub>>, enabled: bool, hop_limit: u32) -> Result<(), String> {
+    blocking(hub, move |hub| hub.set_messaging(enabled, hop_limit)).await
+}
+
+/// `choice` is "once", "always" or "deny".
+#[tauri::command]
+pub async fn messaging_answer(hub: State<'_, Arc<Hub>>, ask: u64, choice: String) -> Result<(), String> {
+    blocking(hub, move |hub| hub.answer_ask(ask, &choice)).await
+}
+
+#[tauri::command]
+pub async fn messaging_revoke(hub: State<'_, Arc<Hub>>, session: String) -> Result<(), String> {
+    blocking(hub, move |hub| hub.revoke(&session)).await
 }
 
 /// The saved session metadata. Stored transcripts move to the log on the way.

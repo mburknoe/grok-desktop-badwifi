@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-messaging-state"
+description = "Enables the messaging_state command without any pre-configured scope."
+commands.allow = ["messaging_state"]
+
+[[permission]]
+identifier = "deny-messaging-state"
+description = "Denies the messaging_state command without any pre-configured scope."
+commands.deny = ["messaging_state"]

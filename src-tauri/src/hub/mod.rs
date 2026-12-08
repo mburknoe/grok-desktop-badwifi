@@ -10,7 +10,10 @@
 mod acp;
 mod bus;
 pub mod commands;
+pub mod http;
 mod log;
+mod mcp;
+mod messaging;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -19,11 +22,13 @@ use serde::Serialize;
 use serde_json::value::{to_raw_value, RawValue};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::thread;
 use std::time::Duration;
 
 pub use bus::{Bus, Event};
@@ -42,6 +47,18 @@ pub trait Procs: Send + Sync {
     fn open(&self, agent: &str, cwd: &str, sink: ProcSink) -> Result<String, String>;
     fn write(&self, proc_id: &str, line: &str) -> Result<(), String>;
     fn close(&self, proc_id: &str);
+    /// The agent's display name.
+    fn agent_name(&self, agent: &str) -> String {
+        agent.into()
+    }
+}
+
+/// How this connection reaches the app's MCP server.
+#[derive(Clone, PartialEq)]
+enum Route {
+    None,
+    Acp,
+    Http(String),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
@@ -86,6 +103,8 @@ struct Conn {
     replaying: bool,
     permission: Option<Ask>,
     auth_methods: Value,
+    /// How the `grok-desktop` MCP server was offered. A token is never logged.
+    route: Route,
 }
 
 struct Entry {
@@ -99,6 +118,10 @@ struct Entry {
     secrets: Vec<String>,
     /// Order of the latest activity, for suspending the longest idle.
     touched: u64,
+    /// The running turn, for chains and reply routing.
+    turn: Option<messaging::Turn>,
+    /// A person's prompt waiting to go ahead of queued agent messages.
+    human_next: Option<String>,
 }
 
 impl Entry {
@@ -113,6 +136,8 @@ impl Entry {
             conn: None,
             secrets: Vec::new(),
             touched: 0,
+            turn: None,
+            human_next: None,
         }
     }
 
@@ -129,6 +154,7 @@ impl Entry {
 struct Registry {
     sessions: HashMap<String, Entry>,
     loaded: bool,
+    talk: messaging::State,
 }
 
 #[derive(Serialize)]
@@ -184,15 +210,22 @@ pub struct Hub {
     attempts: AtomicU64,
     clock: AtomicU64,
     me: Weak<Hub>,
+    /// The loopback MCP server, started the first time an agent needs it.
+    port: OnceLock<Option<u16>>,
+    approval_timeout: Duration,
 }
 
 fn raw(value: Value) -> Box<RawValue> {
     to_raw_value(&value).unwrap_or_else(|_| RawValue::from_string("null".into()).expect("null is JSON"))
 }
 
-/// A random UUID (version 4 layout) from the OS-seeded hasher keys. It names a
-/// session; it is not a secret.
 fn new_session_id() -> String {
+    format!("ses_{}", new_uuid())
+}
+
+/// A random UUID (version 4 layout) from the OS-seeded hasher keys. It names a
+/// session or a chain; it is not a secret.
+fn new_uuid() -> String {
     let half = || {
         let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
         hasher.write_u128(std::time::UNIX_EPOCH.elapsed().map(|d| d.as_nanos()).unwrap_or(0));
@@ -200,7 +233,7 @@ fn new_session_id() -> String {
     };
     let (a, b) = (half(), half());
     format!(
-        "ses_{:08x}-{:04x}-4{:03x}-{:04x}-{:012x}",
+        "{:08x}-{:04x}-4{:03x}-{:04x}-{:012x}",
         a >> 32,
         (a >> 16) & 0xffff,
         a & 0xfff,
@@ -215,9 +248,21 @@ fn new_session(result: &RawValue) -> Option<String> {
 }
 
 fn publish(hub: &Hub, id: &str, entry: &mut Entry, kind: &str, data: Box<RawValue>) {
+    publish_in(hub, id, entry, kind, None, data);
+}
+
+fn publish_in(hub: &Hub, id: &str, entry: &mut Entry, kind: &str, chain: Option<&str>, mut data: Box<RawValue>) {
+    // An agent may echo its MCP setup. The token reaches neither the UI nor the log.
+    if let Some(Route::Http(token)) = entry.conn.as_ref().map(|c| &c.route) {
+        if data.get().contains(token.as_str()) {
+            if let Ok(hidden) = RawValue::from_string(data.get().replace(token.as_str(), log::REDACTED)) {
+                data = hidden;
+            }
+        }
+    }
     entry.touched = hub.clock.fetch_add(1, Ordering::Relaxed) + 1;
     // A failed log write must not stop the session; the event still went out.
-    let _ = hub.bus.publish(id, kind, data, &entry.secrets, true);
+    let _ = hub.bus.publish(id, kind, chain, data, &entry.secrets, true);
 }
 
 fn update(hub: &Hub, id: &str, entry: &mut Entry, data: Value) {
@@ -237,12 +282,19 @@ fn set_state(hub: &Hub, id: &str, entry: &mut Entry, phase: Phase, extra: Value)
 
 impl Hub {
     pub fn new(data: PathBuf, version: String, procs: Box<dyn Procs>) -> Arc<Self> {
+        Self::with_timeout(data, version, procs, messaging::APPROVAL_TIMEOUT)
+    }
+
+    fn with_timeout(data: PathBuf, version: String, procs: Box<dyn Procs>, approval_timeout: Duration) -> Arc<Self> {
+        let talk = messaging::State::load(&data);
         Arc::new_cyclic(|me| Hub {
+            port: OnceLock::new(),
+            approval_timeout,
+            registry: Mutex::new(Registry { talk, ..Registry::default() }),
             bus: Bus::new(data.clone(), log::MAX_BYTES),
             data,
             version,
             procs,
-            registry: Mutex::new(Registry::default()),
             attempts: AtomicU64::new(0),
             clock: AtomicU64::new(0),
             me: me.clone(),
@@ -308,6 +360,16 @@ impl Hub {
     /// Start a process and an agent session. Blocks until it is ready or failed.
     /// Returns false only when there was no free slot.
     fn connect(&self, id: &str, mode: Mode) -> bool {
+        self.connect_with(id, mode, true)
+    }
+
+    /// A message never takes a slot from another session.
+    fn connect_without_evicting(&self, id: &str, mode: Mode) {
+        self.connect_with(id, mode, false);
+        self.after_change(id);
+    }
+
+    fn connect_with(&self, id: &str, mode: Mode, evict: bool) -> bool {
         let attempt = self.attempts.fetch_add(1, Ordering::Relaxed) + 1;
         let (agent, cwd, closing) = {
             let mut registry = self.lock();
@@ -318,6 +380,9 @@ impl Hub {
             let mut closing = Vec::new();
             let live = registry.sessions.iter().filter(|(other, e)| other.as_str() != id && e.live()).count();
             if live >= MAX_LIVE {
+                if !evict {
+                    return false;
+                }
                 match self.suspend_idle(&mut registry, id) {
                     Some(proc_id) => closing.push(proc_id),
                     None => {
@@ -340,6 +405,7 @@ impl Hub {
                 replaying: false,
                 permission: None,
                 auth_methods: Value::Null,
+                route: Route::None,
             });
             set_state(self, id, entry, Phase::Starting, json!({}));
             (entry.agent.clone(), entry.cwd.clone(), closing)
@@ -398,8 +464,9 @@ impl Hub {
             }),
             INIT_TIMEOUT,
         )?;
-        let load_supported =
-            acp::field(&init, "agentCapabilities").and_then(|c| c.get("loadSession").and_then(Value::as_bool)) == Some(true);
+        let capabilities = acp::field(&init, "agentCapabilities").unwrap_or(Value::Null);
+        let load_supported = capabilities["loadSession"] == true;
+        let servers = self.mcp_servers(id, attempt, &capabilities["mcpCapabilities"]);
         let acp_id = {
             let mut registry = self.lock();
             let Some(entry) = registry.sessions.get_mut(id) else { return Ok(()) };
@@ -413,7 +480,7 @@ impl Hub {
                 self.read_only(id, attempt, "unsupported");
                 return Ok(());
             }
-            let params = json!({ "sessionId": acp_id, "cwd": cwd, "mcpServers": [] });
+            let params = json!({ "sessionId": acp_id, "cwd": cwd, "mcpServers": servers });
             return match self.call(id, attempt, Waiting::Load, "session/load", params, SESSION_TIMEOUT) {
                 Ok(_) => Ok(()),
                 Err(error) if acp::is_auth_error(&error) => Err(error),
@@ -423,9 +490,104 @@ impl Hub {
                 }
             };
         }
-        let params = json!({ "cwd": cwd, "mcpServers": [] });
-        let result = self.call(id, attempt, Waiting::New, "session/new", params, SESSION_TIMEOUT)?;
+        let params = json!({ "cwd": cwd, "mcpServers": servers });
+        let result = match self.call(id, attempt, Waiting::New, "session/new", params, SESSION_TIMEOUT) {
+            // An agent that will not take our server still gets a session without it.
+            Err(error) if !acp::is_auth_error(&error) && error["code"].is_i64() => {
+                let params = json!({ "cwd": cwd, "mcpServers": [] });
+                self.call(id, attempt, Waiting::New, "session/new", params, SESSION_TIMEOUT)?
+            }
+            other => other?,
+        };
         new_session(&result).map(|_| ()).ok_or_else(|| json!({ "message": "the agent did not return a session id" }))
+    }
+
+    /// The app's own MCP server, over the best transport the agent advertises:
+    /// MCP-over-ACP, then loopback HTTP, then the stdio shim.
+    fn mcp_servers(&self, id: &str, attempt: u64, capabilities: &Value) -> Value {
+        let (route, server) = if capabilities["acp"] == true {
+            let server = json!({ "type": "acp", "name": mcp::SERVER_NAME, "serverId": mcp::SERVER_ID });
+            (Route::Acp, server)
+        } else {
+            let port = *self.port.get_or_init(|| http::serve(self.me.clone()).ok());
+            let (Some(port), Ok(token)) = (port, http::token()) else { return json!([]) };
+            let bearer = format!("Bearer {token}");
+            let server = if capabilities["http"] == true {
+                json!({ "type": "http", "name": mcp::SERVER_NAME, "url": format!("http://127.0.0.1:{port}/mcp/{id}"),
+                        "headers": [{ "name": "Authorization", "value": bearer }] })
+            } else {
+                let Ok(program) = std::env::current_exe() else { return json!([]) };
+                json!({ "name": mcp::SERVER_NAME, "command": program,
+                        "args": ["--mcp-shim", format!("127.0.0.1:{port}/mcp/{id}")],
+                        "env": [{ "name": http::TOKEN_ENV, "value": token }] })
+            };
+            (Route::Http(token), server)
+        };
+        let mut registry = self.lock();
+        match registry.sessions.get_mut(id).and_then(|e| e.conn.as_mut()).filter(|c| c.attempt == attempt) {
+            Some(conn) => conn.route = route,
+            None => return json!([]),
+        }
+        json!([server])
+    }
+
+    /// Does the presented token belong to the running agent of `session`?
+    fn http_caller(&self, session: &str, matches: impl Fn(&str) -> bool) -> bool {
+        let registry = self.lock();
+        let route = registry.sessions.get(session).and_then(|e| e.conn.as_ref()).map(|c| &c.route);
+        matches!(route, Some(Route::Http(token)) if matches(token))
+    }
+
+    /// `mcp/*` requests of a session that was offered MCP-over-ACP. Returns the
+    /// reply to write now, or none when a worker will write it.
+    fn on_mcp(&self, id: &str, entry: &Entry, request_id: Value, method: &str, params: Value) -> Option<(String, String)> {
+        let conn = entry.conn.as_ref()?;
+        let proc_id = conn.proc_id.clone()?;
+        let refuse = |code, text: &str| Some((proc_id.clone(), acp::error(&request_id, code, text)));
+        if conn.route != Route::Acp {
+            return refuse(-32601, "Method not found");
+        }
+        // Two shapes of the draft: with `mcp/connect` (a connection id), or
+        // with the server id on every message.
+        let connection = format!("gdc-{}", conn.attempt);
+        let ours = params["serverId"] == mcp::SERVER_ID;
+        match method {
+            "mcp/connect" if ours => {
+                Some((proc_id.clone(), acp::result(&request_id, json!({ "connectionId": connection }))))
+            }
+            "mcp/disconnect" if params["connectionId"] == connection => {
+                Some((proc_id.clone(), acp::result(&request_id, json!({}))))
+            }
+            "mcp/message" => {
+                let wrapped = params.get("connectionId").is_none();
+                if (wrapped && !ours) || (!wrapped && params["connectionId"] != connection) {
+                    return refuse(-32602, "unknown MCP server");
+                }
+                let (me, caller, attempt) = (self.me.clone(), id.to_string(), conn.attempt);
+                thread::spawn(move || {
+                    let Some(hub) = me.upgrade() else { return };
+                    let method = params["method"].as_str().unwrap_or("");
+                    let line = match (mcp::handle(&hub, &caller, method, &params["params"]), wrapped) {
+                        (Ok(result), false) => acp::result(&request_id, result),
+                        (Ok(result), true) => acp::result(&request_id, json!({ "result": result })),
+                        (Err((code, text)), false) => acp::error(&request_id, code, &text),
+                        (Err((code, text)), true) => {
+                            acp::result(&request_id, json!({ "error": { "code": code, "message": text } }))
+                        }
+                    };
+                    let proc_id = {
+                        let registry = hub.lock();
+                        let conn = registry.sessions.get(&caller).and_then(|e| e.conn.as_ref());
+                        conn.filter(|c| c.attempt == attempt).and_then(|c| c.proc_id.clone())
+                    };
+                    if let Some(proc_id) = proc_id {
+                        let _ = hub.procs.write(&proc_id, &line);
+                    }
+                });
+                None
+            }
+            _ => refuse(-32602, "unknown MCP server"),
+        }
     }
 
     /// Send a request of this connection and wait for its answer. The reader
@@ -561,6 +723,7 @@ impl Hub {
         if let Some((proc_id, line)) = reply {
             let _ = self.procs.write(&proc_id, &line);
         }
+        self.after_change(id);
     }
 
     /// One line from the agent. Returns what to write back, if anything.
@@ -568,6 +731,10 @@ impl Hub {
         match acp::parse(line)? {
             acp::Message::Request { id: request_id, method, params } => {
                 let proc_id = entry.proc_id()?.to_string();
+                if method.starts_with("mcp/") {
+                    let params = params.and_then(|p| serde_json::from_str(p.get()).ok()).unwrap_or(Value::Null);
+                    return self.on_mcp(id, entry, request_id, &method, params);
+                }
                 if method != "session/request_permission" {
                     return Some((proc_id, acp::error(&request_id, -32601, "Method not found")));
                 }
@@ -596,6 +763,9 @@ impl Hub {
                     }
                     let params: Params = serde_json::from_str(params.get()).ok()?;
                     let replay = entry.conn.as_ref()?.replaying;
+                    if let (false, Some(turn)) = (replay, entry.turn.as_mut()) {
+                        turn.collect(params.update.get());
+                    }
                     let data = to_raw_value(&Data { r#type: "update", update: &params.update, replay }).ok()?;
                     publish(self, id, entry, "session.update", data);
                 } else if method == "_x.ai/session_notification" || method == "x.ai/session_notification" {
@@ -654,6 +824,9 @@ impl Hub {
                             publish(self, id, entry, "session.update", data);
                         }
                         let stop = acp::field(result, "stopReason");
+                        if let Some(turn) = entry.turn.as_mut() {
+                            turn.stop = Some(stop.clone().unwrap_or(Value::Null));
+                        }
                         set_state(self, id, entry, Phase::Ready, json!({ "stopReason": stop }));
                     }
                     Err(error) => self.prompt_failed(id, entry, error),
@@ -673,15 +846,22 @@ impl Hub {
     }
 
     /// Send one prompt, starting or resuming the agent first if needed.
-    /// Returns once it is sent; the turn is reported as events.
+    /// Returns once it is sent; the turn is reported as events. While agent
+    /// messages are queued, a prompt for a busy session goes ahead of them.
     pub fn prompt(&self, id: &str, content: &str) -> Sent {
         let text = content.trim();
         if text.is_empty() {
             return Sent::No;
         }
         let mode = {
-            let registry = self.lock();
-            let Some(entry) = registry.sessions.get(id) else { return Sent::No };
+            let mut registry = self.lock();
+            let queued = registry.talk.queued(id) > 0;
+            let Some(entry) = registry.sessions.get_mut(id) else { return Sent::No };
+            if queued && matches!(entry.phase, Phase::Busy | Phase::Starting) && entry.human_next.is_none() {
+                entry.human_next = Some(text.into());
+                self.changed(&mut registry);
+                return Sent::Sent;
+            }
             if matches!(entry.phase, Phase::Readonly | Phase::Busy | Phase::Starting | Phase::Ended) {
                 return Sent::No;
             }
@@ -689,36 +869,77 @@ impl Hub {
             connect.then_some(if entry.acp.is_some() { Mode::Load } else { Mode::New })
         };
         if let Some(mode) = mode {
-            if !self.connect(id, mode) {
+            // With messages waiting, the prompt is held as "next" before the
+            // agent starts, so none of them can get in ahead of it.
+            let held = {
+                let mut registry = self.lock();
+                let queued = registry.talk.queued(id) > 0;
+                let entry = registry.sessions.get_mut(id).filter(|_| queued);
+                entry.map(|e| e.human_next = Some(text.into())).is_some()
+            };
+            let started = self.connect(id, mode);
+            if held {
+                let ready = {
+                    let mut registry = self.lock();
+                    let entry = registry.sessions.get_mut(id);
+                    let ready = entry.as_ref().is_some_and(|e| matches!(e.phase, Phase::Ready | Phase::Busy));
+                    if let (false, Some(entry)) = (ready, entry) {
+                        entry.human_next = None;
+                    }
+                    ready
+                };
+                self.after_change(id);
+                return match (started, ready) {
+                    (false, _) => Sent::Full,
+                    (true, true) => Sent::Sent,
+                    (true, false) => Sent::No,
+                };
+            }
+            if !started {
                 return Sent::Full;
             }
         }
         let (proc_id, line, request_id) = {
             let mut registry = self.lock();
             let Some(entry) = registry.sessions.get_mut(id) else { return Sent::No };
-            if entry.phase != Phase::Ready {
-                return Sent::No;
-            }
-            let Some(acp_id) = entry.acp.clone() else { return Sent::No };
-            let Some(conn) = entry.conn.as_mut() else { return Sent::No };
-            let Some(proc_id) = conn.proc_id.clone() else { return Sent::No };
-            conn.next_id += 1;
-            let request_id = conn.next_id;
-            conn.pending.insert(request_id, Pending { kind: Waiting::Prompt, done: None });
-            let params = json!({ "sessionId": acp_id, "prompt": [{ "type": "text", "text": text }] });
-            update(self, id, entry, json!({ "type": "prompt", "text": text }));
-            set_state(self, id, entry, Phase::Busy, json!({}));
-            (proc_id, acp::request(request_id, "session/prompt", params), request_id)
+            let Some(started) = self.start_turn(id, entry, text) else { return Sent::No };
+            started
         };
-        if let Err(reason) = self.procs.write(&proc_id, &line) {
-            let mut registry = self.lock();
-            if let Some(entry) = registry.sessions.get_mut(id) {
-                if entry.conn.as_mut().and_then(|c| c.pending.remove(&request_id)).is_some() {
-                    self.prompt_failed(id, entry, &json!({ "message": reason }));
+        self.write_prompt(id, &proc_id, &line, request_id);
+        Sent::Sent
+    }
+
+    /// Begin a person's turn on a ready session: what to write, and where.
+    fn start_turn(&self, id: &str, entry: &mut Entry, text: &str) -> Option<(String, String, u64)> {
+        if entry.phase != Phase::Ready {
+            return None;
+        }
+        let acp_id = entry.acp.clone()?;
+        let conn = entry.conn.as_mut()?;
+        let proc_id = conn.proc_id.clone()?;
+        conn.next_id += 1;
+        let request_id = conn.next_id;
+        conn.pending.insert(request_id, Pending { kind: Waiting::Prompt, done: None });
+        let params = json!({ "sessionId": acp_id, "prompt": [{ "type": "text", "text": text }] });
+        // A person's prompt starts a new chain, named at its first message.
+        entry.turn = Some(messaging::Turn::default());
+        update(self, id, entry, json!({ "type": "prompt", "text": text }));
+        set_state(self, id, entry, Phase::Busy, json!({}));
+        Some((proc_id, acp::request(request_id, "session/prompt", params), request_id))
+    }
+
+    fn write_prompt(&self, id: &str, proc_id: &str, line: &str, request_id: u64) {
+        if let Err(reason) = self.procs.write(proc_id, line) {
+            {
+                let mut registry = self.lock();
+                if let Some(entry) = registry.sessions.get_mut(id) {
+                    if entry.conn.as_mut().and_then(|c| c.pending.remove(&request_id)).is_some() {
+                        self.prompt_failed(id, entry, &json!({ "message": reason }));
+                    }
                 }
             }
+            self.after_change(id);
         }
-        Sent::Sent
     }
 
     /// Answer the open permission request with one of its own options.
@@ -756,6 +977,9 @@ impl Hub {
     pub fn cancel(&self, id: &str) {
         let (proc_id, lines) = {
             let mut registry = self.lock();
+            // Calls this session is blocked in end with the turn.
+            self.drop_sent_by(&mut registry, id, false);
+            self.changed(&mut registry);
             let Some(entry) = registry.sessions.get_mut(id) else { return };
             let Some(proc_id) = entry.proc_id().map(str::to_string) else { return };
             let mut lines: Vec<String> = self.cancel_permission(id, entry).into_iter().collect();
@@ -773,6 +997,7 @@ impl Hub {
     pub fn close(&self, id: &str) {
         let (proc_id, lines) = {
             let mut registry = self.lock();
+            self.drop_sent_by(&mut registry, id, true);
             let Some(entry) = registry.sessions.get_mut(id) else { return };
             let proc_id = entry.proc_id().map(str::to_string);
             let busy = entry.phase == Phase::Busy;
@@ -794,14 +1019,17 @@ impl Hub {
             }
             self.procs.close(&proc_id);
         }
+        self.after_change(id);
     }
 
     /// Forget the session and its log.
     pub fn delete(&self, id: &str) {
         let proc_id = {
             let mut registry = self.lock();
+            self.forget(&mut registry, id);
             let proc_id = registry.sessions.remove(id).and_then(|e| e.conn).and_then(|c| c.proc_id);
             self.bus.delete(id);
+            self.changed(&mut registry);
             proc_id
         };
         if let Some(proc_id) = proc_id {

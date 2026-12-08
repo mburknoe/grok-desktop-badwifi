@@ -18,6 +18,19 @@ mod usage;
 
 use tauri::{Manager, RunEvent};
 
+/// `--mcp-shim <endpoint>`: relay MCP on stdio to the running app (F-042).
+/// Returns the exit code when the arguments asked for that, so no window opens.
+pub fn mcp_shim() -> Option<i32> {
+    let mut args = std::env::args().skip(1);
+    if args.next()? != "--mcp-shim" {
+        return None;
+    }
+    let target = args.next().unwrap_or_default();
+    let token = std::env::var(hub::http::TOKEN_ENV).unwrap_or_default();
+    let input = std::io::stdin().lock();
+    Some(i32::from(hub::http::shim(&target, &token, input, std::io::stdout()).is_err()))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -35,6 +48,13 @@ pub fn run() {
             hub::commands::session_delete,
             hub::commands::permission_answer,
             hub::commands::hub_subscribe,
+            hub::commands::chain_stop,
+            hub::commands::chain_continue,
+            hub::commands::chain_stop_all,
+            hub::commands::messaging_state,
+            hub::commands::messaging_set,
+            hub::commands::messaging_answer,
+            hub::commands::messaging_revoke,
             hub::commands::terminal_store_load,
             terminal::terminal_store_save,
             terminal::terminal_default_cwd,
