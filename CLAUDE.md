@@ -14,6 +14,21 @@ You are the architect and implementer for this unofficial Tauri 2 + Svelte app (
 4. Fast-forward merge the feature branch to `main`, then make a docs commit that marks the feature done in `FEATURES.md`. CI (`build.yml` on GitHub-hosted `ubuntu-latest` and `windows-latest`) must pass before you treat it as done.
 5. Before marking done: pull, run the app, and spot-check against the feature text, DESIGN.md, and the target mockups.
 
+## Devboard (live status board)
+
+Devboard at http://10.2.2.32:8765 mirrors every feature as a card (project `grok-desktop`, title starts with the F-id). Keep updating `FEATURES.md` as before, and also post to Devboard. Run these on gpu1. The token is read from a file; never print, echo, log or commit it.
+
+```sh
+export DEVBOARD_URL=http://10.2.2.32:8765 DEVBOARD_TOKEN="$(cat ~/devboard-data/token)" DEVBOARD_ACTOR=claude-f0xx   # your feature, e.g. claude-f040
+cd ~/repos/devboard
+python3 board.py list --project grok-desktop                       # find your card number (title F-0xx)
+python3 board.py update <card> "what I did / what is next"          # progress note: post when you start, at milestones, and when blocked
+python3 board.py ask <card> "question for Mike or Archi"            # blocked: moves the card to Waiting on Reply
+python3 board.py submit <card> "what was done (20+ chars)" --verified "tests and checks run" --not-verified none -r <branch-or-commit>   # finished: moves to Review
+```
+
+Cards for F-040, F-045 and F-046 are already claimed as `claude-f040`, `claude-f045` and `claude-f046`; use that exact `DEVBOARD_ACTOR`. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
+
 ## Releases
 
 Current version is `1.0.0-alpha.2`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
