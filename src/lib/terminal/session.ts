@@ -54,6 +54,35 @@ export function wasContinued(blocks: readonly Block[]): boolean {
   return blocks.some(isContinuation);
 }
 
+/** The header the hub puts in front of another session's message (F-042). */
+const MESSAGE_HEADER =
+  /^\[Message from "([^"]*)" \([^)]*\) via Grok Desktop · chain \S+ · hop \d+\/\d+\. Your final answer this turn goes back to the sender\.\]\s*/;
+
+const startsTurn = (block: Block) => block.kind === "user" || (block.kind === "peer" && block.dir === "in");
+
+/**
+ * The agent replays another session's message as a user prompt: give it its chip
+ * back. Chips for what this session sent are the app's own, so the agent never
+ * replays them; each goes back at the end of the turn it was in.
+ */
+function withPeers(saved: Block[], replayed: Block[]): Block[] {
+  const out: Block[] = replayed.map((block) => {
+    const found = block.kind === "user" ? MESSAGE_HEADER.exec(block.text) : null;
+    if (!found || block.kind !== "user") return block;
+    return { key: block.key, kind: "peer", dir: "in", name: found[1], text: block.text.slice(found[0].length) };
+  });
+  let turn = 0;
+  for (const block of saved) {
+    if (startsTurn(block)) turn += 1;
+    if (block.kind !== "peer" || block.dir === "in") continue;
+    let seen = 0;
+    let at = out.findIndex((other) => startsTurn(other) && ++seen > turn);
+    if (at < 0) at = out.length;
+    out.splice(at, 0, block);
+  }
+  return out;
+}
+
 /**
  * Transcript after `session/load`. The agent replays only its own session, so
  * anything saved before the last "Continued" line is kept in front of it.
@@ -64,7 +93,7 @@ export function mergeReplay(saved: Block[], replayed: Block[]): Block[] {
   saved.forEach((block, index) => {
     if (isContinuation(block)) cut = index + 1;
   });
-  return [...saved.slice(0, cut), ...replayed];
+  return [...saved.slice(0, cut), ...withPeers(saved.slice(cut), replayed)];
 }
 
 export function isBlock(value: unknown): value is Block {

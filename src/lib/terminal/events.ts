@@ -33,6 +33,25 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
     if (data.state === "starting") replays.delete(session.id);
     return same;
   }
+  const add = (dir: "out" | "reply" | "denied", who: unknown, text: unknown): Applied => {
+    const name = (who as { name?: unknown } | undefined)?.name;
+    if (typeof name !== "string" || typeof text !== "string") return same;
+    const keys = session.keys + 1;
+    const block: Block = { key: `p${keys}`, kind: "peer", dir, name, text };
+    return { session: { ...session, keys, blocks: [...session.blocks, block] }, usage: null };
+  };
+  // F-042. The target's own view of a message is its "prompt" update.
+  if (event.kind === "message.delivered") {
+    const from = data.from as { id?: unknown } | undefined;
+    return from?.id === session.id ? add("out", data.to, data.text) : same;
+  }
+  if (event.kind === "message.replied") return add("reply", data.from, data.reply || "(no text)");
+  if (event.kind === "message.denied") return add("denied", data.to, data.reason);
+  if (event.kind === "chain.stopped") {
+    const keys = session.keys + 1;
+    const block: Block = { key: `p${keys}`, kind: "status", text: "You stopped the agents' conversation." };
+    return { session: { ...session, keys, blocks: [...session.blocks, block] }, usage: null };
+  }
   if (event.kind !== "session.update") return same;
   const change = (partial: Partial<Session>, usage: UsageSnapshot | null = null): Applied => {
     const next = { ...session, ...partial };
@@ -49,6 +68,10 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
         replays.set(session.id, { blocks: reduced.blocks, keys: held.keys });
         return change(reduced.title && !keepTitle ? { title: reduced.title } : {}, reduced.usage);
       }
+      // An agent that echoes the prompt back would show another session's message twice.
+      const last = session.blocks[session.blocks.length - 1];
+      const echo = (data.update as { sessionUpdate?: unknown } | undefined)?.sessionUpdate === "user_message_chunk";
+      if (echo && last?.kind === "peer" && last.dir === "in") return same;
       const keys = { n: session.keys };
       const reduced = reduceUpdate(session.blocks, data.update, keys);
       const partial: Partial<Session> = { blocks: reduced.blocks, keys: keys.n };
@@ -65,7 +88,12 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
       if (typeof data.text !== "string") return same;
       const title = session.title === DEFAULT_TITLE ? titleFrom(data.text) : session.title;
       const keys = session.keys + 1;
-      return change({ title, keys, blocks: [...session.blocks, { key: `u${keys}`, kind: "user", text: data.text }] });
+      const name = (data.from as { name?: unknown } | undefined)?.name;
+      const block: Block =
+        typeof name === "string"
+          ? { key: `u${keys}`, kind: "peer", dir: "in", name, text: data.text }
+          : { key: `u${keys}`, kind: "user", text: data.text };
+      return change({ title, keys, blocks: [...session.blocks, block] });
     }
     case "continued": {
       const last = session.blocks[session.blocks.length - 1];

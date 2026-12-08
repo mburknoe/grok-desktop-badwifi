@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentBadge from "../components/AgentBadge.svelte";
   import AgentMenu from "../components/AgentMenu.svelte";
+  import AskPrompt from "../components/AskPrompt.svelte";
   import AppMark from "../components/AppMark.svelte";
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
@@ -8,12 +9,16 @@
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { hideAgentTags } from "../lib/markdown";
+  import type { Ask } from "../lib/terminal/messaging";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
   let {
     session,
     name = "",
     permission = null,
+    asks = [],
+    queued = 0,
+    held = false,
     onsend,
     onstop,
     onend,
@@ -27,6 +32,12 @@
     session: Session | null;
     name?: string;
     permission?: PermissionAsk | null;
+    /** Other sessions asking to message or read this one. */
+    asks?: Ask[];
+    /** Agent messages waiting for this session. */
+    queued?: number;
+    /** A prompt of yours is already waiting ahead of them. */
+    held?: boolean;
     onsend: (text: string) => Promise<boolean> | boolean;
     onstop: () => void;
     onend: () => void;
@@ -49,9 +60,11 @@
   const agentLabel = $derived(info?.name ?? agentName(agentId));
   // Say up front when the agent is missing, not only after the first Send.
   const missing = $derived(!!info && !info.found);
+  // While agent messages wait, you can still type: your prompt goes ahead of them.
+  const jumping = $derived(session?.phase === "busy" && queued > 0 && !held);
   const locked = $derived(
     !session ||
-      (session.phase === "draft" && missing) || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || session.phase === "busy",
+      (session.phase === "draft" && missing) || session.phase === "readonly" || session.phase === "ended" || session.phase === "starting" || (session.phase === "busy" && !jumping),
   );
   let picker = $state<{ x: number; y: number } | null>(null);
   let pickButton = $state<HTMLButtonElement>();
@@ -75,6 +88,7 @@
     session?.blocks.length;
     session?.note;
     permission?.rpcId;
+    asks.length;
     void tick().then(() => {
       if (scroller) scroller.scrollTop = scroller.scrollHeight;
     });
@@ -178,6 +192,19 @@
               <header>Plan</header>
               <pre>{block.text}</pre>
             </article>
+          {:else if block.kind === "peer"}
+            <div class="peer" data-dir={block.dir}>
+              <span class="chip">
+                <Icon name="link" size={12} />
+                {block.dir === "out" ? "to" : block.dir === "denied" ? "not delivered to" : block.dir === "reply" ? "reply from" : "from"}
+                {block.name}
+              </span>
+              {#if block.dir === "reply"}
+                <div class="agent"><Markdown text={block.text} /></div>
+              {:else}
+                <p class="user">{block.text}</p>
+              {/if}
+            </div>
           {:else if block.kind === "tool"}
             <ToolCallCard tool={block.tool} />
           {:else}
@@ -202,6 +229,14 @@
             <button type="button" class="ghost" onclick={session.acpSessionId ? onresume : oncontinue}>Resume</button>
           </div>
         {/if}
+        {#each asks as ask (ask.id)}
+          <article class="tool ask"><AskPrompt {ask} /></article>
+        {/each}
+        {#if held}
+          <p class="status">Your prompt is next, ahead of {queued} queued {queued === 1 ? "message" : "messages"}.</p>
+        {:else if queued > 0}
+          <p class="status">{queued} {queued === 1 ? "message" : "messages"} from other sessions waiting.</p>
+        {/if}
         {#if permission}
           <article class="tool ask">
             <header>Permission</header>
@@ -223,7 +258,7 @@
       <textarea
         id="gd-terminal-composer"
         rows="1"
-        placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : "Send a prompt"}
+        placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : jumping ? "Your prompt goes ahead of the queued messages" : "Send a prompt"}
         bind:value={draft}
         disabled={locked}
         onkeydown={onKey}
@@ -275,6 +310,14 @@
   .thought summary:hover { color: var(--ink-secondary); }
   .thought summary:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .thought-body { margin: 6px 0 0 4px; padding-left: 12px; border-left: 1px solid var(--border); }
+  .peer { margin: 0 0 16px; }
+  .peer p, .peer .agent { margin: 6px 0 0; }
+  .peer[data-dir="out"] p, .peer[data-dir="denied"] p { color: var(--ink-secondary); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+    border: 1px solid var(--border-strong); border-radius: 10px;
+    font-size: 12px; line-height: 16px; font-weight: 525; color: var(--ink-secondary);
+  }
   .resume { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
   .resume .status { margin: 0; }
   .status { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); }

@@ -76,6 +76,7 @@ pub fn key_from_gdk(keyval: u32) -> Option<String> {
         0xff08 => "Backspace",
         0xffff => "Delete",
         0x02c | 0x03c => ",",
+        0x02e | 0x03e | 0xffae => ".",
         0x02f | 0x03f | 0xffaf => "/",
         0x03d | 0x02b | 0xffab => "=",
         0x02d | 0x05f | 0xffad => "-",
@@ -113,6 +114,7 @@ pub fn key_from_vk(vk: u32) -> Option<String> {
         0x08 => "Backspace",
         0x2e => "Delete",
         0xbc => ",",
+        0xbe | 0x6e => ".",
         0xbf | 0x6f => "/",
         0xbb | 0x6b => "=",
         0xbd | 0x6d => "-",
@@ -300,6 +302,8 @@ mod tests {
         assert_eq!(key_from_vk(0xbc).as_deref(), Some(","));
         assert_eq!(key_from_gdk(0x03a).as_deref(), Some(";"));
         assert_eq!(key_from_gdk(0x03f).as_deref(), Some("/"));
+        // Ctrl+Shift+. arrives as ">".
+        assert_eq!(key_from_gdk(0x03e).as_deref(), Some("."));
         assert_eq!(key_from_gdk(0x02b).as_deref(), Some("="));
         assert_eq!(key_from_vk(0xbd).as_deref(), Some("-"));
         assert_eq!(key_from_vk(0xba).as_deref(), Some(";"));

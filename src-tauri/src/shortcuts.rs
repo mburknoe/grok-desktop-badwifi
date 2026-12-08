@@ -61,7 +61,7 @@ fn canonical_key(token: &str) -> Option<String> {
         if c.is_ascii_alphabetic() {
             return Some(c.to_ascii_uppercase().to_string());
         }
-        if c.is_ascii_digit() || matches!(c, ',' | '/' | '=' | '-' | ';') {
+        if c.is_ascii_digit() || matches!(c, ',' | '.' | '/' | '=' | '-' | ';') {
             return Some(c.to_string());
         }
     }
@@ -79,6 +79,7 @@ fn canonical_key(token: &str) -> Option<String> {
         "tab" => "Tab",
         "comma" => ",",
         "slash" => "/",
+        "period" => ".",
         "equal" | "equals" => "=",
         "minus" => "-",
         "semicolon" => ";",
@@ -161,7 +162,7 @@ fn split<'a>(chord: &'a str) -> (Vec<&'a str>, &'a str) {
 fn is_typing_key(key: &str) -> bool {
     let c = key.chars().next();
     match c {
-        Some(ch) if key.len() == 1 && (ch.is_ascii_alphanumeric() || matches!(ch, ',' | '/' | '=' | '-' | ';')) => true,
+        Some(ch) if key.len() == 1 && (ch.is_ascii_alphanumeric() || matches!(ch, ',' | '.' | '/' | '=' | '-' | ';')) => true,
         _ => matches!(key, "Space" | "Backspace" | "Delete"),
     }
 }

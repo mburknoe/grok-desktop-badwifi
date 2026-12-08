@@ -3,7 +3,7 @@ import { APP_ICONS } from "../appIcon";
 import type { Action } from "../shortcuts";
 import { BUILTINS } from "../theme";
 import { USAGE_MODES } from "../usage/prefs";
-import { MESSAGING_LIVE, SETTINGS_PAGES, pageLabel, type PageId } from "./pages";
+import { SETTINGS_PAGES, pageLabel, type PageId } from "./pages";
 
 export interface Entry {
   /** Matches data-setting (outline) and data-title (underline) in the page. */
@@ -16,7 +16,6 @@ export interface Entry {
   desc?: string;
   /** Outlined instead when `id` is not on screen (Max width outside Full width). */
   fallback?: string;
-  later?: boolean;
 }
 
 export interface IndexSources {
@@ -36,7 +35,6 @@ const PAGE_HINTS: Partial<Record<PageId, string>> = {
 };
 
 export function buildIndex(sources: IndexSources): Entry[] {
-  const later = !MESSAGING_LIVE;
   const entries: Entry[] = [
     {
       id: "appearance.icon",
@@ -123,7 +121,6 @@ export function buildIndex(sources: IndexSources): Entry[] {
       section: "Sessions talking to each other",
       title: "Let sessions message each other",
       desc: "Each first contact between two sessions still asks you.",
-      later,
     },
     {
       id: "terminal.hops",
@@ -131,7 +128,6 @@ export function buildIndex(sources: IndexSources): Entry[] {
       section: "Sessions talking to each other",
       title: "Hop limit",
       desc: "Messages agents may exchange in one chain before it pauses. 1–32, default 8.",
-      later,
     },
     {
       id: "scheduled.pause",

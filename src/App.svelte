@@ -16,6 +16,8 @@
   import { reloadChat } from "./lib/chatLoad";
   import { applyZoom, copyLast, loadZoom, stepZoom, zoomLabel } from "./lib/chatTools";
   import FindBar from "./components/FindBar.svelte";
+  import HubBar from "./components/HubBar.svelte";
+  import { messaging, stopAll, watchMessaging } from "./lib/terminal/messaging";
   import { historySnapshot, openBot } from "./lib/history/runtime";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
@@ -52,6 +54,7 @@
   let orgItems = $state(orgSnapshot().items);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
+  let talk = $state(messaging());
   let findOpen = $state(false);
   let findTarget = $state<"chat" | "app">("chat");
   let findBar = $state<{ focus: () => void } | null>(null);
@@ -105,12 +108,14 @@
     const stopOrg = watchOrg(() => {
       orgItems = orgSnapshot().items;
     });
+    const stopTalk = watchMessaging(() => (talk = messaging()));
     void initTerminal();
     if (zoom !== 1) void applyZoom(zoom);
     return () => {
       stop();
       stopOrg();
       stopUsage();
+      stopTalk();
     };
   });
 
@@ -379,6 +384,10 @@
       toggleUsage();
       return;
     }
+    if (id === "hub.stopAll") {
+      void stopAll();
+      return;
+    }
     if (id === "schedule.pause") {
       void toggleScheduledPause();
       return;
@@ -416,6 +425,7 @@
     {#if usage === "pill"}
       <div class="titlestrip"><UsageMeter variant="pill" /></div>
     {/if}
+    <HubBar />
     {#if findOpen}
       <FindBar bind:this={findBar} target={findTarget} onclose={() => (findOpen = false)} />
     {/if}
@@ -428,6 +438,9 @@
         session={active}
         name={activeName}
         permission={active ? permissions[active.id] ?? null : null}
+        asks={talk.asks.filter((ask) => ask.to.id === active?.id)}
+        queued={active ? talk.queued[active.id] ?? 0 : 0}
+        held={active ? talk.next.includes(active.id) : false}
         onsend={(text) => (active ? sendPrompt(active.id, text) : false)}
         onstop={() => active && stopTurn(active.id)}
         onend={() => active && void endSession(active.id)}

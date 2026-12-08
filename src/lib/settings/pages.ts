@@ -14,9 +14,6 @@ export const SETTINGS_PAGES = [
 
 export type PageId = (typeof SETTINGS_PAGES)[number]["id"];
 
-/** F-042 (sessions talking to each other). False shows it inert, marked "Coming later". */
-export const MESSAGING_LIVE: boolean = false;
-
 const DEFAULT_PAGE: PageId = "appearance";
 const KEY = "grok-desktop.settings-page";
 const EVENT = "gd-settings-page";

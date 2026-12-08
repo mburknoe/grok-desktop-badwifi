@@ -11,7 +11,7 @@
   import ChatSettings from "../components/ChatSettings.svelte";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import Icon from "../components/Icon.svelte";
-  import MessagingPreview from "../components/MessagingPreview.svelte";
+  import MessagingSettings from "../components/MessagingSettings.svelte";
   import PluginSettings from "../components/PluginSettings.svelte";
   import ScheduleSettings from "../components/ScheduleSettings.svelte";
   import ShortcutSettings from "../components/ShortcutSettings.svelte";
@@ -321,7 +321,6 @@
           >
             <span class="rt">
               <span>{#each markParts(entry.title, query) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
-              {#if entry.later}<span class="later">Coming later</span>{/if}
             </span>
             <span class="rc">{crumb(entry)}</span>
           </li>
@@ -386,7 +385,7 @@
             {:else if item.id === "terminal"}
               <TerminalSettings />
               <AgentsSettings active={shown === "terminal"} />
-              <MessagingPreview />
+              <MessagingSettings />
             {:else if item.id === "scheduled"}
               <ScheduleSettings />
             {:else if item.id === "shortcuts"}
@@ -471,10 +470,6 @@
   .rt { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
   .results li[aria-selected="true"] .rt { font-weight: 525; }
   .rc { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
-  .later {
-    flex: none; height: 18px; padding: 0 6px; border: 1px dashed var(--border-strong); border-radius: 9px;
-    font-size: 11px; line-height: 16px; font-weight: 525; color: var(--ink-tertiary); white-space: nowrap;
-  }
   mark {
     background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px;
     text-underline-offset: 3px; text-decoration-color: var(--ink-secondary);

@@ -44,6 +44,7 @@ export const ACTIONS: readonly Action[] = [
   { id: "terminal.next", label: "Next Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageDown" },
   { id: "terminal.prev", label: "Previous Terminal session", group: "Terminal", scope: "global", def: "Ctrl+PageUp" },
   { id: "terminal.focus", label: "Focus Terminal composer", group: "Terminal", scope: "global", def: "Ctrl+Shift+L" },
+  { id: "hub.stopAll", label: "Stop all agent chains", group: "Terminal", scope: "global", def: "Ctrl+Shift+." },
   { id: "schedule.pause", label: "Pause all scheduled tasks", group: "Terminal", scope: "global", def: "Ctrl+Shift+S" },
   { id: "theme.cycle", label: "Cycle theme", group: "View", scope: "global", def: "Ctrl+Shift+Y" },
   { id: "usage.toggle", label: "Hide or show usage", group: "View", scope: "global", def: "Ctrl+Shift+U" },
@@ -73,10 +74,10 @@ export function allActions(): readonly Action[] {
 }
 
 const NAV_KEYS = new Set(["Escape", "Tab", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-const TYPING_EXTRA = new Set([",", "/", "=", "-", ";", "Space", "Backspace", "Delete"]);
-const PUNCT = new Set([",", "/", "=", "-", ";"]);
+const TYPING_EXTRA = new Set([",", ".", "/", "=", "-", ";", "Space", "Backspace", "Delete"]);
+const PUNCT = new Set([",", ".", "/", "=", "-", ";"]);
 /** Shifted US punctuation back to its key, so Ctrl+Shift+; is not Ctrl+Shift+:. */
-const UNSHIFT: Record<string, string> = { "?": "/", "+": "=", _: "-", ":": ";", "<": "," };
+const UNSHIFT: Record<string, string> = { "?": "/", "+": "=", _: "-", ":": ";", "<": ",", ">": "." };
 const CLIP: Record<string, string> = {
   Escape: "Esc",
   ArrowUp: "Up",
@@ -111,6 +112,7 @@ const KEY_ALIAS: Record<string, string> = {
   comma: ",",
   ",": ",",
   slash: "/",
+  period: ".",
   equal: "=",
   equals: "=",
   minus: "-",

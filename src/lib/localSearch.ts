@@ -7,7 +7,7 @@ const MAX_TEXT = 200_000;
 export function transcriptText(blocks: readonly Block[]): string {
   let out = "";
   for (const block of blocks) {
-    if (block.kind !== "user" && block.kind !== "agent") continue;
+    if (block.kind !== "user" && block.kind !== "agent" && block.kind !== "peer") continue;
     out += `${block.text}\n`;
     if (out.length >= MAX_TEXT) break;
   }

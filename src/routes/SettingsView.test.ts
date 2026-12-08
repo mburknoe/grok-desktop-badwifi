@@ -130,15 +130,15 @@ describe("SettingsView", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Terminal & Agents" }));
   });
 
-  it("keeps the Coming later controls inert", async () => {
+  it("has live session messaging controls", async () => {
     open("#settings/terminal");
     await flush();
-    expect(screen.getAllByText("Coming later")).toHaveLength(1);
+    expect(screen.queryByText("Coming later")).toBeNull();
     const controls = [
       screen.getByRole("switch", { name: "Let sessions message each other" }),
       screen.getByRole("button", { name: "Raise hop limit" }),
     ];
-    for (const control of controls) expect((control as HTMLButtonElement).disabled).toBe(true);
+    for (const control of controls) expect((control as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("has a place on the page for every indexed setting", async () => {

@@ -17,6 +17,7 @@
     type TreeModel,
   } from "../lib/sidebarNav";
   import { loadSections, saveSections } from "../lib/sidebarSections";
+  import { linked, messaging, revoke, watchMessaging } from "../lib/terminal/messaging";
   import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
   import { terminalRefs } from "../lib/terminal/session";
   import { transcriptMatcher } from "../lib/localSearch";
@@ -100,6 +101,10 @@
   let root = $state<HTMLElement | null>(null);
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
   let agentOf = $state<Record<string, string>>({});
+  // F-042: who is in a chain, what is queued, and what can be revoked.
+  let talk = $state(messaging());
+  const inChain = $derived(linked(talk));
+  onMount(() => watchMessaging(() => (talk = messaging())));
   let agents = $state(agentsSnapshot());
   /** Where the New session agent menu is open. */
   let picker = $state<{ x: number; y: number } | null>(null);
@@ -735,6 +740,9 @@
         <button type="button" role="menuitem" onclick={() => { moveItem(menuItem.id, null); menu = null; }}>No folder</button>
       {/if}
       <button type="button" role="menuitem" onclick={startNewFolder}>New folder</button>
+      {#if menuItem.kind === "terminal" && talk.revocable.includes(menuItem.id)}
+        <button type="button" role="menuitem" onclick={() => { void revoke(menuItem.id); menu = null; }}>Revoke message permissions</button>
+      {/if}
       {#if menuItem.kind === "terminal"}
         <button type="button" role="menuitem" class="danger" onclick={() => removeSession(menuItem.id)}>
           {confirmDelete === menuItem.id ? "Delete transcript?" : "Delete"}
@@ -796,6 +804,8 @@
         <span class="title">{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
         {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
         {#if item.kind === "terminal" && row.section !== "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
+        {#if inChain.has(item.id)}<span class="pin link" role="img" aria-label="Talking with another session"><Icon name="link" size={14} /></span>{/if}
+        {#if talk.queued[item.id]}<span class="kind queued">{talk.queued[item.id]} queued</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
       {/if}

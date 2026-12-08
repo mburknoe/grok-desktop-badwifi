@@ -49,7 +49,9 @@ export interface ToolCard {
 
 export type Block =
   | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string }
-  | { key: string; kind: "tool"; tool: ToolCard };
+  | { key: string; kind: "tool"; tool: ToolCard }
+  /** Another session (F-042): its message to this one, ours to it, its reply, or a refusal. */
+  | { key: string; kind: "peer"; text: string; dir: "in" | "out" | "reply" | "denied"; name: string };
 
 export interface PermissionOption {
   optionId: string;
