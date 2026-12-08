@@ -405,9 +405,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-046 Sidebar bots stay during conversation switch
-- **Status**: review
+- **Status**: done
 - **Owner**: Claude Code (Herdr worker)
 - **Desc**: Switching conversations never blanks or reloads the sidebar, and bots, pins and history stay visible and update in place.
 - **Human**: Mike (t122u): "When switching conversations, the side bar appears to reload, the bots go away for a minute and return."
 - **Architect**: Task: `tasks/F-046.md`. Branch `f046-sidebar-steady`. Seen in v1.0.0-alpha.3 (74effdc). Closely related to F-033, which was supposed to keep the last good list through page loads, cache it for an instant start, and keep bots in place.
+- **Architect review**: 2026-12-07, passed at `d414ec2` (rebased on main `338840c`): cause confirmed, a partial bot read replaced the whole roster and button-only bots were dropped by reads with no bots. Headless Chrome with stubbed data, 12 conversation switches: fixed build kept all bots, pins and chats (linked and button-only bots); main lost bots on partial and no-bot reads. One pull of each kind per switch. F-033 cache kept. Tests added (npm 137, cargo 121) and CI Linux/Windows green (run 47993295653). Caveat: a bot deleted on grok.com can linger about 3 min. Mike to verify signed in on Windows.
 - **Updated**: 2026-12-07
