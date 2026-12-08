@@ -235,7 +235,7 @@ describe("empty sessions across a restart", () => {
     ["pinned", (org: typeof import("../org/runtime"), id: string) => org.pinItem(id, true), { pinned: true }],
   ])("%s empty session survives reload, and the next save keeps it", async (_name, mark, expected) => {
     const first = await launchWithSidebar();
-    await first.rt.newSession();
+    await first.rt.newSession({ placeholder: true });
     const id = active(first.rt).id;
     mark(first.org, id);
     await written();
@@ -251,9 +251,23 @@ describe("empty sessions across a restart", () => {
     }
   });
 
-  it("still drops an empty session nobody touched, with its row", async () => {
+  it("keeps an untouched session the user created, with its row, across two restarts", async () => {
     const first = await launchWithSidebar();
     await first.rt.newSession();
+    const id = active(first.rt).id;
+    await written();
+    for (let run = 0; run < 2; run += 1) {
+      const next = await launchWithSidebar();
+      await written();
+      expect(next.rt.snapshot().sessions).toMatchObject([{ id, userCreated: true }]);
+      expect(JSON.parse(shell.store).sessions).toMatchObject([{ id, userCreated: true }]);
+      expect(JSON.parse(shell.org).items).toMatchObject([{ id, kind: "terminal" }]);
+    }
+  });
+
+  it("still drops an untouched placeholder, with its row", async () => {
+    const first = await launchWithSidebar();
+    await first.rt.newSession({ placeholder: true });
     await written();
     const next = await launchWithSidebar();
     await written();
@@ -263,7 +277,7 @@ describe("empty sessions across a restart", () => {
 
   it("drops nothing and leaves organization.json alone when it cannot be read", async () => {
     const first = await launchWithSidebar();
-    await first.rt.newSession();
+    await first.rt.newSession({ placeholder: true });
     const id = active(first.rt).id;
     first.org.renameOrgItem(id, "My box");
     await written();

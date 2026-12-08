@@ -123,7 +123,7 @@
 
   function stepSession(dir: number) {
     if (sessions.length === 0) {
-      void newSession();
+      void newSession({ placeholder: true });
       return;
     }
     const current = sessions.findIndex((session) => session.id === activeId);
@@ -154,7 +154,7 @@
       view = "terminal";
       if (focus) {
         if (!activeId && sessions[0]) openSession(sessions[0].id);
-        else if (!activeId) await newSession();
+        else if (!activeId) await newSession({ placeholder: true });
         await focusComposer();
       }
       return;
@@ -357,7 +357,7 @@
     }
     if (id === "terminal.focus") {
       view = "terminal";
-      if (!activeId) await newSession();
+      if (!activeId) await newSession({ placeholder: true });
       await focusComposer();
       return;
     }

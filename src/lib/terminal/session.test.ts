@@ -26,6 +26,7 @@ function make(id: string, patch: Partial<Session> = {}): Session {
     usage: null,
     keys: 2,
     scheduled: false,
+    userCreated: false,
     ...patch,
   };
 }
@@ -74,6 +75,12 @@ describe("save and load", () => {
     const [fresh, old] = parseSessions(body, now).sessions;
     expect(fresh.blocks).toHaveLength(100);
     expect(old.blocks.length).toBeLessThan(100);
+  });
+
+  it("keeps an empty session the user created", () => {
+    const body = serializeSessions([make("mine", { blocks: [], acpSessionId: null, userCreated: true })], "mine");
+    expect(body).toContain('"userCreated":true');
+    expect(parseSessions(body, now).sessions).toMatchObject([{ id: "mine", userCreated: true, phase: "draft" }]);
   });
 
   it("refuses to read garbage rather than returning an empty list", () => {
