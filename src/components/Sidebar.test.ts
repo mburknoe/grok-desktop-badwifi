@@ -74,6 +74,39 @@ describe("sidebar", () => {
   });
 });
 
+describe("new session agent menu", () => {
+  // The chat WebView is drawn over everything right of the sidebar.
+  const fits = () => {
+    const menu = screen.getByRole("menu", { name: "New session with" });
+    expect(menu.style.left).toBe("8px");
+    expect(menu.style.width).toBe("min(300px, calc(var(--sidebar-width) - 16px))");
+  };
+
+  it("stays inside the sidebar from the arrow, right-click and the Menu key", async () => {
+    render(Sidebar, { collapsed: false, view: "chat" });
+    const arrow = screen.getByRole("button", { name: "Choose agent for new session" });
+    await fireEvent.click(arrow);
+    fits();
+    await fireEvent.click(arrow);
+    expect(screen.queryByRole("menu")).toBeNull();
+    const row = arrow.closest('[role="treeitem"]')!;
+    await fireEvent.contextMenu(row);
+    fits();
+    for (const key of [{ key: "ContextMenu" }, { key: "F10", shiftKey: true }]) {
+      await fireEvent.click(arrow);
+      expect(screen.queryByRole("menu")).toBeNull();
+      // False: the key was taken, so the webview's own menu does not open.
+      expect(await fireEvent.keyDown(row, key)).toBe(false);
+      fits();
+    }
+  });
+
+  it("has no control that opens it on the collapsed rail", () => {
+    render(Sidebar, { collapsed: true, view: "chat" });
+    expect(screen.queryByRole("button", { name: "Choose agent for new session" })).toBeNull();
+  });
+});
+
 describe("account row", () => {
   it("shows supplied display fields, and nothing personal without them", () => {
     render(AccountRow, { session: "signed-in", name: "Sample Person", email: "sample@example.com" });

@@ -457,7 +457,7 @@
     const rect = anchor.getBoundingClientRect();
     // Keep the whole list on screen even when the row sits low in the sidebar.
     const y = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 420));
-    picker = { x: Math.max(8, rect.left), y };
+    picker = { x: 8, y };
   }
 
   function closePicker(refocus: boolean) {
@@ -521,6 +521,11 @@
         }}
         onkeydown={(event) => {
           if (event.key === "Enter") event.preventDefault();
+          // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
+          if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+            event.preventDefault();
+            openPicker(event.currentTarget);
+          }
         }}
       >
         <span class="label" title={`New ${agentName(agents.default)} session`}>{row.label}</span>
@@ -692,6 +697,7 @@
   <AgentMenu
     x={picker.x}
     y={picker.y}
+    inSidebar
     onpick={(agent) => {
       picker = null;
       onactivate({ type: "new", agent }, true);

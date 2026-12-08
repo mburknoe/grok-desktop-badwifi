@@ -8,12 +8,15 @@
   let {
     x,
     y,
+    inSidebar = false,
     onpick,
     onsettings,
     onclose,
   }: {
     x: number;
     y: number;
+    /** The chat WebView covers everything right of the sidebar, so the menu must fit in it. */
+    inSidebar?: boolean;
     onpick: (agentId: string) => void;
     onsettings: () => void;
     /** `refocus`: closed from the keyboard, so focus should go back to the opener. */
@@ -79,6 +82,7 @@
   aria-label="New session with"
   style:left="{x}px"
   style:top="{y}px"
+  style:width={inSidebar ? "min(300px, calc(var(--sidebar-width) - 16px))" : "300px"}
   style:max-height="calc(100vh - {y}px - 8px)"
   onkeydown={onKey}
 >
@@ -103,7 +107,7 @@
 
 <style>
   .agentmenu {
-    position: fixed; z-index: 6; width: 300px; overflow-y: auto; box-sizing: border-box;
+    position: fixed; z-index: 6; overflow-y: auto; box-sizing: border-box;
     padding: 4px; background: var(--elevated); border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
   }
