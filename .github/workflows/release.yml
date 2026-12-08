@@ -110,10 +110,11 @@ jobs:
           releaseBody: |
             Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
 
-            What's new since alpha 1:
-            - Themed grok.com chat: the chat pane follows Grok Dark, Ayu Dark and Light, and switches live when you change theme (Ctrl+Shift+Y).
-            - Usage in the sidebar: a bar that becomes a ring when the sidebar is collapsed (the title-bar pill is still an option).
-            - Chrome polish, plus collapsible Bots, Projects and Chats sections.
+            What's new since alpha 2:
+            - Terminal sessions now persist across restarts and keep their names.
+            - Settings is split into separate pages with search that jumps straight to a setting.
+            - The Grok Bot usage segment is now violet.
+            - Friendlier signed-out history tooltip, and a collapsible Thinking block in Terminal.
 
             Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so in-app auto-update is not active: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
           releaseDraft: false
