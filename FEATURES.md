@@ -339,11 +339,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-038 In-app icon selection
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f038
 - **Desc**: Choose the app mark inside the app (Settings › Appearance › App icon) from the icon variants Mike made. The chosen mark is used in-app: sidebar header, About, empty-state logo and similar places. The system, window, taskbar and .exe icon stays fixed to the default.
 - **Human**: Mike, 2026-12-07: default is the bottom-left icon of sheet 1, an angular geometric G-like mark with a slash, dark background with gold outline and accents. Mike's upscaled 1024 master of the default is the solid-gold style. No live OS-level icon switching in v1.
-- **Architect**: Task: `tasks/F-038.md`. Depends on F-037 (Settings pages, done). Assets ready in `assets/icons/` (Dec 7): Mike's master as `default`, plus 7 variants from the sheets. Mockups: `docs/design/target/settings-pages/06-app-icon-appearance.png`, `07-app-icon-in-app.png`. Built on `f038-icon-picker`; CI needed before merge.
+- **Architect**: Task: `tasks/F-038.md`. Depends on F-037 (Settings pages, done). Assets ready in `assets/icons/` (Dec 7): Mike's master as `default`, plus 7 variants from the sheets. Mockups: `docs/design/target/settings-pages/06-app-icon-appearance.png`, `07-app-icon-in-app.png`.
+- **Architect review**: 2026-12-08, passed at `5edcad1` (on main `c31bb5e`, no rebase needed): OS icon regenerated from `assets/icons/default/icon.png` (fresh `npm ci`: gold G in .png/.ico; hash stamp rebuilds stale icons); Settings › Appearance App icon picker shows all 8 tiles, Default badged "OS icon", plus the "Shown in the app as" row; choice persisted (`grok-desktop.app-icon`) across an app restart; chosen mark in sidebar header, new About card, Terminal empty states and chat loading/offline placeholders; nothing injected into grok.com, no runtime OS icon change (title-bar icon stayed the gold G with Blue holo chosen); tests npm 147, cargo 121, CI Linux/Windows green (run 48006098596). Follow-ups: Minimalist and Silver marks are faint on light themes (asset, as supplied); About card has the repo address as text, no links.
 - **Updated**: 2026-12-08
 
 ## F-039 Stable alpha polish
