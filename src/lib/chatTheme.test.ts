@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { CHAT_COLORS, followChatTheme, readChatTheme } from "./chatTheme";
-import { applyTheme, setCustomThemes } from "./theme";
+import { BUILTINS, applyTheme, setCustomThemes } from "./theme";
 import script from "../../src-tauri/src/chat_theme.js?raw";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
@@ -26,6 +26,20 @@ describe("chat theme push", () => {
     expect(readChatTheme()?.scheme).toBe("light");
     root.dataset.theme = "ayu-dark";
     expect(readChatTheme()?.scheme).toBe("dark");
+  });
+
+  it("sends the right scheme for every pack theme", async () => {
+    const stop = followChatTheme();
+    const light = ["catppuccin-latte", "solarized-light", "github-light"];
+    for (const { id } of BUILTINS.slice(4)) {
+      vi.mocked(invoke).mockClear();
+      // jsdom has no tokens.css: paint the colors after the theme has cleared inline ones.
+      applyTheme(id);
+      paint();
+      expect(readChatTheme()?.scheme, id).toBe(light.includes(id) ? "light" : "dark");
+    }
+    await flush();
+    stop();
   });
 
   it("sends on theme change but not for a custom theme still loading", async () => {

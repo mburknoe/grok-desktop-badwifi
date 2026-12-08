@@ -12,9 +12,10 @@
     type UserTheme,
   } from "../lib/theme";
 
-  // Display order follows the target mockup (System first). The cycle order in
-  // BUILTINS is unchanged.
-  const ORDER = ["system", "dark", "light", "ayu-dark"] as const;
+  // The original four follow the target mockup (System first); the rest follow
+  // BUILTINS, which is also the cycle order.
+  const FIRST: readonly string[] = ["system", "dark", "light", "ayu-dark"];
+  const ORDER = [...FIRST, ...BUILTINS.map((theme) => theme.id).filter((id) => !FIRST.includes(id))];
   const COLUMNS = 3;
 
   type Card = { id: string; label: string; theme?: string; style?: string; note?: string };

@@ -49,11 +49,27 @@ export const TOKENS: readonly TokenDef[] = [
   { name: "--font-mono", kind: "font" },
 ];
 
+/**
+ * The original four first, then the F-045 pack: dark themes, then light ones.
+ * `scheme` is each palette's light/dark; System has none and follows the device.
+ */
 export const BUILTINS = [
-  { id: "dark", label: "Grok Dark" },
-  { id: "ayu-dark", label: "Ayu Dark" },
-  { id: "light", label: "Grok Light" },
-  { id: "system", label: "System" },
+  { id: "dark", label: "Grok Dark", scheme: "dark" },
+  { id: "ayu-dark", label: "Ayu Dark", scheme: "dark" },
+  { id: "light", label: "Grok Light", scheme: "light" },
+  { id: "system", label: "System", scheme: null },
+  { id: "dracula", label: "Dracula", scheme: "dark" },
+  { id: "nord", label: "Nord", scheme: "dark" },
+  { id: "catppuccin-mocha", label: "Catppuccin Mocha", scheme: "dark" },
+  { id: "tokyo-night", label: "Tokyo Night", scheme: "dark" },
+  { id: "gruvbox-dark", label: "Gruvbox Dark", scheme: "dark" },
+  { id: "one-dark", label: "One Dark", scheme: "dark" },
+  { id: "solarized-dark", label: "Solarized Dark", scheme: "dark" },
+  { id: "github-dark", label: "GitHub Dark", scheme: "dark" },
+  { id: "rose-pine", label: "Rosé Pine", scheme: "dark" },
+  { id: "catppuccin-latte", label: "Catppuccin Latte", scheme: "light" },
+  { id: "solarized-light", label: "Solarized Light", scheme: "light" },
+  { id: "github-light", label: "GitHub Light", scheme: "light" },
 ] as const;
 
 export type BuiltinId = (typeof BUILTINS)[number]["id"];
@@ -81,6 +97,11 @@ let watching = false;
 
 export function isBuiltin(id: string): id is BuiltinId {
   return BUILTIN_IDS.has(id);
+}
+
+/** Light or dark for a painted `data-theme` value (a built-in id, or a custom theme's base). */
+export function schemeOf(painted: string | undefined): "dark" | "light" {
+  return BUILTINS.find((theme) => theme.id === painted)?.scheme ?? "dark";
 }
 
 export function tokenKind(name: string): TokenKind | null {
@@ -270,7 +291,7 @@ function clearInline(element: HTMLElement): void {
   for (const token of TOKENS) element.style.removeProperty(token.name);
 }
 
-function paintBuiltin(element: HTMLElement, id: "dark" | "ayu-dark" | "light" | "system"): void {
+function paintBuiltin(element: HTMLElement, id: BuiltinId): void {
   clearInline(element);
   element.dataset.theme = id === "system" ? systemBase() : id;
 }

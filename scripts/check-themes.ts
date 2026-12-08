@@ -1,5 +1,6 @@
 // Token fallback, theme cycle, and the second validator. Run: node --experimental-strip-types scripts/check-themes.ts
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { acceptPlugins } from "../src/lib/plugins.ts";
 import {
   BUILTINS,
@@ -8,9 +9,11 @@ import {
   cycleIds,
   loadTheme,
   nextThemeId,
+  schemeOf,
   setCustomThemes,
   splitTokens,
   systemBase,
+  validColor,
   validateTheme,
 } from "../src/lib/theme.ts";
 
@@ -20,7 +23,28 @@ for (const required of ["--canvas", "--pane", "--elevated", "--ink", "--ink-seco
   assert.ok(names.includes(required), required);
 }
 assert.equal(TOKENS.filter((token) => token.kind === "font").length, 2);
-assert.deepEqual(BUILTINS.map((theme) => theme.id), ["dark", "ayu-dark", "light", "system"]);
+const IDS = [
+  "dark", "ayu-dark", "light", "system",
+  "dracula", "nord", "catppuccin-mocha", "tokyo-night", "gruvbox-dark", "one-dark", "solarized-dark", "github-dark", "rose-pine",
+  "catppuccin-latte", "solarized-light", "github-light",
+];
+assert.deepEqual(BUILTINS.map((theme) => theme.id), IDS);
+
+// Every built-in with a palette has one block in tokens.css, with every color token and a matching scheme.
+const css = readFileSync(new URL("../src/lib/tokens.css", import.meta.url), "utf8");
+const colorNames = TOKENS.filter((token) => token.kind === "color").map((token) => token.name);
+for (const { id, scheme } of BUILTINS) {
+  assert.equal(schemeOf(id), scheme ?? "dark", id);
+  if (id === "system") continue;
+  const block = css.split(`[data-theme="${id}"] {`)[1]?.split("}")[0];
+  assert.ok(block, id);
+  assert.ok(block.includes(`color-scheme: ${scheme};`), id);
+  const set = [...block.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)];
+  assert.deepEqual(set.map((m) => m[1]), colorNames, id);
+  for (const [, name, value] of set) assert.ok(validColor(value), `${id} ${name}`);
+  const result = validateTheme({ id, name: "Nope", base: "dark", tokens: {} });
+  assert.equal(result.ok ? "" : result.reason, "built-in id");
+}
 
 const partial = splitTokens(["--canvas", "--accent", "--nope", "--canvas"]);
 assert.deepEqual(partial.inline, ["--canvas", "--accent"]);
@@ -29,9 +53,12 @@ assert.ok(partial.fallback.includes("--font-ui"));
 assert.equal(partial.fallback.length, TOKENS.length - 2);
 assert.equal(splitTokens([]).fallback.length, TOKENS.length);
 
-assert.deepEqual(cycleIds(["dusk", "amber", "dark", "nope id"]), ["dark", "ayu-dark", "light", "system", "amber", "dusk"]);
+assert.deepEqual(cycleIds(["dusk", "amber", "dark", "nope id"]), [...IDS, "amber", "dusk"]);
 assert.equal(nextThemeId("light", ["dusk"]), "system");
-assert.equal(nextThemeId("system", ["dusk"]), "dusk");
+assert.equal(nextThemeId("system", ["dusk"]), "dracula");
+assert.equal(nextThemeId("rose-pine", []), "catppuccin-latte");
+assert.equal(nextThemeId("github-light", ["dusk"]), "dusk");
+assert.equal(nextThemeId("github-light", []), "dark");
 assert.equal(nextThemeId("dusk", ["dusk"]), "dark");
 assert.equal(nextThemeId("missing", []), "dark");
 

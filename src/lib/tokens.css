@@ -115,6 +115,442 @@
   --avatar-6: #e6b673;
 }
 
+/* Launch theme pack (F-045). Credits and licenses: THEME-CREDITS.md. */
+
+/* Dracula (F-045, MIT). Source: https://github.com/dracula/dracula-theme (spec palette)
+ * https://github.com/dracula/visual-studio-code (#343746, #21222c) */
+[data-theme="dracula"] {
+  color-scheme: dark;
+  --canvas: #282a36;
+  --pane: #343746;
+  --elevated: #21222c;
+  --ink: #f8f8f2;
+  --ink-secondary: rgba(248, 248, 242, 0.68);
+  --ink-tertiary: rgba(248, 248, 242, 0.48);
+  --border: #44475a;
+  --border-strong: #6272a4;
+  --accent: #bd93f9;
+  --danger: #ff5555;
+  --success: #50fa7b;
+  --warn: #f1fa8c;
+  --label-blue: #bd93f9;
+  --label-green: #50fa7b;
+  --label-amber: #f1fa8c;
+  --label-red: #ff5555;
+  --label-slate: #6272a4;
+  --label-sand: #f8f8f2;
+  --usage-build: #bd93f9;
+  --usage-chat: #50fa7b;
+  --usage-imagine: #ffb86c;
+  --usage-app: #8be9fd;
+  --usage-other: #6272a4;
+  --usage-bot: #ff79c6;
+  --usage-total: #f8f8f2;
+  --avatar-1: #50fa7b;
+  --avatar-2: #bd93f9;
+  --avatar-3: #f1fa8c;
+  --avatar-4: #ff5555;
+  --avatar-5: #8be9fd;
+  --avatar-6: #ff79c6;
+}
+
+/* Nord (F-045, MIT). Source: https://github.com/nordtheme/nord */
+[data-theme="nord"] {
+  color-scheme: dark;
+  --canvas: #2e3440;
+  --pane: #3b4252;
+  --elevated: #3b4252;
+  --ink: #eceff4;
+  --ink-secondary: #d8dee9;
+  --ink-tertiary: rgba(216, 222, 233, 0.55);
+  --border: #434c5e;
+  --border-strong: #4c566a;
+  --accent: #88c0d0;
+  --danger: #bf616a;
+  --success: #a3be8c;
+  --warn: #ebcb8b;
+  --label-blue: #81a1c1;
+  --label-green: #a3be8c;
+  --label-amber: #ebcb8b;
+  --label-red: #bf616a;
+  --label-slate: #4c566a;
+  --label-sand: #d8dee9;
+  --usage-build: #81a1c1;
+  --usage-chat: #a3be8c;
+  --usage-imagine: #d08770;
+  --usage-app: #8fbcbb;
+  --usage-other: rgba(216, 222, 233, 0.55);
+  --usage-bot: #b48ead;
+  --usage-total: #eceff4;
+  --avatar-1: #a3be8c;
+  --avatar-2: #81a1c1;
+  --avatar-3: #ebcb8b;
+  --avatar-4: #bf616a;
+  --avatar-5: #8fbcbb;
+  --avatar-6: #5e81ac;
+}
+
+/* Catppuccin Mocha (F-045, MIT). Source: https://github.com/catppuccin/palette (mocha) */
+[data-theme="catppuccin-mocha"] {
+  color-scheme: dark;
+  --canvas: #1e1e2e;
+  --pane: #313244;
+  --elevated: #181825;
+  --ink: #cdd6f4;
+  --ink-secondary: #a6adc8;
+  --ink-tertiary: #7f849c;
+  --border: #45475a;
+  --border-strong: #585b70;
+  --accent: #89b4fa;
+  --danger: #f38ba8;
+  --success: #a6e3a1;
+  --warn: #f9e2af;
+  --label-blue: #89b4fa;
+  --label-green: #a6e3a1;
+  --label-amber: #f9e2af;
+  --label-red: #f38ba8;
+  --label-slate: #585b70;
+  --label-sand: #f5e0dc;
+  --usage-build: #89b4fa;
+  --usage-chat: #a6e3a1;
+  --usage-imagine: #fab387;
+  --usage-app: #94e2d5;
+  --usage-other: #7f849c;
+  --usage-bot: #cba6f7;
+  --usage-total: #cdd6f4;
+  --avatar-1: #a6e3a1;
+  --avatar-2: #89b4fa;
+  --avatar-3: #f9e2af;
+  --avatar-4: #f38ba8;
+  --avatar-5: #94e2d5;
+  --avatar-6: #f5c2e7;
+}
+
+/* Tokyo Night (F-045, MIT). Source: https://github.com/enkia/tokyo-night-vscode-theme (Night; pane is the Storm background) */
+[data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --canvas: #1a1b26;
+  --pane: #24283b;
+  --elevated: #16161e;
+  --ink: #c0caf5;
+  --ink-secondary: #9aa5ce;
+  --ink-tertiary: #565f89;
+  --border: #292e42;
+  --border-strong: #414868;
+  --accent: #7aa2f7;
+  --danger: #f7768e;
+  --success: #9ece6a;
+  --warn: #e0af68;
+  --label-blue: #7aa2f7;
+  --label-green: #9ece6a;
+  --label-amber: #e0af68;
+  --label-red: #f7768e;
+  --label-slate: #414868;
+  --label-sand: #cfc9c2;
+  --usage-build: #7aa2f7;
+  --usage-chat: #9ece6a;
+  --usage-imagine: #ff9e64;
+  --usage-app: #73daca;
+  --usage-other: #565f89;
+  --usage-bot: #bb9af7;
+  --usage-total: #c0caf5;
+  --avatar-1: #9ece6a;
+  --avatar-2: #7aa2f7;
+  --avatar-3: #e0af68;
+  --avatar-4: #f7768e;
+  --avatar-5: #73daca;
+  --avatar-6: #7dcfff;
+}
+
+/* Gruvbox Dark (F-045, MIT). Source: https://github.com/morhetz/gruvbox (dark, medium contrast) */
+[data-theme="gruvbox-dark"] {
+  color-scheme: dark;
+  --canvas: #282828;
+  --pane: #3c3836;
+  --elevated: #1d2021;
+  --ink: #ebdbb2;
+  --ink-secondary: #bdae93;
+  --ink-tertiary: #928374;
+  --border: #504945;
+  --border-strong: #7c6f64;
+  --accent: #83a598;
+  --danger: #fb4934;
+  --success: #b8bb26;
+  --warn: #fabd2f;
+  --label-blue: #83a598;
+  --label-green: #b8bb26;
+  --label-amber: #fabd2f;
+  --label-red: #fb4934;
+  --label-slate: #7c6f64;
+  --label-sand: #ebdbb2;
+  --usage-build: #83a598;
+  --usage-chat: #b8bb26;
+  --usage-imagine: #fe8019;
+  --usage-app: #8ec07c;
+  --usage-other: #928374;
+  --usage-bot: #d3869b;
+  --usage-total: #ebdbb2;
+  --avatar-1: #b8bb26;
+  --avatar-2: #83a598;
+  --avatar-3: #fabd2f;
+  --avatar-4: #fb4934;
+  --avatar-5: #8ec07c;
+  --avatar-6: #d79921;
+}
+
+/* One Dark (F-045, MIT). Source: https://github.com/atom/one-dark-syntax
+ * https://github.com/atom/one-dark-ui (HSL values as hex) */
+[data-theme="one-dark"] {
+  color-scheme: dark;
+  --canvas: #282c34;
+  --pane: #31363f;
+  --elevated: #21252b;
+  --ink: #abb2bf;
+  --ink-secondary: #828997;
+  --ink-tertiary: rgba(171, 178, 191, 0.45);
+  --border: #181a1f;
+  --border-strong: #5c6370;
+  --accent: #61afef;
+  --danger: #e06c75;
+  --success: #98c379;
+  --warn: #e5c07b;
+  --label-blue: #61afef;
+  --label-green: #98c379;
+  --label-amber: #e5c07b;
+  --label-red: #e06c75;
+  --label-slate: #5c6370;
+  --label-sand: #abb2bf;
+  --usage-build: #61afef;
+  --usage-chat: #98c379;
+  --usage-imagine: #d19a66;
+  --usage-app: #56b6c2;
+  --usage-other: #828997;
+  --usage-bot: #c678dd;
+  --usage-total: #abb2bf;
+  --avatar-1: #98c379;
+  --avatar-2: #61afef;
+  --avatar-3: #e5c07b;
+  --avatar-4: #e06c75;
+  --avatar-5: #56b6c2;
+  --avatar-6: #be5046;
+}
+
+/* Solarized Dark (F-045, MIT). Source: https://github.com/altercation/solarized */
+[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --canvas: #002b36;
+  --pane: #073642;
+  --elevated: #073642;
+  --ink: #93a1a1;
+  --ink-secondary: #839496;
+  --ink-tertiary: #586e75;
+  --border: rgba(88, 110, 117, 0.45);
+  --border-strong: #586e75;
+  --accent: #268bd2;
+  --danger: #dc322f;
+  --success: #859900;
+  --warn: #b58900;
+  --label-blue: #268bd2;
+  --label-green: #859900;
+  --label-amber: #b58900;
+  --label-red: #dc322f;
+  --label-slate: #586e75;
+  --label-sand: #eee8d5;
+  --usage-build: #268bd2;
+  --usage-chat: #859900;
+  --usage-imagine: #cb4b16;
+  --usage-app: #2aa198;
+  --usage-other: #657b83;
+  --usage-bot: #6c71c4;
+  --usage-total: #93a1a1;
+  --avatar-1: #859900;
+  --avatar-2: #268bd2;
+  --avatar-3: #b58900;
+  --avatar-4: #dc322f;
+  --avatar-5: #2aa198;
+  --avatar-6: #d33682;
+}
+
+/* GitHub Dark (F-045, MIT). Source: https://github.com/primer/primitives (dark, v11.10.1) */
+[data-theme="github-dark"] {
+  color-scheme: dark;
+  --canvas: #0d1117;
+  --pane: #151b23;
+  --elevated: #010409;
+  --ink: #f0f6fc;
+  --ink-secondary: #9198a1;
+  --ink-tertiary: #656c76;
+  --border: #3d444d;
+  --border-strong: #656c76;
+  --accent: #4493f8;
+  --danger: #f85149;
+  --success: #3fb950;
+  --warn: #d29922;
+  --label-blue: #4493f8;
+  --label-green: #3fb950;
+  --label-amber: #d29922;
+  --label-red: #f85149;
+  --label-slate: #656c76;
+  --label-sand: #f0f6fc;
+  --usage-build: #4493f8;
+  --usage-chat: #3fb950;
+  --usage-imagine: #db6d28;
+  --usage-app: #39c5cf;
+  --usage-other: #9198a1;
+  --usage-bot: #ab7df8;
+  --usage-total: #f0f6fc;
+  --avatar-1: #3fb950;
+  --avatar-2: #4493f8;
+  --avatar-3: #d29922;
+  --avatar-4: #f85149;
+  --avatar-5: #39c5cf;
+  --avatar-6: #db61a2;
+}
+
+/* Rosé Pine (F-045, MIT). Source: https://github.com/rose-pine/palette (main) */
+[data-theme="rose-pine"] {
+  color-scheme: dark;
+  --canvas: #191724;
+  --pane: #1f1d2e;
+  --elevated: #26233a;
+  --ink: #e0def4;
+  --ink-secondary: #908caa;
+  --ink-tertiary: #6e6a86;
+  --border: #403d52;
+  --border-strong: #524f67;
+  --accent: #c4a7e7;
+  --danger: #eb6f92;
+  --success: #9ccfd8;
+  --warn: #f6c177;
+  --label-blue: #c4a7e7;
+  --label-green: #9ccfd8;
+  --label-amber: #f6c177;
+  --label-red: #eb6f92;
+  --label-slate: #524f67;
+  --label-sand: #e0def4;
+  --usage-build: #c4a7e7;
+  --usage-chat: #9ccfd8;
+  --usage-imagine: #ebbcba;
+  --usage-app: #31748f;
+  --usage-other: #6e6a86;
+  --usage-bot: #c4a7e7;
+  --usage-total: #e0def4;
+  --avatar-1: #9ccfd8;
+  --avatar-2: #c4a7e7;
+  --avatar-3: #f6c177;
+  --avatar-4: #eb6f92;
+  --avatar-5: #31748f;
+  --avatar-6: #ebbcba;
+}
+
+/* Catppuccin Latte (F-045, MIT). Source: https://github.com/catppuccin/palette (latte) */
+[data-theme="catppuccin-latte"] {
+  color-scheme: light;
+  --canvas: #eff1f5;
+  --pane: #e6e9ef;
+  --elevated: #eff1f5;
+  --ink: #4c4f69;
+  --ink-secondary: #6c6f85;
+  --ink-tertiary: #8c8fa1;
+  --border: #ccd0da;
+  --border-strong: #acb0be;
+  --accent: #1e66f5;
+  --danger: #d20f39;
+  --success: #40a02b;
+  --warn: #df8e1d;
+  --label-blue: #1e66f5;
+  --label-green: #40a02b;
+  --label-amber: #df8e1d;
+  --label-red: #d20f39;
+  --label-slate: #acb0be;
+  --label-sand: #dc8a78;
+  --usage-build: #1e66f5;
+  --usage-chat: #40a02b;
+  --usage-imagine: #fe640b;
+  --usage-app: #179299;
+  --usage-other: #8c8fa1;
+  --usage-bot: #8839ef;
+  --usage-total: #4c4f69;
+  --avatar-1: #40a02b;
+  --avatar-2: #1e66f5;
+  --avatar-3: #df8e1d;
+  --avatar-4: #d20f39;
+  --avatar-5: #179299;
+  --avatar-6: #ea76cb;
+}
+
+/* Solarized Light (F-045, MIT). Source: https://github.com/altercation/solarized */
+[data-theme="solarized-light"] {
+  color-scheme: light;
+  --canvas: #fdf6e3;
+  --pane: #eee8d5;
+  --elevated: #fdf6e3;
+  --ink: #586e75;
+  --ink-secondary: #657b83;
+  --ink-tertiary: #93a1a1;
+  --border: rgba(147, 161, 161, 0.4);
+  --border-strong: #93a1a1;
+  --accent: #268bd2;
+  --danger: #dc322f;
+  --success: #859900;
+  --warn: #b58900;
+  --label-blue: #268bd2;
+  --label-green: #859900;
+  --label-amber: #b58900;
+  --label-red: #dc322f;
+  --label-slate: #93a1a1;
+  --label-sand: #073642;
+  --usage-build: #268bd2;
+  --usage-chat: #859900;
+  --usage-imagine: #cb4b16;
+  --usage-app: #2aa198;
+  --usage-other: #839496;
+  --usage-bot: #6c71c4;
+  --usage-total: #586e75;
+  --avatar-1: #859900;
+  --avatar-2: #268bd2;
+  --avatar-3: #b58900;
+  --avatar-4: #dc322f;
+  --avatar-5: #2aa198;
+  --avatar-6: #d33682;
+}
+
+/* GitHub Light (F-045, MIT). Source: https://github.com/primer/primitives (light, v11.10.1) */
+[data-theme="github-light"] {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --pane: #f6f8fa;
+  --elevated: #ffffff;
+  --ink: #1f2328;
+  --ink-secondary: #59636e;
+  --ink-tertiary: #818b98;
+  --border: #d1d9e0;
+  --border-strong: #818b98;
+  --accent: #0969da;
+  --danger: #d1242f;
+  --success: #1a7f37;
+  --warn: #9a6700;
+  --label-blue: #0969da;
+  --label-green: #1a7f37;
+  --label-amber: #9a6700;
+  --label-red: #d1242f;
+  --label-slate: #818b98;
+  --label-sand: #1f2328;
+  --usage-build: #0969da;
+  --usage-chat: #1a7f37;
+  --usage-imagine: #bc4c00;
+  --usage-app: #1b7c83;
+  --usage-other: #818b98;
+  --usage-bot: #8250df;
+  --usage-total: #1f2328;
+  --avatar-1: #1a7f37;
+  --avatar-2: #0969da;
+  --avatar-3: #9a6700;
+  --avatar-4: #d1242f;
+  --avatar-5: #1b7c83;
+  --avatar-6: #bf3989;
+}
+
 /* Non-color design constants (DESIGN.md typography/layout). */
 :root {
   --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;

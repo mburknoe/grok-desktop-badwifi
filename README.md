@@ -36,6 +36,10 @@ Every shortcut can be changed in Settings → Keyboard shortcuts. They also work
 | Ctrl+Shift+Y | Cycle theme |
 | Ctrl+Shift+U | Hide or show usage |
 
+## Themes
+
+Sixteen themes are built in (Settings › Appearance), and you can add your own. Palette sources and licenses are in [THEME-CREDITS.md](THEME-CREDITS.md).
+
 ## Build from source
 
 Linux prerequisites: Rust stable, Node 20+, and WebKitGTK 4.1 plus the usual desktop build packages (`libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev build-essential` on Debian/Ubuntu; `webkit2gtk-4.1 base-devel rust nodejs npm` on Arch/CachyOS).

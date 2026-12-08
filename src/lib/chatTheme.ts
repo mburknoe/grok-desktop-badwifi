@@ -1,7 +1,7 @@
 // Chat pane theme (F-017). Reads the active token values from the UI document and
 // asks Rust to evaluate them into the grok.com page. The chat webview has no IPC.
 import { invoke } from "@tauri-apps/api/core";
-import { customThemes, isBuiltin, onTheme } from "./theme";
+import { customThemes, isBuiltin, onTheme, schemeOf } from "./theme";
 
 export const CHAT_COLORS = [
   "canvas",
@@ -32,8 +32,8 @@ export function readChatTheme(element: HTMLElement = document.documentElement): 
     if (!value) return null;
     colors[name] = value;
   }
-  // A custom theme's dataset.theme is its base; Ayu Dark is the other dark built-in.
-  return { scheme: element.dataset.theme === "light" ? "light" : "dark", colors };
+  // dataset.theme is a built-in id, or a custom theme's base.
+  return { scheme: schemeOf(element.dataset.theme), colors };
 }
 
 function push(id: string): void {

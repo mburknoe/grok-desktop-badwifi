@@ -42,7 +42,7 @@ Primary buttons use `ink` fill with `canvas` text. Reserve blue for true interac
 Map Ayu Dark palette onto the tokens above (or extend as needed). Must be selectable out of the box.
 
 ### Theme system
-- Support at minimum: `system`, `dark` (Grok Dark), `light`, `ayu-dark`.
+- Support at minimum: `system`, `dark` (Grok Dark), `light`, `ayu-dark`. The launch pack adds 12 more built-ins (F-045, credits in `THEME-CREDITS.md`).
 - Additional themes must override the tokens above (full CSS variable set).
 - Never hard-code colors outside the token layer.
 - Accent color can be user-swappable later; default remains the restrained blue.

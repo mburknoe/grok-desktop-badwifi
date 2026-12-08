@@ -21,7 +21,25 @@ const MAX_ENABLED: usize = 32;
 const PROMPT_MAX: usize = 400;
 const ENABLED_FILE: &str = "plugins-enabled.json";
 
-const BUILTINS: [&str; 4] = ["dark", "ayu-dark", "light", "system"];
+/// Same ids as `BUILTINS` in `src/lib/theme.ts`.
+const BUILTINS: [&str; 16] = [
+    "dark",
+    "ayu-dark",
+    "light",
+    "system",
+    "dracula",
+    "nord",
+    "catppuccin-mocha",
+    "tokyo-night",
+    "gruvbox-dark",
+    "one-dark",
+    "solarized-dark",
+    "github-dark",
+    "rose-pine",
+    "catppuccin-latte",
+    "solarized-light",
+    "github-light",
+];
 
 /// Action ids from `src/lib/shortcuts.ts`. A plugin command may name one of these, and nothing else.
 const ACTIONS: [&str; 33] = [
@@ -894,6 +912,21 @@ mod tests {
             "tokens": Value::Object(map),
         })
         .to_string()
+    }
+
+    #[test]
+    fn builtin_ids_match_the_ui_and_are_reserved() {
+        let ui = include_str!("../../src/lib/theme.ts");
+        let list = ui.split("export const BUILTINS = [").nth(1).unwrap().split("] as const").next().unwrap();
+        let ids: Vec<&str> = list.split("id: \"").skip(1).filter_map(|part| part.split('"').next()).collect();
+        assert_eq!(ids, BUILTINS);
+        let dir = scratch();
+        for id in BUILTINS {
+            fs::write(dir.join(format!("{id}.json")), theme(id, &[("--canvas", "#112233")])).unwrap();
+        }
+        let (themes, notes) = themes_from_dir(&dir);
+        assert!(themes.is_empty());
+        assert_eq!(notes.iter().filter(|n| n.reason == "built-in id").count(), BUILTINS.len());
     }
 
     #[test]
