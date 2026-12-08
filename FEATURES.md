@@ -376,12 +376,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-08
 
 ## F-042 Sessions talk to each other
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f042
 - **Desc**: A session can list, message, and read other sessions (for example Grok asks a Claude tab to do something, and they talk), with labeled messages, a hop limit (default 8, configurable), a busy queue, first-contact approval, and a visible Stop.
 - **Human**: Mike, 2026-12-07: user-configurable hop limit with a good default; queue when busy; permission prompts.
 - **Architect**: Task: `tasks/F-042.md` (branch `f042-session-messaging`). Phase 3 of `docs/architecture/agent-hub.md`; after F-041. Devboard card #43.
 - **Worker**: Report in `tasks/F-042.md`. CI green on Linux and Windows; checked with stub agents only. Not merged.
+- **Architect review**: 2026-12-08, passed and merged at tip `687a71e`: all three transports (acp, loopback http, stdio shim) run with stub agents under Xvfb; first contact Deny / Allow once / Always / revoke / 5 min timeout, hop limit pause + Continue (+8) + Stop (setting survives restart), busy queue with the person first, cycle guard, Ctrl+Shift+. stop all. Loopback HTTP binds 127.0.0.1 only and needs the per-session token (no token 401, wrong Host or any Origin 403); approvals exist only as UI-webview commands, so a session cannot approve itself. CI green on Linux and Windows (run 48024325852). No new crates. Follow-ups: say why a saved target cannot start when all live slots are used; show a message preview in the first-contact bar.
 - **Updated**: 2026-12-08
 
 ## F-043 Web chat and bot bridge
