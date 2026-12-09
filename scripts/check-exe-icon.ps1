@@ -9,11 +9,11 @@ function Get-Px($img) {
   $px = @(); foreach ($y in 0..15) { foreach ($x in 0..15) { $px += $b.GetPixel($x, $y) } }
   $b.Dispose(); return $px
 }
-$ref = New-Object System.Drawing.Icon (Resolve-Path "src-tauri/icons/icon.ico"), 32, 32
+$ref = New-Object System.Drawing.Icon ((Resolve-Path "src-tauri/icons/icon.ico").Path), 32, 32
 $refPx = Get-Px $ref.ToBitmap()
 $fail = $false
 foreach ($exe in $args) {
-  $ico = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe))
+  $ico = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe).Path)
   $px = Get-Px $ico.ToBitmap()
   $diff = 0.0
   for ($i = 0; $i -lt $px.Count; $i++) {
