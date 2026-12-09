@@ -422,35 +422,39 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-047 Windows app icon and installer icon
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f047
 - **Desc**: After installing or upgrading on Windows, the installer, desktop shortcut, Start menu and taskbar all show the gold G right away.
 - **Human**: Mike, 2026-12-09 (alpha.4): the desktop and taskbar icon had not changed.
 - **Architect**: Task: `tasks/F-047.md` (branch `f047-win-icon`). Audit: the alpha.4 app exe has the gold G; the installer exe has the stock NSIS icon, and an upgrade keeps the old cached shortcut icons.
 - **Worker**: Installer icon and shortcut-refresh hook added, with a config check and a CI icon check. Report in `tasks/F-047.md`; not built on Windows locally.
+- **Architect review**: 2026-12-09, passed. Installer icon set, post-install hook refreshes existing shortcuts and the shell icon cache; CI windows job checks setup and app exe icons (green). Manual cache reset: `docs/windows-icon-cache.md`. Mike to confirm on Windows (pinned taskbar item may need re-pin).
 - **Updated**: 2026-12-09
 
 ## F-048 Agent process cleanup and lighter background work
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f048
 - **Desc**: Terminal agents always stop when the app closes or crashes, the session log writes less, and background checks pause while the window is hidden.
 - **Human**: Mike, 2026-12-09: scrub alpha.4 for performance issues, inefficiencies and bugs.
 - **Architect**: Task: `tasks/F-048.md` (branch `f048-lean-runtime`). Audit found a stub agent still running 21 hours after its app exited.
   Worker: Agents die with the app (PDEATHSIG, Windows job object), one held log handle per session, watchers idle at 10 s while hidden. Whole-app CPU numbers and Windows build not verified.
+- **Architect review**: 2026-12-09, passed. Agents die with the app (Linux parent-death signal, Windows job object), one held hub log handle per session, watchers slow to 10 s while hidden. CI Linux/Windows green. Not yet seen with real agents.
 - **Updated**: 2026-12-09
 
 ## F-049 Alpha polish follow-ups
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f049
 - **Desc**: Light marks readable on light themes, no tooltip over the agent picker, clearer "session not running" text, a message preview on first contact, a working About link, and deleted bots leave the sidebar sooner.
 - **Human**: Mike, 2026-12-09: one more round of coding before the first alpha goes live.
 - **Architect**: Task: `tasks/F-049.md` (branch `f049-alpha-polish`). Follow-ups from the F-038, F-040, F-042 and F-046 reviews.
-- **Updated**: 2026-12-10
+- **Architect review**: 2026-12-09, passed. All six follow-ups in; plates checked on Grok Light, others by tests. CI Linux/Windows green.
+- **Updated**: 2026-12-09
 
 ## F-050 Code hygiene and front-end efficiency
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f050
 - **Desc**: Cleanup with no visible change: dead and duplicate code removed, warnings fixed, fewer wasted renders and calls, a smaller UI bundle, startup measured.
 - **Human**: Mike, 2026-12-09: scrub alpha.4 for inefficiencies.
 - **Architect**: Task: `tasks/F-050.md` (branch `f050-hygiene`).
+- **Architect review**: 2026-12-09, passed. Clippy 18 to 3, dead helpers gone, shared chat-script observer, Settings and Terminal load on first use (entry JS 353 to 222 kB), fewer history emits. No visible change (spot-checked). CI Linux/Windows green.
 - **Updated**: 2026-12-09
