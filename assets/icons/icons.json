@@ -19,10 +19,10 @@
       "notes": "Mike's upscaled master (1408x1408, transparent). icon.png is the master at about 70% on a generated dark rounded tile in the sheet style."
     },
     { "id": "blue-holo", "label": "Blue holo", "sheet": { "row": 1, "column": 1 }, "icon": "blue-holo/icon.png", "mark": "blue-holo/mark.png" },
-    { "id": "silver", "label": "Silver", "sheet": { "row": 1, "column": 2 }, "icon": "silver/icon.png", "mark": "silver/mark.png" },
+    { "id": "silver", "lightNeedsPlate": true, "label": "Silver", "sheet": { "row": 1, "column": 2 }, "icon": "silver/icon.png", "mark": "silver/mark.png" },
     { "id": "spark", "label": "Spark", "sheet": { "row": 1, "column": 3 }, "icon": "spark/icon.png", "mark": "spark/mark.png" },
     { "id": "orbit", "label": "Orbit", "sheet": { "row": 1, "column": 4 }, "icon": "orbit/icon.png", "mark": "orbit/mark.png" },
-    { "id": "minimalist", "label": "Minimalist", "sheet": { "row": 2, "column": 1 }, "icon": "minimalist/icon.png", "mark": "minimalist/mark.png" },
+    { "id": "minimalist", "lightNeedsPlate": true, "label": "Minimalist", "sheet": { "row": 2, "column": 1 }, "icon": "minimalist/icon.png", "mark": "minimalist/mark.png" },
     { "id": "gold-outline", "label": "Gold outline", "sheet": { "row": 2, "column": 3 }, "icon": "gold-outline/icon.png", "mark": "gold-outline/mark.png" },
     { "id": "core-geometry", "label": "Core Geometry", "sheet": { "row": 2, "column": 4 }, "icon": "core-geometry/icon.png", "mark": "core-geometry/mark.png" }
   ]

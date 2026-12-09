@@ -239,6 +239,7 @@ fn a_lists_and_messages_b_after_approval_and_the_reply_comes_back() {
     assert_eq!((t.view()["queued"].clone(), t.view()["chains"].clone()), (json!({}), json!([])));
     let ask = t.answer("once");
     assert_eq!(ask["action"], "message");
+    assert_eq!(ask["preview"], "which port?");
     assert_eq!(ask["from"], json!({ "id": a.id, "name": "Grok · api-repo" }));
     assert_eq!(ask["to"]["id"], b.id);
 
@@ -465,7 +466,10 @@ fn a_saved_target_is_loaded_only_into_a_free_slot() {
     // No free slot: A, D and E are running, and none is suspended for a message.
     let call = t.send(&a, &c, "wake up");
     t.answer("once");
-    assert_eq!(t.refused(call), "session not running");
+    assert_eq!(
+        t.refused(call),
+        "session not running: all live slots are in use. Close a running session first."
+    );
     assert_eq!(state(&t.hub, &d.id).state, Phase::Ready);
 
     t.hub.close(&e.id);
@@ -770,4 +774,15 @@ fn a_chat_prompt_goes_ahead_of_queued_messages_and_keeps_its_label() {
     assert_eq!((shown["text"].as_str(), shown["source"].as_str()), (Some("from chat"), Some("chat")));
     t.finish(&b, "second");
     assert_eq!(t.delivered(&b, 4)["params"]["prompt"][1]["text"], "queued");
+}
+
+#[test]
+fn the_first_contact_preview_is_one_plain_line_of_about_120_characters() {
+    use messaging::preview;
+    assert_eq!(preview("  **Hi**\n\n- see `src/main.rs`\n> and [this](x)  "), "Hi see src/main.rs and this (x)");
+    let long = "word ".repeat(100);
+    let line = preview(&long);
+    assert!(line.chars().count() <= 120 && line.ends_with('…') && !line.contains('\n'));
+    assert_eq!(preview("日本語".repeat(80).as_str()).chars().count(), 120);
+    assert_eq!(preview(""), "");
 }

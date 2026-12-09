@@ -3,6 +3,15 @@
 pub mod updates;
 
 use crate::layout;
+use tauri_plugin_opener::OpenerExt;
+
+/// The project page opened from About. A fixed address; the UI passes no URL.
+pub const REPO_URL: &str = "https://github.com/mburknoe/grok-desktop-badwifi";
+
+#[tauri::command]
+pub fn app_open_repo(app: tauri::AppHandle) -> Result<(), String> {
+    app.opener().open_url(REPO_URL, None::<&str>).map_err(|e| e.to_string())
+}
 
 #[tauri::command]
 pub fn chat_set_bounds(app: tauri::AppHandle, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {

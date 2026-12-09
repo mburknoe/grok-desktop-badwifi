@@ -202,6 +202,29 @@ export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], 
   return [...fresh.filter((entry) => entry.section !== "bots"), ...bots, ...unused];
 }
 
+/**
+ * F-049: the bots a complete, signed-in list pull names, or null when it proves
+ * nothing. The pull must be the first page with no more pages, from the API, with
+ * no search. It must also list at least one bot, which shows the API lists bots
+ * at all; an empty set could just mean it does not.
+ */
+export function listedBots(parsed: Pick<HistoryView, "status" | "source" | "nextPageToken" | "items">, pageToken: string, search: string): Set<string> | null {
+  if (parsed.status !== "ok" || parsed.source !== "api" || parsed.nextPageToken || pageToken || search) return null;
+  const ids = parsed.items.filter((item) => item.kind === "bot").map((item) => item.id);
+  return ids.length > 0 ? new Set(ids) : null;
+}
+
+/** Drops bots with a link that a full pull no longer lists. Button-only bots have no id and stay. */
+export function dropUnlistedBots(entries: InventoryEntry[], listed: Set<string> | null): InventoryEntry[] {
+  if (!listed) return entries;
+  const kept = entries.filter((entry) => {
+    if (entry.section !== "bots") return true;
+    const id = /\/bots?\/([A-Za-z0-9_-]{8,80})(?:[/?#]|$)/.exec(entry.href)?.[1];
+    return !id || listed.has(id);
+  });
+  return kept.length === entries.length ? entries : kept;
+}
+
 function sameBot(a: InventoryEntry, b: InventoryEntry): boolean {
   return a.href && b.href ? a.href === b.href : norm(a.label) === norm(b.label);
 }

@@ -533,7 +533,8 @@
           }
         }}
       >
-        <span class="label" title={`New ${agentName(agents.default)} session`}>{row.label}</span>
+        <!-- F-049: no tooltip while the agent menu is open; it would cover the first item. -->
+        <span class="label" title={picker ? undefined : `New ${agentName(agents.default)} session`}>{row.label}</span>
         <button
           type="button"
           class="pickagent"

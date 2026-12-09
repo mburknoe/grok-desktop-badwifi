@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botIndex, composeSidebar, emptyHistory, mergeInventory, type InventoryEntry } from "./model";
+import { botIndex, composeSidebar, dropUnlistedBots, emptyHistory, listedBots, mergeInventory, type InventoryEntry } from "./model";
 import { buildRows, defaultFlags, targetOf } from "../sidebarNav";
 import { emptyStore } from "../org/model";
 
@@ -59,5 +59,30 @@ describe("mergeInventory across conversation switches (F-046)", () => {
     expect(targetOf(row)).toEqual({ type: "grok-click", index: 7, bot: "James" });
     expect(botIndex([{ ...entries[0], index: 2 }], "james")).toBe(2);
     expect(botIndex([nav], "James")).toBeNull();
+  });
+});
+
+describe("a complete list pull drops a deleted bot at once (F-049)", () => {
+  const id = (name: string) => `${name.toLowerCase().padEnd(8, "0")}`;
+  const link = (name: string): InventoryEntry => bot(1, name, `https://grok.com/bot/${id(name)}`);
+  const item = (name: string) => ({ id: id(name), title: name, starred: false, createTime: "", modifyTime: "", workspaceIds: [], kind: "bot" as const });
+  const pull = (names: string[], over: Record<string, unknown> = {}) => ({
+    status: "ok" as const, source: "api" as const, nextPageToken: "", items: names.map(item), ...over,
+  });
+  const entries = [nav, link("James"), link("CeeBee"), { ...bot(4, "Button"), href: "" }];
+
+  it("removes a linked bot the list no longer names, and keeps button-only bots", () => {
+    const listed = listedBots(pull(["James"]), "", "");
+    expect(names(dropUnlistedBots(entries, listed))).toEqual(["James", "Button"]);
+  });
+
+  it("proves nothing from a page read, a later page, a search, a partial list or no bots", () => {
+    expect(listedBots(pull(["James"], { nextPageToken: "more" }), "", "")).toBeNull();
+    expect(listedBots(pull(["James"]), "tok", "")).toBeNull();
+    expect(listedBots(pull(["James"]), "", "q")).toBeNull();
+    expect(listedBots(pull(["James"], { source: "dom" }), "", "")).toBeNull();
+    expect(listedBots(pull(["James"], { status: "unavailable" }), "", "")).toBeNull();
+    expect(listedBots(pull([]), "", "")).toBeNull();
+    expect(dropUnlistedBots(entries, null)).toBe(entries);
   });
 });

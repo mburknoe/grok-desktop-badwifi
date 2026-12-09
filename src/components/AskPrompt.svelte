@@ -6,7 +6,10 @@
 </script>
 
 <div class="ask" role="group" aria-label={askText(ask)}>
-  <span class="what">{askText(ask)}</span>
+  <span class="what">
+    {askText(ask)}
+    {#if ask.preview}<span class="preview" title={ask.preview}>{ask.preview}</span>{/if}
+  </span>
   <span class="choices">
     <button type="button" class="primary" onclick={() => void answerAsk(ask.id, "once")}>Allow once</button>
     <button type="button" class="ghost" onclick={() => void answerAsk(ask.id, "always")}>Always for this pair</button>
@@ -17,6 +20,10 @@
 <style>
   .ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
   .what { font-size: 13px; line-height: 20px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+  .preview {
+    display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ink-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   button {
     font-size: 13px; font-weight: 525; line-height: 18px; padding: 4px 10px; cursor: pointer;

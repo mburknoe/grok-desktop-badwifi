@@ -32,6 +32,16 @@ const STORE: &str = "messaging.json";
 const STOPPED: &str = "the user stopped this chain";
 const DENIED: &str = "the user denied it";
 const NOT_RUNNING: &str = "session not running";
+
+/// Why a message or prompt could not reach a session. One wording for the agent-facing
+/// refusal; `src/lib/sessionText.ts` has the matching words for the UI.
+fn not_running(slots_full: bool) -> &'static str {
+    if slots_full {
+        "session not running: all live slots are in use. Close a running session first."
+    } else {
+        NOT_RUNNING
+    }
+}
 const OFF: &str = "session messaging is turned off in Settings";
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -181,6 +191,26 @@ impl State {
     }
 }
 
+/// One plain line of a message for the first-contact bar: about 120 characters, no
+/// markdown marks, whitespace collapsed. Text only; the UI renders it as text.
+pub(super) fn preview(text: &str) -> String {
+    const MAX: usize = 120;
+    let head: String = text.chars().take(MAX * 4).collect();
+    let bare: Vec<&str> = head.lines().map(|l| l.trim_start_matches(['-', '+', ' ', '\t'])).collect();
+    let plain: String = bare
+        .join(" ")
+        .chars()
+        .map(|c| if c.is_control() || matches!(c, '`' | '*' | '_' | '#' | '>' | '~' | '|' | '[' | ']') { ' ' } else { c })
+        .collect();
+    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = line.trim_start_matches(['-', '+', ' ']);
+    if line.chars().count() <= MAX {
+        return line.to_string();
+    }
+    let cut: String = line.chars().take(MAX - 1).collect();
+    format!("{}…", cut.trim_end())
+}
+
 fn clip(text: &str, max: usize) -> &str {
     if text.len() <= max {
         return text;
@@ -315,8 +345,9 @@ impl Hub {
             .asks
             .iter()
             .map(|(id, a)| {
+                let text = a.msg.and_then(|m| state.msgs.get(&m)).map(|m| preview(&m.text));
                 json!({ "id": id, "action": if a.read.is_some() { "read" } else { "message" },
-                        "from": who(&a.from), "to": who(&a.to) })
+                        "from": who(&a.from), "to": who(&a.to), "preview": text })
             })
             .collect();
         let revocable: BTreeSet<&String> = state.saved.grants.iter().flat_map(|(a, b)| [a, b]).collect();
@@ -571,7 +602,8 @@ impl Hub {
                     let live = registry.sessions.values().filter(|e| e.live()).count();
                     let loadable = entry.phase == Phase::Saved && entry.acp.is_some() && live < MAX_LIVE;
                     if !loadable {
-                        self.unreachable(&mut registry, session);
+                        let full = entry.phase == Phase::Saved && entry.acp.is_some() && live >= MAX_LIVE;
+                        self.unreachable(&mut registry, session, full);
                         self.changed(&mut registry);
                         return;
                     }
@@ -581,14 +613,14 @@ impl Hub {
             let mut registry = self.lock();
             let phase = registry.sessions.get(session).map(|e| e.phase);
             if !matches!(phase, Some(Phase::Ready | Phase::Busy | Phase::Starting)) {
-                self.unreachable(&mut registry, session);
+                self.unreachable(&mut registry, session, false);
                 self.changed(&mut registry);
                 return;
             }
         }
     }
 
-    fn unreachable(&self, registry: &mut Registry, session: &str) {
+    fn unreachable(&self, registry: &mut Registry, session: &str, slots_full: bool) {
         let ids: Vec<u64> = registry
             .talk
             .msgs
@@ -597,7 +629,7 @@ impl Hub {
             .map(|(id, _)| *id)
             .collect();
         for id in ids {
-            self.refuse(registry, id, NOT_RUNNING);
+            self.refuse(registry, id, not_running(slots_full));
         }
         let lost = registry.sessions.get_mut(session).and_then(|e| e.human_next.take().map(|t| (e, t)));
         if let Some((entry, (text, _))) = lost {

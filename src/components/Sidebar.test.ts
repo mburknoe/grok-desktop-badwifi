@@ -101,6 +101,19 @@ describe("new session agent menu", () => {
     }
   });
 
+  it("drops the row tooltip while the menu is open and restores it after", async () => {
+    render(Sidebar, { collapsed: false, view: "chat" });
+    const row = screen.getByRole("button", { name: "Choose agent for new session" }).closest('[role="treeitem"]')!;
+    const tip = () => row.querySelector(".label")!.getAttribute("title");
+    expect(tip()).toMatch(/^New .* session$/);
+    await fireEvent.contextMenu(row);
+    expect(screen.getByRole("menu", { name: "New session with" })).toBeTruthy();
+    expect(tip()).toBeNull();
+    await fireEvent.keyDown(screen.getByRole("menu", { name: "New session with" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(tip()).toMatch(/^New .* session$/);
+  });
+
   it("has no control that opens it on the collapsed rail", () => {
     render(Sidebar, { collapsed: true, view: "chat" });
     expect(screen.queryByRole("button", { name: "Choose agent for new session" })).toBeNull();

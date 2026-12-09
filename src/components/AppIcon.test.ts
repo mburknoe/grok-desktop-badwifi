@@ -48,6 +48,18 @@ describe("saved choice", () => {
     expect(localStorage.getItem(KEY)).toBe("default");
   });
 
+  it("flags only the faint marks for a plate on light themes", () => {
+    const flagged = manifest.icons.filter((icon) => "lightNeedsPlate" in icon).map((icon) => icon.id);
+    expect(flagged).toEqual(["silver", "minimalist"]);
+    for (const icon of manifest.icons) {
+      chooseAppIcon(icon.id);
+      const { container, unmount } = render(AppMark);
+      expect(container.querySelector(".app-mark-frame")!.classList.contains("plate")).toBe(flagged.includes(icon.id));
+      unmount();
+    }
+    chooseAppIcon("default");
+  });
+
   it("still shows a pick that storage refused", () => {
     const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full");
