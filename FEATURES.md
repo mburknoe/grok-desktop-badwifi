@@ -422,11 +422,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-07
 
 ## F-047 Windows app icon and installer icon
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f047
 - **Desc**: After installing or upgrading on Windows, the installer, desktop shortcut, Start menu and taskbar all show the gold G right away.
 - **Human**: Mike, 2026-12-09 (alpha.4): the desktop and taskbar icon had not changed.
 - **Architect**: Task: `tasks/F-047.md` (branch `f047-win-icon`). Audit: the alpha.4 app exe has the gold G; the installer exe has the stock NSIS icon, and an upgrade keeps the old cached shortcut icons.
+- **Worker**: Installer icon and shortcut-refresh hook added, with a config check and a CI icon check. Report in `tasks/F-047.md`; not built on Windows locally.
 - **Updated**: 2026-12-09
 
 ## F-048 Agent process cleanup and lighter background work
