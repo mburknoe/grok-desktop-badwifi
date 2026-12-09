@@ -90,29 +90,65 @@ pub fn log_dir(data: &Path) -> PathBuf {
     data.join("hub").join("log")
 }
 
-/// Append one line, then drop the oldest half if the file passed `cap`.
-pub fn append(path: &Path, line: &str, cap: u64) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
+/// An open log file with its length tracked, so a line costs one write and no
+/// open, `metadata` or read-back. Opening checks once for a line torn by a crash.
+pub struct Writer {
+    file: fs::File,
+    len: u64,
+    torn: bool,
+}
+
+impl Writer {
+    pub fn open(path: &Path) -> std::io::Result<Self> {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let mut file = fs::OpenOptions::new().create(true).read(true).append(true).open(path)?;
+        let len = file.metadata()?.len();
+        let mut torn = false;
+        if len > 0 {
+            let mut last = [0u8; 1];
+            file.seek(SeekFrom::End(-1))?;
+            file.read_exact(&mut last)?;
+            torn = last[0] != b'\n';
+        }
+        Ok(Writer { file, len, torn })
     }
-    let mut file = fs::OpenOptions::new().create(true).read(true).append(true).open(path)?;
-    let mut out = Vec::with_capacity(line.len() + 2);
-    // A line torn by a crash must not swallow this one.
-    if file.metadata()?.len() > 0 {
-        let mut last = [0u8; 1];
-        file.seek(SeekFrom::End(-1))?;
-        file.read_exact(&mut last)?;
-        if last[0] != b'\n' {
+
+    /// Write one line in a single call. Returns whether the file passed `cap`,
+    /// so the caller can close it and `trim`.
+    pub fn append(&mut self, line: &str, cap: u64) -> std::io::Result<bool> {
+        let mut out = Vec::with_capacity(line.len() + 2);
+        // A line torn by a crash must not swallow this one.
+        if self.torn {
             out.push(b'\n');
         }
+        out.extend_from_slice(line.as_bytes());
+        out.push(b'\n');
+        // Append mode: a failed or short write may have left part of the line.
+        if let Err(e) = self.file.write_all(&out) {
+            self.torn = true;
+            return Err(e);
+        }
+        self.torn = false;
+        self.len += out.len() as u64;
+        Ok(self.len > cap)
     }
-    out.extend_from_slice(line.as_bytes());
-    out.push(b'\n');
-    file.write_all(&out)?;
-    let len = file.metadata()?.len();
-    drop(file);
-    if len > cap {
-        drop_oldest_half(path)?;
+}
+
+/// Drop the oldest half of the file at `path`. Close any `Writer` on it first.
+pub fn trim(path: &Path) -> std::io::Result<()> {
+    drop_oldest_half(path)
+}
+
+/// Append one line, then drop the oldest half if the file passed `cap`. One-shot form for tests.
+#[cfg(test)]
+pub fn append(path: &Path, line: &str, cap: u64) -> std::io::Result<()> {
+    let mut writer = Writer::open(path)?;
+    let over = writer.append(line, cap)?;
+    drop(writer);
+    if over {
+        trim(path)?;
     }
     Ok(())
 }

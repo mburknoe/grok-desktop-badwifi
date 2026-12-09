@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::{to_raw_value, RawValue};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -37,7 +37,12 @@ pub struct Bus {
     data: PathBuf,
     cap: u64,
     inner: Mutex<Inner>,
+    /// Open log files, so a streaming agent does not reopen one per event.
+    writers: Mutex<HashMap<PathBuf, log::Writer>>,
 }
+
+/// Most files held open at once. Past this the rest are closed and reopen when next used.
+const MAX_OPEN: usize = 32;
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -65,7 +70,7 @@ fn first_seq(data: &Path) -> u64 {
 impl Bus {
     pub fn new(data: PathBuf, cap: u64) -> Self {
         let next = first_seq(&data).max(1);
-        Bus { data, cap, inner: Mutex::new(Inner { next, reserved: next, subscribers: Vec::new() }) }
+        Bus { data, cap, inner: Mutex::new(Inner { next, reserved: next, subscribers: Vec::new() }), writers: Mutex::new(HashMap::new()) }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -114,7 +119,33 @@ impl Bus {
             // Too deeply nested to check, so it is not kept.
             Err(_) => stored.data = to_raw_value(log::REDACTED)?,
         }
-        log::append(&self.path(&event.session), &serde_json::to_string(&stored)?, self.cap)
+        let path = self.path(&event.session);
+        let line = serde_json::to_string(&stored)?;
+        let mut writers = self.writers.lock().unwrap_or_else(|p| p.into_inner());
+        if writers.len() >= MAX_OPEN && !writers.contains_key(&path) {
+            writers.clear();
+        }
+        if !writers.contains_key(&path) {
+            writers.insert(path.clone(), log::Writer::open(&path)?);
+        }
+        let writer = writers.get_mut(&path).expect("just inserted");
+        match writer.append(&line, self.cap) {
+            Ok(false) => Ok(()),
+            Ok(true) => {
+                // Close before the rewrite: Windows cannot rename over an open file.
+                writers.remove(&path);
+                log::trim(&path)
+            }
+            Err(e) => {
+                // The file may be gone or broken. Reopen next time.
+                writers.remove(&path);
+                Err(e)
+            }
+        }
+    }
+
+    fn forget(&self, path: &Path) {
+        self.writers.lock().unwrap_or_else(|p| p.into_inner()).remove(path);
     }
 
     /// A new receiver of everything published from now on.
@@ -146,6 +177,8 @@ impl Bus {
 
     pub fn delete(&self, session: &str) {
         let _inner = self.lock();
-        let _ = fs::remove_file(self.path(session));
+        let path = self.path(session);
+        self.forget(&path);
+        let _ = fs::remove_file(path);
     }
 }

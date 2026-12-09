@@ -1346,7 +1346,7 @@ pub fn note_focus(app: &AppHandle, focused: bool) {
 pub fn start_watch(app: AppHandle) {
     std::thread::spawn(move || {
         loop {
-            std::thread::sleep(Duration::from_millis(1500));
+            crate::pace::wait(&app, Duration::from_millis(1500));
             let url = chat_location(&app).unwrap_or_default();
             let ready = if url.is_empty() { String::new() } else { read_ready(&app) };
             let pull = {

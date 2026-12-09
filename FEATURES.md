@@ -430,11 +430,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-09
 
 ## F-048 Agent process cleanup and lighter background work
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f048
 - **Desc**: Terminal agents always stop when the app closes or crashes, the session log writes less, and background checks pause while the window is hidden.
 - **Human**: Mike, 2026-12-09: scrub alpha.4 for performance issues, inefficiencies and bugs.
 - **Architect**: Task: `tasks/F-048.md` (branch `f048-lean-runtime`). Audit found a stub agent still running 21 hours after its app exited.
+  Worker: Agents die with the app (PDEATHSIG, Windows job object), one held log handle per session, watchers idle at 10 s while hidden. Whole-app CPU numbers and Windows build not verified.
 - **Updated**: 2026-12-09
 
 ## F-049 Alpha polish follow-ups
