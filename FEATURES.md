@@ -440,12 +440,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-09
 
 ## F-049 Alpha polish follow-ups
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f049
 - **Desc**: Light marks readable on light themes, no tooltip over the agent picker, clearer "session not running" text, a message preview on first contact, a working About link, and deleted bots leave the sidebar sooner.
 - **Human**: Mike, 2026-12-09: one more round of coding before the first alpha goes live.
 - **Architect**: Task: `tasks/F-049.md` (branch `f049-alpha-polish`). Follow-ups from the F-038, F-040, F-042 and F-046 reviews.
-- **Updated**: 2026-12-09
+- **Updated**: 2026-12-10
 
 ## F-050 Code hygiene and front-end efficiency
 - **Status**: review

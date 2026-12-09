@@ -9,6 +9,8 @@ export interface AppIcon {
   icon: string;
   /** The mark alone, shown in the app. */
   mark: string;
+  /** Faint on light themes: show it on a dark plate there (icons.json `lightNeedsPlate`). */
+  lightNeedsPlate: boolean;
 }
 
 // 192px copies made by scripts/gen-app-icons.mjs.
@@ -20,11 +22,12 @@ const files = import.meta.glob<string>("../../assets/icons/*/*-192.webp", {
 
 const url = (id: string, kind: "icon" | "mark") => files[`../../assets/icons/${id}/${kind}-192.webp`];
 
-export const APP_ICONS: readonly AppIcon[] = manifest.icons.map(({ id, label }) => ({
-  id,
-  label,
-  icon: url(id, "icon"),
-  mark: url(id, "mark"),
+export const APP_ICONS: readonly AppIcon[] = manifest.icons.map((entry) => ({
+  id: entry.id,
+  label: entry.label,
+  lightNeedsPlate: "lightNeedsPlate" in entry && entry.lightNeedsPlate === true,
+  icon: url(entry.id, "icon"),
+  mark: url(entry.id, "mark"),
 }));
 
 export const DEFAULT_APP_ICON: string = manifest.default;

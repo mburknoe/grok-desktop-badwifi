@@ -16,6 +16,7 @@ import {
 } from "./protocol";
 import { DEFAULT_TITLE, parseSessions, serializeSessions, type Phase, type Session } from "./session";
 import { setTerminalUsage } from "./usage";
+import { notRunning } from "../sessionText";
 
 export type { Block, PermissionAsk, UsageSnapshot, Phase, Session };
 
@@ -265,7 +266,7 @@ function withState(session: Session, data: Record<string, unknown>): Session {
   const detail = typeof data.detail === "string" ? data.detail : "";
   switch (data.reason) {
     case "full":
-      next.note = "Close a running session first.";
+      next.note = notRunning(true);
       break;
     case "auth":
       next.note = signInNote(session.agentId, authHint({ authMethods: data.authMethods }));

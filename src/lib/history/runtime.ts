@@ -4,12 +4,15 @@ import { listen } from "@tauri-apps/api/event";
 import {
   botIndex,
   emptyHistory,
+  dropUnlistedBots,
+  listedBots,
   mergeHistory,
   mergeInventory,
   parseHistoryPayload,
   parseInventory,
   parsePinned,
   parseProjects,
+  signedOutReply,
   type HistoryView,
 } from "./model";
 
@@ -70,6 +73,8 @@ function saveCache(): void {
 }
 
 let view: HistoryView = loadCache();
+// Bot ids the last complete list pull named (F-049); null until one did.
+let listed: Set<string> | null = null;
 let chain: Promise<void> = Promise.resolve();
 let search = "";
 
@@ -93,6 +98,10 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       if (nextSearch !== search) return;
       const parsed = parseHistoryPayload(raw);
       view = mergeHistory(view, parsed, pageToken);
+      // F-049: a complete pull is the one thing that drops a deleted bot at once.
+      if (signedOutReply(parsed)) listed = null;
+      else if (parsed.status === "ok" && !pageToken && !nextSearch) listed = listedBots(parsed, pageToken, nextSearch);
+      view = { ...view, entries: dropUnlistedBots(view.entries, listed) };
       emit();
       if (reason === "startup" || reason === "route" || (parsed.status === "ok" && reason !== "page")) {
         await pullInventory();
@@ -124,7 +133,7 @@ async function pullInventory(fromRetry = false): Promise<void> {
   if (!fromRetry) botTries = 0;
   try {
     const raw = await invoke<string>("history_inventory");
-    const entries = mergeInventory(view.entries, parseInventory(raw));
+    const entries = dropUnlistedBots(mergeInventory(view.entries, parseInventory(raw)), listed);
     if (!same(view.entries, entries)) {
       view = { ...view, entries };
       emit();

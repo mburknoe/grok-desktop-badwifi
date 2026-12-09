@@ -87,6 +87,7 @@ pub fn run() {
             agents::agents_approve,
             agents::agents_open_folder,
             agents::agents_open_docs,
+            commands::app_open_repo,
             commands::chat_apply_layout,
             commands::chat_apply_theme,
             commands::chat_focus_composer,

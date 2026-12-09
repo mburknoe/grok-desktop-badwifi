@@ -1,6 +1,7 @@
 // Handing text between Terminal sessions and the grok.com chat (F-043). Rust runs
 // the page scripts; this is the words around them. Every call here comes from a
 // click or a key the person pressed. Nothing presses Send in the grok.com chat.
+import { notRunning } from "./sessionText";
 import { invoke } from "@tauri-apps/api/core";
 import type { Session } from "./terminal/session";
 
@@ -96,7 +97,7 @@ export function targets(sessions: readonly Session[], nameOf: (session: Session)
 
 /** Why "Send now" did not send. `result` is the hub's "full" or "no". */
 export function sendFailure(result: string, phase: Session["phase"] | undefined): string {
-  if (result === "full") return "Session not running: all live slots are in use. Close a running session first.";
+  if (result === "full") return notRunning(true);
   if (phase === "busy" || phase === "starting") return "That session is busy. Use Put in input and send it when the turn ends.";
-  return "Session not running. Open it in Terminal to see why.";
+  return notRunning(false);
 }

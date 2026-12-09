@@ -278,7 +278,7 @@ describe("terminal runtime", () => {
     expect(note("error", { reason: "failed", detail: "Codex CLI is not installed." })).toBe("Codex CLI is not installed.");
     expect(note("error", { reason: "exited" })).toContain("The Codex CLI stopped.");
     expect(note("error", { reason: "failed", detail: "session ended" })).toContain("terminal-debug.log");
-    expect(note("saved", { reason: "full" })).toBe("Close a running session first.");
+    expect(note("saved", { reason: "full" })).toBe("Session not running: all live slots are in use. Close a running session first.");
     expect(note("readonly", { reason: "unsupported" })).toContain("does not support session load");
     expect(note("readonly", { reason: "loadFailed" })).toContain("could not resume");
     expect(note("readonly", { reason: "exit" })).toContain("could not resume");

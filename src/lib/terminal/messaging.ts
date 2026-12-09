@@ -22,6 +22,8 @@ export interface Ask {
   action: "message" | "read";
   from: Peer;
   to: Peer;
+  /** One plain line of the incoming message (about 120 characters). Absent for reads. */
+  preview?: string | null;
 }
 
 export interface Messaging {
