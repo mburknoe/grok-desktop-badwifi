@@ -20,6 +20,7 @@
   import { linked, messaging, revoke, watchMessaging } from "../lib/terminal/messaging";
   import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
   import { terminalRefs } from "../lib/terminal/session";
+import { sameMap } from "../lib/sameMap";
   import { transcriptMatcher } from "../lib/localSearch";
   import { composeSidebar, historyHint, historyMessage, signInLink } from "../lib/history/model";
   import {
@@ -171,12 +172,16 @@
       const snap = snapshot();
       applyTerminal(terminalRefs(snap.sessions), snap.loaded);
       const next: Record<string, "scheduled" | "waiting"> = {};
-      agentOf = Object.fromEntries(snap.sessions.map((session) => [session.id, session.agentId]));
+      const agents: Record<string, string> = {};
       for (const session of snap.sessions) {
+        agents[session.id] = session.agentId;
         if (!session.scheduled) continue;
         next[session.id] = snap.permissions[session.id] ? "waiting" : "scheduled";
       }
-      marks = next;
+      // This runs on every streamed terminal event. Keep the old objects when nothing
+      // changed so the sidebar tree and rows are not derived again for each chunk.
+      if (!sameMap(agentOf, agents)) agentOf = agents;
+      if (!sameMap(marks, next)) marks = next;
     };
     const stopTerm = watch(pullTerminal);
     const stopAgents = watchAgents(() => (agents = agentsSnapshot()));
