@@ -124,8 +124,11 @@ async function pullInventory(fromRetry = false): Promise<void> {
   if (!fromRetry) botTries = 0;
   try {
     const raw = await invoke<string>("history_inventory");
-    view = { ...view, entries: mergeInventory(view.entries, parseInventory(raw)) };
-    emit();
+    const entries = mergeInventory(view.entries, parseInventory(raw));
+    if (!same(view.entries, entries)) {
+      view = { ...view, entries };
+      emit();
+    }
   } catch {
     // Fixed entries still show. A miss falls back to Show grok.com sidebar.
   }
@@ -155,7 +158,7 @@ async function pullPinned(): Promise<void> {
   try {
     const raw = await invoke<string>("history_pinned");
     const pinned = parsePinned(raw);
-    if (raw && parseStatus(raw) === "ok") {
+    if (raw && parseStatus(raw) === "ok" && !same(view.pinned, pinned)) {
       view = { ...view, pinned };
       emit();
     }
@@ -167,8 +170,9 @@ async function pullPinned(): Promise<void> {
 async function pullProjects(): Promise<void> {
   try {
     const raw = await invoke<string>("history_projects");
-    if (raw && parseStatus(raw) === "ok") {
-      view = { ...view, projects: parseProjects(raw) };
+    const projects = raw && parseStatus(raw) === "ok" ? parseProjects(raw) : null;
+    if (projects && !same(view.projects, projects)) {
+      view = { ...view, projects };
       emit();
     }
   } catch {
@@ -217,6 +221,11 @@ function enqueue(task: () => Promise<void>): Promise<void> {
     () => undefined,
   );
   return job;
+}
+
+/** Pulled lists are plain data. An unchanged one must not wake the sidebar again. */
+function same(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
