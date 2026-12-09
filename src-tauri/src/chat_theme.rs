@@ -73,7 +73,7 @@ fn json_for(theme: Option<&ChatTheme>) -> String {
 }
 
 fn script_for(theme: Option<&ChatTheme>, on: bool) -> String {
-    include_str!("chat_theme.js")
+    crate::chat_layout::with_watch(include_str!("chat_theme.js"))
         .replace(INITIAL_OFF, if on { "false" } else { "true" })
         .replace(INITIAL, &json_for(theme))
 }

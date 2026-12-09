@@ -11,6 +11,8 @@
       return;
     }
 
+    /*__GD_WATCH__*/
+
     var STYLE_ID = "gd-chat-theme";
     var STORE_KEY = "gd-chat-theme";
     var FLAG = "data-gd-theme";
@@ -265,28 +267,12 @@
       apply();
     };
 
-    var scheduled = 0;
-    function schedule() {
-      if (scheduled) return;
-      scheduled = window.setTimeout(function () {
-        scheduled = 0;
-        apply();
-      }, 80);
-    }
-
-    apply();
     /* SPA updates can drop the style, the flag, or the inline colors. */
-    var obs = new MutationObserver(schedule);
-    if (document.documentElement) {
-      obs.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["class", "style", FLAG]
-      });
-    }
-    document.addEventListener("DOMContentLoaded", schedule);
-    window.addEventListener("load", schedule);
-    window.setTimeout(schedule, 400);
+    gdWatch(apply, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style", FLAG]
+    });
   } catch (e) {}
 })();

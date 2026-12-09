@@ -12,6 +12,8 @@
       return;
     }
 
+    /*__GD_WATCH__*/
+
     var STYLE_ID = "gd-chat-layout";
     var STORE_KEY = "gd-chat-layout";
     var MIN_PX = 480;
@@ -186,22 +188,6 @@
       apply();
     };
 
-    var scheduled = 0;
-    function schedule() {
-      if (scheduled) return;
-      scheduled = window.setTimeout(function () {
-        scheduled = 0;
-        apply();
-      }, 80);
-    }
-
-    apply();
-    var obs = new MutationObserver(schedule);
-    if (document.documentElement) {
-      obs.observe(document.documentElement, { childList: true, subtree: true });
-    }
-    document.addEventListener("DOMContentLoaded", schedule);
-    window.addEventListener("load", schedule);
-    window.setTimeout(schedule, 400);
+    gdWatch(apply, { childList: true, subtree: true });
   } catch (e) {}
 })();

@@ -23,7 +23,6 @@ import {
   setItemColor,
   setPinned,
   syncTerminal,
-  touchItem,
   type LabelColor,
   type OrgStore,
   type TerminalRef,
@@ -125,14 +124,6 @@ export function ensureConversation(convId: string, title: string): string | null
   const next = noteChatVisit(store, url, title, now());
   if (next !== store) commit(next);
   return findChat(orgSnapshot(), convId)?.id ?? null;
-}
-
-export function conversationOrgId(convId: string): string | null {
-  return findChat(store, convId)?.id ?? null;
-}
-
-export function markOpened(id: string): void {
-  commit(touchItem(store, id, now()));
 }
 
 export async function openChat(url: string): Promise<void> {

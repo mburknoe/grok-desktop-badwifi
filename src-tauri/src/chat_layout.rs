@@ -9,6 +9,12 @@ const STORE: &str = "chat-layout.json";
 const MIN_PX: u32 = 480;
 const MAX_PX: u32 = 4000;
 const INITIAL: &str = "__GD_INITIAL__";
+const WATCH: &str = "/*__GD_WATCH__*/";
+
+/// Splice the shared observer helper (`chat_watch.js`) into a chat-pane script.
+pub(crate) fn with_watch(script: &str) -> String {
+    script.replace(WATCH, include_str!("chat_watch.js"))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,7 +77,7 @@ pub fn current() -> ChatLayout {
 
 fn script_for(layout: &ChatLayout) -> String {
     let json = serde_json::to_string(layout).unwrap_or_else(|_| serde_json::to_string(&DEFAULT).unwrap());
-    include_str!("chat_layout.js").replace(INITIAL, &json)
+    with_watch(include_str!("chat_layout.js")).replace(INITIAL, &json)
 }
 
 pub fn init_script() -> String {

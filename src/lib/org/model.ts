@@ -301,10 +301,6 @@ export function forgetItem(store: OrgStore, id: string): OrgStore {
   return { ...store, items: store.items.filter((entry) => entry.id !== id), dismissed, hiddenChats };
 }
 
-export function touchItem(store: OrgStore, id: string, now: string): OrgStore {
-  return mapItem(store, id, (item) => ({ ...item, lastOpened: now }));
-}
-
 const GENERIC_TITLES = new Set(["grok", "grok.com", "sign in", "log in", "login", "new chat", "home"]);
 const TITLE_SUFFIXES = [" | grok", " - grok", " — grok", " · grok", " | xai", " - xai"];
 
