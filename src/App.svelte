@@ -5,9 +5,7 @@
   import StatusLine from "./components/StatusLine.svelte";
   import UsageMeter from "./components/UsageMeter.svelte";
   import ChatView from "./routes/ChatView.svelte";
-  import SettingsView from "./routes/SettingsView.svelte";
   import { goToSettings, watchSettingsHash } from "./lib/settings/pages";
-  import TerminalView from "./routes/TerminalView.svelte";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
   import { buildRows, defaultFlags, linkTarget, stepChat, type Target } from "./lib/sidebarNav";
   import { composeSidebar, fixedLinks } from "./lib/history/model";
@@ -53,6 +51,25 @@
   let usageTip = $state("");
   const usage = $derived(usageVariant(usageMode, collapsed));
   let view = $state<"chat" | "settings" | "terminal">("chat");
+  // Settings and Terminal load on first use (or when the app is idle), not at start.
+  // The loaded component is kept, so reopening a view never waits or flashes.
+  let SettingsView = $state<(typeof import("./routes/SettingsView.svelte"))["default"] | null>(null);
+  let TerminalView = $state<(typeof import("./routes/TerminalView.svelte"))["default"] | null>(null);
+  async function loadViews(): Promise<void> {
+    const [settings, terminal] = await Promise.all([
+      SettingsView ? null : import("./routes/SettingsView.svelte"),
+      TerminalView ? null : import("./routes/TerminalView.svelte"),
+    ]);
+    if (settings) SettingsView = settings.default;
+    if (terminal) TerminalView = terminal.default;
+  }
+  $effect(() => {
+    if (view !== "chat" && (!SettingsView || !TerminalView)) void loadViews();
+  });
+  onMount(() => {
+    const idle = window.setTimeout(() => void loadViews(), 1500);
+    return () => window.clearTimeout(idle);
+  });
   let back = $state<"chat" | "terminal">("chat");
   let sessions = $state<Session[]>([]);
   let orgItems = $state(orgSnapshot().items);
@@ -492,8 +509,10 @@
     {#if view === "settings" || view === "terminal"}
       <div class="zoomed" style:zoom={zoom === 1 ? null : String(zoom)}>
     {#if view === "settings"}
-      <SettingsView onclose={() => (view = back)} onchat={() => (view = "chat")} />
-    {:else}
+      {#if SettingsView}
+        <SettingsView onclose={() => (view = back)} onchat={() => (view = "chat")} />
+      {/if}
+    {:else if TerminalView}
       <TerminalView
         session={active}
         name={activeName}
