@@ -256,7 +256,7 @@ fn npm_shims_resolve_to_node_and_a_fixed_argv() {
         let shim = dir.write("claude-agent-acp.cmd", &body);
         let launch = resolve(&builtin("claude"), "", dir.path(), true).unwrap();
         assert_eq!(launch.program, node);
-        assert_eq!(launch.args, [script.clone()]);
+        assert_eq!(launch.args, std::slice::from_ref(&script));
         assert_eq!(launch.found, shim);
     }
     // Shebang flags stay in front of the script; the agent's own arguments follow it.

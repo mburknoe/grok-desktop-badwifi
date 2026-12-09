@@ -595,7 +595,7 @@ fn u32_of(value: &Value) -> Option<u32> {
     value.as_u64().and_then(|n| u32::try_from(n).ok())
 }
 
-fn object<'a>(value: &'a Value) -> Option<&'a serde_json::Map<String, Value>> {
+fn object(value: &Value) -> Option<&serde_json::Map<String, Value>> {
     value.as_object()
 }
 

@@ -216,7 +216,7 @@ fn read_store(path: &std::path::Path) -> Result<String, String> {
 
 #[tauri::command]
 pub fn org_store_save(app: AppHandle, body: String) -> Result<(), String> {
-    let clean = sanitize_store(&body).map_err(|message| message)?;
+    let clean = sanitize_store(&body)?;
     let dir = data_dir(&app)?;
     let path = store_path(&dir);
     let tmp = dir.join(format!(".{STORE_NAME}.tmp"));

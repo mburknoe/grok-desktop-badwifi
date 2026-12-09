@@ -137,9 +137,10 @@ mod tests {
 
     #[test]
     fn defaults_are_both_on_with_no_cap() {
-        assert_eq!(DEFAULT.full_width, true);
-        assert_eq!(DEFAULT.hide_sidebar, true);
-        assert_eq!(DEFAULT.max_width, None);
+        let d = std::hint::black_box(DEFAULT);
+        assert!(d.full_width);
+        assert!(d.hide_sidebar);
+        assert_eq!(d.max_width, None);
     }
 
     #[test]
