@@ -420,3 +420,35 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-046.md`. Branch `f046-sidebar-steady`. Seen in v1.0.0-alpha.3 (74effdc). Closely related to F-033, which was supposed to keep the last good list through page loads, cache it for an instant start, and keep bots in place.
 - **Architect review**: 2026-12-07, passed at `d414ec2` (rebased on main `338840c`): cause confirmed, a partial bot read replaced the whole roster and button-only bots were dropped by reads with no bots. Headless Chrome with stubbed data, 12 conversation switches: fixed build kept all bots, pins and chats (linked and button-only bots); main lost bots on partial and no-bot reads. One pull of each kind per switch. F-033 cache kept. Tests added (npm 137, cargo 121) and CI Linux/Windows green (run 47993295653). Caveat: a bot deleted on grok.com can linger about 3 min. Mike to verify signed in on Windows.
 - **Updated**: 2026-12-07
+
+## F-047 Windows app icon and installer icon
+- **Status**: in progress
+- **Owner**: claude-f047
+- **Desc**: After installing or upgrading on Windows, the installer, desktop shortcut, Start menu and taskbar all show the gold G right away.
+- **Human**: Mike, 2026-12-09 (alpha.4): the desktop and taskbar icon had not changed.
+- **Architect**: Task: `tasks/F-047.md` (branch `f047-win-icon`). Audit: the alpha.4 app exe has the gold G; the installer exe has the stock NSIS icon, and an upgrade keeps the old cached shortcut icons.
+- **Updated**: 2026-12-09
+
+## F-048 Agent process cleanup and lighter background work
+- **Status**: in progress
+- **Owner**: claude-f048
+- **Desc**: Terminal agents always stop when the app closes or crashes, the session log writes less, and background checks pause while the window is hidden.
+- **Human**: Mike, 2026-12-09: scrub alpha.4 for performance issues, inefficiencies and bugs.
+- **Architect**: Task: `tasks/F-048.md` (branch `f048-lean-runtime`). Audit found a stub agent still running 21 hours after its app exited.
+- **Updated**: 2026-12-09
+
+## F-049 Alpha polish follow-ups
+- **Status**: in progress
+- **Owner**: claude-f049
+- **Desc**: Light marks readable on light themes, no tooltip over the agent picker, clearer "session not running" text, a message preview on first contact, a working About link, and deleted bots leave the sidebar sooner.
+- **Human**: Mike, 2026-12-09: one more round of coding before the first alpha goes live.
+- **Architect**: Task: `tasks/F-049.md` (branch `f049-alpha-polish`). Follow-ups from the F-038, F-040, F-042 and F-046 reviews.
+- **Updated**: 2026-12-09
+
+## F-050 Code hygiene and front-end efficiency
+- **Status**: in progress
+- **Owner**: claude-f050
+- **Desc**: Cleanup with no visible change: dead and duplicate code removed, warnings fixed, fewer wasted renders and calls, a smaller UI bundle, startup measured.
+- **Human**: Mike, 2026-12-09: scrub alpha.4 for inefficiencies.
+- **Architect**: Task: `tasks/F-050.md` (branch `f050-hygiene`).
+- **Updated**: 2026-12-09
