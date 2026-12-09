@@ -12,6 +12,7 @@ mod keyhook;
 mod layout;
 mod nav;
 mod org;
+mod pace;
 mod schedule;
 mod shortcuts;
 mod terminal;
@@ -27,9 +28,26 @@ pub fn mcp_shim() -> Option<i32> {
         return None;
     }
     let target = args.next().unwrap_or_default();
+    exit_with_parent();
     let token = std::env::var(hub::http::TOKEN_ENV).unwrap_or_default();
     let input = std::io::stdin().lock();
     Some(i32::from(hub::http::shim(&target, &token, input, std::io::stdout()).is_err()))
+}
+
+/// The shim lives only as long as the agent that started it. Its stdin closes
+/// when the agent dies, but a shim stuck on a read would stay behind, so it also
+/// leaves when its parent changes.
+fn exit_with_parent() {
+    #[cfg(unix)]
+    {
+        let parent = unsafe { libc::getppid() };
+        let _ = std::thread::Builder::new().name("shim-parent".into()).spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            if unsafe { libc::getppid() } != parent {
+                std::process::exit(0);
+            }
+        });
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -131,6 +149,9 @@ pub fn run() {
             if let RunEvent::WindowEvent { event: window_event, .. } = &event {
                 if let tauri::WindowEvent::Focused(focused) = window_event {
                     history::note_focus(app, *focused);
+                    if *focused {
+                        pace::wake();
+                    }
                 }
             }
             if matches!(event, RunEvent::Exit) {

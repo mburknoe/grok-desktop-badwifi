@@ -337,6 +337,7 @@ pub fn set_chat_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         slot.visible = visible;
         slot.bounds
     };
+    crate::pace::note_chat_visible(visible);
     if let Some(chat) = app.get_webview(CHAT) {
         if visible {
             chat.show()?;

@@ -327,7 +327,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 
 /// Start through the real supervisor command and do `initialize` + `session/new`.
 fn handshake(prepared: &Prepared, cwd: &Path) -> (Value, Value) {
-    let mut child = crate::terminal::command_for(prepared, cwd).spawn().expect("stub starts");
+    let mut child = crate::terminal::spawn(crate::terminal::command_for(prepared, cwd)).expect("stub starts");
     let mut stdin = child.stdin.take().unwrap();
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let mut ask = |id: u32, method: &str| -> Value {

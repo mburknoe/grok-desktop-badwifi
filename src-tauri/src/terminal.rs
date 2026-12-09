@@ -309,7 +309,7 @@ impl Supervisor {
         sink: ProcSink,
     ) -> Result<String, String> {
         let name = &prepared.name;
-        let mut child = command_for(prepared, dir).spawn().map_err(|e| format!("Couldn't start {name} ({e})."))?;
+        let mut child = spawn(command_for(prepared, dir)).map_err(|e| format!("Couldn't start {name} ({e})."))?;
         let pid = child.id();
         let stdin = child.stdin.take().ok_or_else(|| "stdin was not piped".to_string())?;
         let stdout = child.stdout.take().ok_or_else(|| "stdout was not piped".to_string())?;
@@ -475,6 +475,19 @@ pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
+        // If the app dies without cleaning up (crash, SIGKILL), the kernel kills the agent.
+        // The signal follows the thread that spawned it, so `spawn` runs on one long-lived thread.
+        // SAFETY: prctl, getppid and _exit are async-signal-safe and touch no memory of ours.
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0, 0, 0);
+                // The app may have died between fork and prctl.
+                if libc::getppid() == 1 {
+                    libc::_exit(1);
+                }
+                Ok(())
+            });
+        }
     }
     #[cfg(windows)]
     {
@@ -483,6 +496,91 @@ pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
         cmd.creation_flags(0x0800_0000);
     }
     cmd
+}
+
+/// Start an agent so it cannot outlive the app. Linux: from a long-lived thread,
+/// because the parent-death signal is tied to the thread that forked. Windows:
+/// the child joins a job object that kills its members when the app's handle closes.
+pub(crate) fn spawn(cmd: Command) -> std::io::Result<Child> {
+    #[cfg(unix)]
+    {
+        use std::sync::mpsc::{channel, Sender};
+        use std::sync::OnceLock;
+        type Job = (Command, Sender<std::io::Result<Child>>);
+        static SPAWNER: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+        let sender = SPAWNER.get_or_init(|| {
+            let (send, receive) = channel::<Job>();
+            thread::Builder::new()
+                .name("agent-spawn".into())
+                .spawn(move || {
+                    for (mut cmd, reply) in receive {
+                        let _ = reply.send(cmd.spawn());
+                    }
+                })
+                .expect("agent spawner thread");
+            Mutex::new(send)
+        });
+        let (reply, answer) = channel();
+        sender
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .send((cmd, reply))
+            .map_err(|_| std::io::Error::other("spawner stopped"))?;
+        answer.recv().map_err(|_| std::io::Error::other("spawner stopped"))?
+    }
+    #[cfg(windows)]
+    {
+        let mut cmd = cmd;
+        let child = cmd.spawn()?;
+        job::add(&child);
+        Ok(child)
+    }
+}
+
+#[cfg(windows)]
+mod job {
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    struct Job(HANDLE);
+    // The handle is only passed to Win32 calls, which are thread-safe.
+    unsafe impl Send for Job {}
+    unsafe impl Sync for Job {}
+
+    /// One job for every agent. It is never closed by us: the OS closes it when
+    /// the app exits or dies, and that kills whatever is still in it.
+    fn handle() -> Option<HANDLE> {
+        static JOB: OnceLock<Option<Job>> = OnceLock::new();
+        JOB.get_or_init(|| unsafe {
+            let job = CreateJobObjectW(None, windows::core::PCWSTR::null()).ok()?;
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const std::ffi::c_void,
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            )
+            .ok()?;
+            Some(Job(job))
+        })
+        .as_ref()
+        .map(|job| job.0)
+    }
+
+    /// Best effort: an agent that cannot join still runs, and `taskkill` still stops it.
+    pub fn add(child: &Child) {
+        if let Some(job) = handle() {
+            let process = HANDLE(child.as_raw_handle());
+            let _ = unsafe { AssignProcessToJobObject(job, process) };
+        }
+    }
 }
 
 /// Values of the manifest's `envPassthrough` variables, so they never reach the log.
@@ -700,5 +798,61 @@ mod tests {
 
         let mut big = Cursor::new(&b"abcdefghij\n"[..]);
         assert!(matches!(read_line_capped(&mut big, 4).unwrap(), ReadLine::Overflow));
+    }
+
+    /// Child mode of `an_agent_does_not_outlive_a_killed_app`: start a long sleep as an
+    /// agent, print its pid, and wait to be killed. Does nothing unless asked to.
+    #[cfg(unix)]
+    #[test]
+    fn orphan_check_parent() {
+        let Ok(out) = std::env::var("GD_ORPHAN_CHECK_OUT") else { return };
+        let prepared = agents::Prepared {
+            name: "stub".into(),
+            launch: agents::Launch { program: "sleep".into(), args: vec!["300".into()], found: "sleep".into() },
+            env: Default::default(),
+            env_passthrough: Vec::new(),
+        };
+        let child = spawn(command_for(&prepared, &std::env::temp_dir())).unwrap();
+        std::fs::write(out, child.id().to_string()).unwrap();
+        thread::sleep(std::time::Duration::from_secs(60));
+    }
+
+    /// `kill -9` of the app leaves no agent behind (F-048).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_agent_does_not_outlive_a_killed_app() {
+        let out = std::env::temp_dir().join(format!("gd-orphan-{}", new_id()));
+        let mut parent = Command::new(std::env::current_exe().unwrap())
+            .args(["terminal::tests::orphan_check_parent", "--exact", "--nocapture", "--test-threads=1"])
+            .env("GD_ORPHAN_CHECK_OUT", &out)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut pid = None;
+        for _ in 0..100 {
+            if let Some(n) = std::fs::read_to_string(&out).ok().and_then(|t| t.trim().parse::<i32>().ok()) {
+                pid = Some(n);
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let pid = pid.expect("agent started");
+        assert!(std::path::Path::new(&format!("/proc/{pid}")).exists());
+        parent.kill().unwrap();
+        let _ = parent.wait();
+        let started = std::time::Instant::now();
+        // A zombie reparented to init still has /proc, so look at the state.
+        let gone = |pid: i32| match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(stat) => stat.rsplit(')').next().is_some_and(|rest| rest.trim_start().starts_with('Z')),
+            Err(_) => true,
+        };
+        while !gone(pid) && started.elapsed() < std::time::Duration::from_secs(2) {
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let ended = gone(pid);
+        unsafe { libc::kill(-pid, libc::SIGKILL) };
+        let _ = std::fs::remove_file(&out);
+        assert!(ended, "agent {pid} still running 2 s after its app was killed");
     }
 }

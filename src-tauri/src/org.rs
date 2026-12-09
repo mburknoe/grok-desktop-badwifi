@@ -184,7 +184,7 @@ pub fn on_chat_title(app: &AppHandle, url: &Url, raw_title: &str) {
 
 pub fn start_watcher(app: AppHandle) {
     std::thread::spawn(move || loop {
-        std::thread::sleep(POLL);
+        crate::pace::wait(&app, POLL);
         let Some(webview) = app.get_webview(crate::layout::CHAT) else {
             continue;
         };

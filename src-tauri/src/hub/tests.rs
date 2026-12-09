@@ -285,6 +285,25 @@ fn seq_keeps_rising_across_restarts_even_after_a_delete() {
 }
 
 #[test]
+fn a_held_log_handle_tracks_length_and_keeps_torn_line_safety() {
+    let dir = scratch("writer");
+    let path = dir.join("held.jsonl");
+    fs::write(&path, "torn").unwrap();
+    let mut writer = log::Writer::open(&path).unwrap();
+    assert!(!writer.append("a", 100).unwrap());
+    assert!(!writer.append("b", 100).unwrap());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "torn\na\nb\n");
+    // Tracked length is 9, plus 96 written, past the cap of 100.
+    assert!(writer.append(&"y".repeat(95), 100).unwrap());
+    drop(writer);
+    log::trim(&path).unwrap();
+    let mut again = log::Writer::open(&path).unwrap();
+    again.append("c", 1000).unwrap();
+    assert!(fs::read_to_string(&path).unwrap().ends_with("c\n"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_log_drops_its_oldest_half_past_the_cap() {
     let dir = scratch("cap");
     let path = dir.join("one.jsonl");

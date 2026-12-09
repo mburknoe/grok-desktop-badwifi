@@ -38,8 +38,8 @@ javascriptcore-rs = "2"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-# Cryptography: random MCP tokens (F-042).
-windows = { version = "0.62", features = ["Win32_Security_Cryptography"] }
+# Cryptography: random MCP tokens (F-042). Job objects: agents die with the app (F-048).
+windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [profile.release]
 codegen-units = 1
