@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { CHAT_COLORS, followChatTheme, readChatTheme } from "./chatTheme";
 import { BUILTINS, applyTheme, setCustomThemes } from "./theme";
-import script from "../../src-tauri/src/chat_theme.js?raw";
+import themeScript from "../../src-tauri/src/chat_theme.js?raw";
+import watchScript from "../../src-tauri/src/chat_watch.js?raw";
+
+// Rust splices the shared observer helper in; do the same here.
+const script = themeScript.replace("/*__GD_WATCH__*/", watchScript);
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
 
