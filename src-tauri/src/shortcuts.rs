@@ -148,7 +148,7 @@ pub fn chord_from_parts(ctrl: bool, alt: bool, shift: bool, meta: bool, key: &st
     canonicalize(&bits.join("+"))
 }
 
-fn split<'a>(chord: &'a str) -> (Vec<&'a str>, &'a str) {
+fn split(chord: &str) -> (Vec<&str>, &str) {
     let bits = chord.split('+');
     let collected: Vec<&str> = bits.collect();
     if collected.is_empty() {
@@ -172,7 +172,7 @@ pub fn is_reserved_typing(chord: &str) -> bool {
         return false;
     };
     let (mods, key) = split(&chord);
-    let has = |name: &str| mods.iter().any(|item| *item == name);
+    let has = |name: &str| mods.contains(&name);
     if !has("Ctrl") && !has("Alt") && !has("Meta") {
         if mods.is_empty() && is_typing_key(key) {
             return true;

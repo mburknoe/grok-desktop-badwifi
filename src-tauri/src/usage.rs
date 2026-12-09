@@ -709,10 +709,7 @@ fn limit_exhausted(usage: &AccountUsage) -> bool {
             return true;
         }
     }
-    match (usage.used, usage.limit) {
-        (Some(used), Some(limit)) if limit > 0.0 && used >= limit => true,
-        _ => false,
-    }
+    matches!((usage.used, usage.limit), (Some(used), Some(limit)) if limit > 0.0 && used >= limit)
 }
 
 /// The figure the usage bar already loaded. This does not read a credential file or the network.

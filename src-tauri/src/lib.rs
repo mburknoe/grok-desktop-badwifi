@@ -146,12 +146,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running Grok Desktop")
         .run(|app, event| {
-            if let RunEvent::WindowEvent { event: window_event, .. } = &event {
-                if let tauri::WindowEvent::Focused(focused) = window_event {
-                    history::note_focus(app, *focused);
-                    if *focused {
-                        pace::wake();
-                    }
+            if let RunEvent::WindowEvent { event: tauri::WindowEvent::Focused(focused), .. } = &event {
+                history::note_focus(app, *focused);
+                if *focused {
+                    pace::wake();
                 }
             }
             if matches!(event, RunEvent::Exit) {

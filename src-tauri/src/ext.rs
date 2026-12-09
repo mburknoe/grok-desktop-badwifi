@@ -945,8 +945,8 @@ mod tests {
         assert_eq!(themes.len(), 1);
         assert_eq!(themes[0].id, "dusk");
         assert_eq!(themes[0].tokens.get("--canvas").map(String::as_str), Some("#112233"));
-        assert!(themes[0].tokens.get("--pane").is_none());
-        assert!(themes[0].tokens.get("--font-ui").is_none());
+        assert!(!themes[0].tokens.contains_key("--pane"));
+        assert!(!themes[0].tokens.contains_key("--font-ui"));
         let _ = fs::remove_dir_all(root);
     }
 
@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(plugin.commands[0].kind, "terminal.prompt");
         assert_eq!(plugin.commands[1].action_id, "view.chat");
         assert_eq!(plugin.themes[0].id, "sample-dusk");
-        assert!(plugin.themes[0].tokens.get("--canvas").is_none());
+        assert!(!plugin.themes[0].tokens.contains_key("--canvas"));
         let _ = fs::remove_dir_all(root);
     }
 
