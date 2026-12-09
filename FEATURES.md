@@ -448,7 +448,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-09
 
 ## F-050 Code hygiene and front-end efficiency
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f050
 - **Desc**: Cleanup with no visible change: dead and duplicate code removed, warnings fixed, fewer wasted renders and calls, a smaller UI bundle, startup measured.
 - **Human**: Mike, 2026-12-09: scrub alpha.4 for inefficiencies.
