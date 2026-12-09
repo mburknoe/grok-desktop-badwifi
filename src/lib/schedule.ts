@@ -175,16 +175,6 @@ export function decide(when: When, now: number, lastSlot: number | null, enabled
   return { action: "skip", slot: prev, next };
 }
 
-export function stripControls(value: string): string {
-  let out = "";
-  for (const ch of value) {
-    const code = ch.codePointAt(0) ?? 0;
-    if (code < 32 || (code >= 127 && code <= 159)) continue;
-    out += ch;
-  }
-  return out;
-}
-
 export function describeWhen(when: When): string {
   if (when.kind === "every") return `Every ${when.minutes} minutes`;
   const hm = `${pad(when.hour)}:${pad(when.minute)}`;
