@@ -18,6 +18,7 @@ use crate::shortcuts::{accept_capture, canonicalize, chord_from_parts};
 
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static CAPTURE: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+#[cfg_attr(windows, allow(dead_code))]
 static HELD: Mutex<u16> = Mutex::new(0);
 
 fn lock_set() -> std::sync::MutexGuard<'static, HashSet<String>> {
@@ -34,6 +35,7 @@ fn native_wants(chord: &str) -> bool {
     lock_set().contains(&chord)
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn note_press(code: u16) -> bool {
     let mut held = HELD.lock().unwrap_or_else(|err| err.into_inner());
     if *held == code {
@@ -43,6 +45,7 @@ fn note_press(code: u16) -> bool {
     false
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn note_release(code: u16) {
     let mut held = HELD.lock().unwrap_or_else(|err| err.into_inner());
     if *held == code {
@@ -59,6 +62,7 @@ fn emit_chord(chord: &str) {
     }
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 pub fn key_from_gdk(keyval: u32) -> Option<String> {
     let named = match keyval {
         0xff1b => "Escape",

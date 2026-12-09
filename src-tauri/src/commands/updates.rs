@@ -632,7 +632,7 @@ fn commit_install(dir: &Path, update: Update, bytes: &[u8], relaunch: bool) -> b
             let _ = std::fs::rename(&pkg_aside, package_path(dir));
             let _ = std::fs::rename(&man_aside, manifest_path(dir));
         }
-        return ok;
+        ok
     }
     #[cfg(not(windows))]
     {
