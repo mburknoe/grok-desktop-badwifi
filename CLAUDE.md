@@ -29,7 +29,7 @@ python3 board.py submit <card> "what was done (20+ chars)" --verified "tests and
 
 Use `update` for progress. Use `submit` only when the feature is complete (branch pushed, report written, FEATURES.md status set to review).
 
-Cards for F-040, F-045 and F-046 are already claimed as `claude-f040`, `claude-f045` and `claude-f046`; use that exact `DEVBOARD_ACTOR`. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
+Use `DEVBOARD_ACTOR=claude-f0xx` for your own feature. A new feature added to `FEATURES.md` needs a Devboard card too: `python3 board.py add "F-0xx <name>" --project grok-desktop`. After merging, Archi approves the card into Done. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
 
 ## Releases
 
@@ -50,12 +50,9 @@ How alpha.2 was cut, and how the next one should work:
 - Never print or commit the signing key.
 - No history rewrites or force-push on shared branches (`main`, or any branch already pushed or shared).
 
-## Current state (2026-12-05)
+## Current state (2026-12-09)
 
-- Alpha features through F-018, plus follow-up F-017b, are done.
-- **F-015** (signed in-app updates) is waiting on Mike to add the `TAURI_SIGNING_PRIVATE_KEY` repo secret (the key has an empty password).
-- **F-009** cloud sync is deferred (“later is fine”). Do not start it unless Mike asks.
-- Known gaps vs the mockups: theme and usage pickers are radio rows, not preview cards; signed-out history copy is the raw “History unavailable http 401” line; bot tinting is flattened by theme overrides; the theme fail-safe probes only a few grok.com variables.
-- Mike still wants a signed-in look at pins, bots, projects, the named account row, and themed messages, code blocks, and menus. Do not use his session for that.
-
-Start with `tasks/REVIEW-001.md` (audit first, then implement the top findings you can do without waiting on Mike).
+- v1.0.0-alpha.4 was published Dec 8. Features through F-050 are done and merged. alpha.5 is ready and waiting on Mike's go.
+- **F-051** (sidebar bot flicker and extra bot count) is being worked on by another worker. Leave it alone.
+- **F-015** (signed in-app updates) is waiting on Mike to add the `TAURI_SIGNING_PRIVATE_KEY` repo secret.
+- **F-009** cloud sync and **F-044** remote control hub are deferred until after the alpha. Do not start them unless Mike asks.

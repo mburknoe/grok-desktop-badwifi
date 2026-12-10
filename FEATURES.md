@@ -157,8 +157,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: GitHub builds Windows (installer) and Linux (AppImage, deb) test releases when a milestone tag is pushed, and the app updates itself from GitHub: automatic checks with a small "restart to update" prompt, a "Check for updates" button in Settings, and an "Include test builds" toggle.
 - **Human**: Mike (t72u): compiling by hand is a pain; wants auto-update and direct update from GitHub so new builds are easy to try.
 - **Architect**: Task: `tasks/F-015.md`. Built on the F-012 updater: Settings has "Check for updates", "Include test builds" and automatic checks every 6 hours; the bar shows "Update X ready. Restart to install." Release workflow verified on a test tag (v1.0.0-alpha.1-ci.1, prerelease with Linux AppImage + deb and Windows installer). Public-prep (Dec 4): full-history secret scan was clean; MIT license and unofficial README note added; CI now uses GitHub-hosted `ubuntu-latest` / `windows-latest` (native Windows, no self-hosted runner) so a public repo has free Actions minutes and pull requests cannot run on gpu1. Remaining for Mike: add the `TAURI_SIGNING_PRIVATE_KEY` secret (key has an empty password).
-- **Releases**: v1.0.0-alpha.2 (Dec 5) and v1.0.0-alpha.3 (Dec 7) published as unsigned pre-releases. v1.0.0-alpha.4 cut Dec 8 from main b8d0770 (F-038, F-040 to F-043, F-045, F-046). Still unsigned until the signing secret is added.
-- **Updated**: 2026-12-04
+- **Releases**: v1.0.0-alpha.2 (Dec 5) and v1.0.0-alpha.3 (Dec 7) published as unsigned pre-releases. v1.0.0-alpha.4 cut Dec 8 from main b8d0770 (F-038, F-040 to F-043, F-045, F-046). Still unsigned until the signing secret is added. alpha.5 (main 74ca354 or later: F-047 to F-050, plus F-051 if it lands) is ready and waiting on Mike's go; draft notes on gpu1 at `~/gd-release-drafts/1.0.0-alpha.5.md`.
+- **Updated**: 2026-12-09
 
 ## F-016 Compact usage bar
 - **Status**: done
@@ -457,4 +457,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-09: scrub alpha.4 for inefficiencies.
 - **Architect**: Task: `tasks/F-050.md` (branch `f050-hygiene`).
 - **Architect review**: 2026-12-09, passed. Clippy 18 to 3, dead helpers gone, shared chat-script observer, Settings and Terminal load on first use (entry JS 353 to 222 kB), fewer history emits. No visible change (spot-checked). CI Linux/Windows green.
+- **Updated**: 2026-12-09
+
+## F-051 Sidebar bots steady and exact
+- **Status**: in progress
+- **Owner**: claude-f051
+- **Desc**: Bots in the sidebar no longer flicker or show extras. Each bot is one row no matter how its label varies, API bot conversations do not add bot rows, and a single transient sign-in error no longer wipes the list.
+- **Human**: Mike, 2026-12-09: bots are intermittent and there are more than the three he has.
+- **Architect**: Task: `tasks/F-051.md` (branch `f051-bots-exact`). Live gpu1 data showed exactly 3 stable bots, so the fault is in identity and merge logic.
 - **Updated**: 2026-12-09
