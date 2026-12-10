@@ -233,7 +233,7 @@ pub fn chat_open_url(app: AppHandle, url: String) -> Result<(), String> {
     let webview = app
         .get_webview(crate::layout::CHAT)
         .ok_or_else(|| "chat pane is not open".to_string())?;
-    webview.navigate(target).map_err(|e| e.to_string())?;
+    crate::chat_switch::open(&webview, &target)?;
     Ok(())
 }
 

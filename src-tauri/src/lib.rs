@@ -1,6 +1,7 @@
 mod agents;
 mod chat_layout;
 mod chat_load;
+mod chat_switch;
 mod chat_tools;
 mod chat_theme;
 mod commands;

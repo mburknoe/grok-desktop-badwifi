@@ -39,7 +39,14 @@ let store: OrgStore = emptyStore();
 let loaded = false;
 /** False when the file could not be read. It is then never written over. */
 let readable = false;
+/** The conversation the sidebar shows as active. Moves on click (F-053). */
 let currentChatUrl = "";
+/** The conversation the chat pane last reported. */
+let confirmedChatUrl = "";
+/** A click the pane has not reported yet. Stale reports from the old page must not undo it. */
+let pending: { url: string; at: number } | null = null;
+/** How long a click outranks reports from the page it is leaving. */
+export const PENDING_MS = 4000;
 let starting: Promise<void> | null = null;
 let saveTimer = 0;
 
@@ -129,14 +136,36 @@ export function ensureConversation(convId: string, title: string): string | null
 export async function openChat(url: string): Promise<void> {
   const canon = canonicalConversationUrl(url);
   if (!canon) return;
-  commit(noteChatVisit(store, canon.url, null, now()));
-  if (currentChatUrl === canon.url) return;
+  const previous = currentChatUrl;
+  // F-053: the highlight is local state, so it moves before anything else happens.
+  if (previous !== canon.url) {
+    currentChatUrl = canon.url;
+    pending = { url: canon.url, at: Date.now() };
+  }
+  const next = noteChatVisit(store, canon.url, null, now());
+  if (next !== store && serializeStore(next) !== serializeStore(store)) commit(next);
+  else if (previous !== canon.url) notify();
+  if (previous === canon.url) return;
   try {
     await invoke("chat_open_url", { url: canon.url });
-    currentChatUrl = canon.url;
   } catch {
-    // The row is already saved. Navigation can be tried again.
+    // The row is already saved. Put the highlight back; navigation can be tried again.
+    if (pending?.url === canon.url) {
+      pending = null;
+      currentChatUrl = confirmedChatUrl || previous;
+      notify();
+    }
   }
+}
+
+/** Apply a URL the chat pane reported. Returns false when it is stale (the old page
+ *  still reporting during a switch) and must not move the highlight. */
+export function applyReportedUrl(url: string, nowMs = Date.now()): boolean {
+  confirmedChatUrl = url;
+  if (pending && nowMs - pending.at < PENDING_MS && pending.url !== url) return false;
+  pending = null;
+  currentChatUrl = url;
+  return true;
 }
 
 async function doInit(): Promise<void> {
@@ -157,12 +186,15 @@ async function doInit(): Promise<void> {
       const canon = canonicalConversationUrl(payload.url);
       if (!canon) return;
       const convId = conversationIdFromUrl(canon.url);
-      const same = currentChatUrl === canon.url;
+      const same = confirmedChatUrl === canon.url;
       const hidden = convId ? (store.hiddenChats ?? []).includes(convId) : false;
-      currentChatUrl = canon.url;
+      const moved = currentChatUrl !== canon.url;
+      const fresh = applyReportedUrl(canon.url);
       // A title refresh for the open chat must not undo Forget.
       if (same && hidden) return;
+      const before = store;
       commit(noteChatVisit(store, canon.url, title, now()));
+      if (fresh && moved && store === before) notify();
     });
   } catch {
     // Events are unavailable outside the shell. The store still works in memory.
