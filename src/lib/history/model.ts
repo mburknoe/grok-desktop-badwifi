@@ -574,7 +574,7 @@ export function fixedLinks(entries: InventoryEntry[]): { newChat: SideLink; imag
 
 /**
  * The Bots section is the sidebar roster grok.com shows. An API "bot" item is a
- * conversation with a bot: it only lends its link to the roster bot it names.
+ * conversation with a bot, so it adds no row while a roster exists.
  * Before any roster has been read, those items are all we have.
  */
 function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, HistoryItem>, query: string): SideLink[] {
@@ -588,8 +588,8 @@ function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, Histo
   };
   for (const entry of roster) {
     const key = botKey(entry.label);
-    const named = entry.href ? undefined : api.find((item) => botKey(item.title) === key);
-    const url = entry.href || (named ? `https://grok.com/bot/${named.id}` : undefined);
+    // An API bot item's id may not be a bot id, so it never lends its link.
+    const url = entry.href || undefined;
     push(key, entry.label, { url, clickIndex: url ? undefined : entry.index, bot: url ? undefined : entry.label });
   }
   if (roster.length > 0) return links;

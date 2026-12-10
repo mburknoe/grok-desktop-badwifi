@@ -132,12 +132,12 @@ describe("one bot, one row (F-051)", () => {
     expect(labels(entries)).toEqual(["Archi · Development Architect"]);
   });
 
-  it("adds no row for a bot conversation, and only takes its link", () => {
+  it("adds no row for a bot conversation and never lends its link", () => {
     expect(labels(roster, [apiBot("conv00001", "Network question")])).toEqual(["James", "CeeBee", "Archi"]);
     const named = rows(roster, [apiBot("conv00001", "Network question"), apiBot("conv00002", "CeeBee · Network Administrator")]);
     expect(named.map((r) => [r.label, r.url])).toEqual([
       ["James", undefined],
-      ["CeeBee", "https://grok.com/bot/conv00002"],
+      ["CeeBee", undefined],
       ["Archi", undefined],
     ]);
   });
