@@ -2,6 +2,7 @@
   // F-038: Settings › About (mockup 07).
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { versionLabel } from "../lib/versionLabel";
   import { invoke } from "@tauri-apps/api/core";
   import AppMark from "./AppMark.svelte";
 
@@ -28,7 +29,7 @@
 <div class="about" data-setting="about.app" data-frame="outside">
   <AppMark size={80} />
   <h2 data-title="about.app">Grok Desktop</h2>
-  {#if version}<p class="version">Version {version}</p>{/if}
+  {#if version}<p class="version">Version {versionLabel(version)}</p>{/if}
   <p>Unofficial desktop client for grok.com and the grok CLI</p>
   <a class="repo" href={REPO} onclick={openRepo}>github.com/mburknoe/grok-desktop-badwifi</a>
 </div>

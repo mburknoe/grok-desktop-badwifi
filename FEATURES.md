@@ -471,3 +471,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Cross-check 2**: 2026-12-09 10:00 PM CT, main b7b66d6 (same app code as ce0f7c4): sidebar 3 bots against 3 on grok.com, identical in 85 samples over about 3 minutes and 4 page changes; no flicker, duplicates or ghosts. Diagnostics: 3 in roster, 3 cached, 0 API bot chats, no drops. Two matching runs in a row.
 - **Cross-check 3**: 2026-12-09 11:00 PM CT, main 56eb0bd (no app code change since ce0f7c4): sidebar 3 bots against 3 on grok.com, identical in 85 samples over about 3 minutes and 4 page changes; no flicker, duplicates or ghosts. Diagnostics: 3 in roster, 3 cached, 0 API bot chats, no drops. Three matching runs in a row.
 - **Updated**: 2026-12-09
+
+## F-052 Dev version stamping
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: CI test builds from main show which build they are, like `1.0.0-alpha.5-dev.222 (8879e53)`, in About and Settings > Updates. The updater treats a dev build as older than the release it leads to and newer than the previous release. Release builds are unchanged.
+- **Architect**: Task: `tasks/F-052.md` (branch `f052-dev-version`). Next-release base = highest alpha tag + 1 (or the committed version if higher).
+- **Updated**: 2026-12-10
+

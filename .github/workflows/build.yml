@@ -23,6 +23,9 @@ jobs:
       CARGO_BUILD_JOBS: "8"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # F-052: the dev version counts from the release tags.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -62,8 +65,19 @@ jobs:
 
       # Linux: deb + AppImage. rpm is not built (no rpmbuild, not what we hand to testers).
       # tauri.conf.json turns updater packages on; they need the signing key, so skip them here.
+      # F-052: test builds say which run they are, e.g. 1.0.0-alpha.5-dev.222 (abc1234).
+      - name: Dev version
+        id: ver
+        run: |
+          v="$(node scripts/dev-version.mjs "$GITHUB_RUN_NUMBER")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Dev version: $v (${GITHUB_SHA::7})"
       - name: Build app
-        run: npm run tauri build -- --bundles deb,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        env:
+          GD_COMMIT: ${{ github.sha }}
+        run: npm run tauri build -- --bundles deb,appimage --config '{"version":"${{ steps.ver.outputs.version }}","bundle":{"createUpdaterArtifacts":false}}'
+      - name: Show artifact names
+        run: ls -1 src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage
 
       - uses: actions/upload-artifact@v4
         with:
@@ -79,6 +93,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          # F-052: the dev version counts from the release tags.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -94,9 +111,21 @@ jobs:
         working-directory: src-tauri
         run: cargo test
       # NSIS only. MSI needs WiX, which windows-latest does not ship.
+      - name: Dev version
+        id: ver
+        shell: bash
+        run: |
+          v="$(node scripts/dev-version.mjs "$GITHUB_RUN_NUMBER")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Dev version: $v (${GITHUB_SHA::7})"
       - name: Build app
         shell: bash
-        run: npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        env:
+          GD_COMMIT: ${{ github.sha }}
+        run: npm run tauri build -- --bundles nsis --config '{"version":"${{ steps.ver.outputs.version }}","bundle":{"createUpdaterArtifacts":false}}'
+      - name: Show artifact names
+        shell: bash
+        run: ls -1 src-tauri/target/release/bundle/nsis/*.exe
       - name: Check installer and app icons
         shell: pwsh
         run: |

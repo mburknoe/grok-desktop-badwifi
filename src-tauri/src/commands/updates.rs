@@ -156,7 +156,7 @@ pub fn version_is_newer(saved: &str, current: &str) -> bool {
     }
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum PreId {
     Num(u64),
     Text(String),
@@ -197,20 +197,55 @@ impl Ord for SemVer {
         if core != std::cmp::Ordering::Equal {
             return core;
         }
-        match (self.pre.is_empty(), other.pre.is_empty()) {
+        let (left_pre, left_dev) = split_dev(&self.pre);
+        let (right_pre, right_dev) = split_dev(&other.pre);
+        match (left_pre.is_empty(), right_pre.is_empty()) {
             (true, false) => std::cmp::Ordering::Greater,
             (false, true) => std::cmp::Ordering::Less,
             _ => {
-                for (left, right) in self.pre.iter().zip(other.pre.iter()) {
+                for (left, right) in left_pre.iter().zip(right_pre.iter()) {
                     let order = left.cmp(right);
                     if order != std::cmp::Ordering::Equal {
                         return order;
                     }
                 }
-                self.pre.len().cmp(&other.pre.len())
+                let length = left_pre.len().cmp(&right_pre.len());
+                if length != std::cmp::Ordering::Equal {
+                    return length;
+                }
+                // F-052: same base, a CI dev build (…-dev.N) is older than the release.
+                match (left_dev, right_dev) {
+                    (Some(a), Some(b)) => a.cmp(&b),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => std::cmp::Ordering::Equal,
+                }
             }
         }
     }
+}
+
+/// F-052: splits a trailing `-dev.N` off the prerelease identifiers, so
+/// `alpha.5-dev.222` compares as `alpha.5` first and as a dev build second.
+/// Returns the base identifiers and the dev run number.
+fn split_dev(pre: &[PreId]) -> (Vec<PreId>, Option<u64>) {
+    if pre.len() >= 2 {
+        if let (PreId::Text(marker), PreId::Num(run)) = (&pre[pre.len() - 2], &pre[pre.len() - 1]) {
+            if let Some(base) = marker.strip_suffix("-dev") {
+                if let Some(PreId::Num(n)) = ident(base) {
+                    let mut ids = pre[..pre.len() - 2].to_vec();
+                    ids.push(PreId::Num(n));
+                    return (ids, Some(*run));
+                }
+            }
+        }
+    }
+    (pre.to_vec(), None)
+}
+
+/// True when `remote` is strictly newer than `current` under the same ordering.
+pub fn update_is_newer(current: &str, remote: &str) -> bool {
+    version_is_newer(remote, current)
 }
 
 fn ident(raw: &str) -> Option<PreId> {
@@ -590,7 +625,10 @@ fn manifest_for(update: &Update) -> Option<Vec<u8>> {
 }
 
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, ()> {
-    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    // F-052: CI dev builds (1.0.0-alpha.5-dev.N) rank below the release they lead to.
+    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT).version_comparator(|current, release| {
+        update_is_newer(&current.to_string(), &release.version.to_string())
+    });
     if PRERELEASE.load(Ordering::SeqCst) {
         let feed: tauri::Url = TEST_FEED.parse().map_err(|_| ())?;
         builder = builder.endpoints(vec![feed]).map_err(|_| ())?;
@@ -1003,6 +1041,20 @@ mod tests {
         assert!(!version_is_newer("01.2.3", "0.1.0"));
         assert!(!version_is_newer("not-a-version", "0.1.0"));
         assert!(!version_is_newer("1.2.3", "not-a-version"));
+    }
+
+    #[test]
+    fn dev_builds_rank_below_their_release_and_above_the_last_one() {
+        // F-052: alpha.4 < alpha.5-dev.N < alpha.5.
+        assert!(version_is_newer("1.0.0-alpha.5-dev.222", "1.0.0-alpha.4"));
+        assert!(version_is_newer("1.0.0-alpha.5", "1.0.0-alpha.5-dev.222"));
+        assert!(!version_is_newer("1.0.0-alpha.5-dev.222", "1.0.0-alpha.5"));
+        assert!(!version_is_newer("1.0.0-alpha.4", "1.0.0-alpha.5-dev.222"));
+        assert!(version_is_newer("1.0.0-alpha.5-dev.223", "1.0.0-alpha.5-dev.222"));
+        assert!(version_is_newer("1.0.0-alpha.6-dev.1", "1.0.0-alpha.5"));
+        assert!(update_is_newer("1.0.0-alpha.5-dev.222", "1.0.0-alpha.5"));
+        assert!(!update_is_newer("1.0.0-alpha.5", "1.0.0-alpha.5-dev.222"));
+        assert!(version_is_newer("1.0.0", "1.0.0-alpha.5-dev.1"));
     }
 
     #[test]

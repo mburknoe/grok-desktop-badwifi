@@ -2,6 +2,7 @@
   // Settings > Updates (F-012, F-015).
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { versionLabel } from "../lib/versionLabel";
   import {
     IDLE_UPDATE,
     checkForUpdates,
@@ -89,7 +90,7 @@
   <div class="opt stack" data-setting="updates.version">
     <div class="copy">
       <div class="name">
-        <span data-title="updates.version">Version {appVersion || "…"}</span>
+        <span data-title="updates.version">Version {appVersion ? versionLabel(appVersion) : "…"}</span>
         {#if updatesOn && (upd.phase === "ready" || upd.phase === "available")}
           <span class="badge">Update available</span>
         {/if}
