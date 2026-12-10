@@ -494,5 +494,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Archi
 - **Desc**: Reopening a chat viewed earlier this session shows its last view at once, read-only with the quiet loading bar, and swaps to the live page when it lands. Up to 8 recent chats, kept in memory only. Chats with no copy use the F-053 blank view.
 - **Human**: Mike, 2026-12-10: switch to cached content with a quiet background refresh.
-- **Architect**: Task: `tasks/F-054.md` (branch `f054-snapshot`). Hover preloading was tested and made no difference, so it was dropped.
+- **Architect**: Task: `tasks/F-054.md` (branch `f054-snapshot`). Hover preloading was tested and made no difference, so it was dropped. gpu1: a reopened chat shows its copy about 0.1 s after the click and goes live in 0.3–2.6 s; first opens unchanged. Not run on Windows.
 - **Updated**: 2026-12-10
