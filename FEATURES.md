@@ -480,3 +480,19 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect review**: 2026-12-10, passed. CI build.yml on 0f266c2 green on Linux and Windows; both logged `Dev version: 1.0.0-alpha.5-dev.223 (0f266c2)`, and the deb, AppImage and NSIS setup.exe carry that version. Release workflow unchanged.
 - **Updated**: 2026-12-10
 
+
+## F-053 Instant chat switch
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: Clicking a chat moves the highlight at once and the pane changes at once. Chats open inside grok.com's own app instead of reloading the whole page; the old chat is hidden immediately and a quiet loading bar appears if the new one takes more than 150 ms.
+- **Human**: Mike, 2026-12-10: the active highlight can take a second to move, nothing seems to happen after a click, and pages load faster in Chrome, much faster on a slow connection.
+- **Architect**: Task: `tasks/F-053.md` (branch `f053-fastswitch`). Cause: every switch was a full grok.com page load, and the highlight waited for the page to report back. Measured on gpu1 (signed in): first messages 3.6 s → 2.1 s on a normal line, 10.2 s → 2.8 s on a slow link; highlight and old-chat hide now under 10 ms. Windows not yet measured.
+- **Updated**: 2026-12-10
+
+## F-054 Faster page loads (prefetch, warm start)
+- **Status**: todo
+- **Owner**: Archi
+- **Desc**: Follow-ups to F-053: prefetch a chat when the pointer rests on it, show the last view of a recently opened chat instantly while it refreshes, and measure on Windows.
+- **Human**: Mike, 2026-12-10: the app should feel lightning fast.
+- **Architect**: Remaining ~2 s per switch is grok.com's own route and conversation fetch (same work as Chrome).
+- **Updated**: 2026-12-10
