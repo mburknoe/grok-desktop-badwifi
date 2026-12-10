@@ -460,10 +460,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-09
 
 ## F-051 Sidebar bots steady and exact
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f051
 - **Desc**: Bots in the sidebar no longer flicker or show extras. Each bot is one row no matter how its label varies, API bot conversations do not add bot rows, and a single transient sign-in error no longer wipes the list.
 - **Human**: Mike, 2026-12-09: bots are intermittent and there are more than the three he has.
 - **Architect**: Task: `tasks/F-051.md` (branch `f051-bots-exact`). Live gpu1 data showed exactly 3 stable bots, so the fault is in identity and merge logic.
   Worker: One bot identity, roster-only Bots rows, 401/403 needs a repeat, diagnostics line. Not run signed in or on Windows.
+- **Architect review**: 2026-12-09, passed. One bot row per bot however its label varies, API bot conversations add no Bots rows, a bot is dropped on a full list only if that list named it before, and the first 401/403 keeps the list and re-pulls (sign-out needs a repeat). Settings > History diagnostics has a Bots line. CI Linux/Windows green. Not seen on Mike's gpu1 data, so the trigger on Windows is inferred.
 - **Updated**: 2026-12-09
