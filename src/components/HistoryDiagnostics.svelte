@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
+    botDiagnostics,
     historySnapshot,
     reloadHistory,
     watchHistory,
@@ -22,6 +23,8 @@
   const probeWord = $derived(
     probe.status === "ok" ? "ok" : probe.status === "off_host" ? "not on grok.com" : "error",
   );
+  // Re-read whenever the history view changes.
+  const bots = $derived(history && botDiagnostics());
   const pathSeen = $derived(probe.conversations ? "seen" : "not seen");
 
   onMount(() => {
@@ -55,6 +58,7 @@
   <p class="line"><span class="name">HTTP status</span> {httpStatus}</p>
   <p class="line"><span class="name">Probe</span> {probeWord}</p>
   <p class="line"><span class="name">Conversations list path</span> {pathSeen}</p>
+  <p class="line"><span class="name">Bots</span> {bots}</p>
   <p class="name paths">Resource paths</p>
   {#if probe.paths.length === 0}
     <p class="line">none</p>

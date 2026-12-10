@@ -230,10 +230,8 @@ assert.equal(grouped.pinned.find((item) => item.id === "star11111")?.title, "Kep
 assert.equal(grouped.history[0]?.items.map((item) => item.id).join(","), "recent111");
 assert.deepEqual(
   grouped.bots?.map((link) => link.label),
-  ["James", "Archi", "CeeBee"],
+  ["Archi", "CeeBee"],
 );
-assert.equal(grouped.bots?.find((link) => link.label === "James")?.url, "https://grok.com/bot/bot123456");
-assert.equal(grouped.bots?.find((link) => link.label === "James")?.avatar, 1);
 assert.equal(grouped.bots?.find((link) => link.label === "Archi")?.avatar, 2);
 assert.equal(grouped.bots?.find((link) => link.label === "CeeBee")?.avatar, 3);
 assert.equal(grouped.projects?.[0]?.url, "https://grok.com/project/ws_orange1");

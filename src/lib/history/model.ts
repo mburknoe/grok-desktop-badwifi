@@ -168,6 +168,71 @@ export function mergeHistory(
   return { ...prev, ...parsed };
 }
 
+/** A marquee row's text can be the label twice over. */
+function undouble(text: string): string {
+  const half = Math.floor(text.length / 2);
+  const first = text.slice(0, half);
+  // Unspaced repeats need four letters, so a name like "Coco" stays whole.
+  if (text.length % 2 === 0) return half >= 4 && first === text.slice(half) ? first : text;
+  return text[half] === " " && first === text.slice(half + 1) ? first : text;
+}
+
+function cleanLabel(label: string): string {
+  return undouble(label.replace(/\s+/g, " ").trim());
+}
+
+const ELLIPSIS = /\s*(?:…|\.{3})$/;
+
+/**
+ * F-051: the one identity of a bot. Reads can show the same bot as "James",
+ * "James · General Assistant", cut off, or doubled by the marquee.
+ */
+export function botKey(label: string): string {
+  const name = cleanLabel(label).toLowerCase().split(" · ")[0];
+  return undouble(name.replace(ELLIPSIS, "").trim());
+}
+
+/** Of two labels for one bot in the same read, the fuller one. */
+function fullerLabel(a: string, b: string): string {
+  const rank = (label: string) => (label.includes(" · ") ? 2 : 0) + (ELLIPSIS.test(label) ? 0 : 1);
+  const diff = rank(b) - rank(a);
+  return diff > 0 || (diff === 0 && b.length > a.length) ? b : a;
+}
+
+/** The newer label wins, unless it only shows less of the old one. */
+function newerLabel(old: string, fresh: string): string {
+  if (old.includes(" · ") && !fresh.includes(" · ")) return old;
+  const cut = fresh.replace(ELLIPSIS, "");
+  return cut !== fresh && old.length > fresh.length && old.startsWith(cut) ? old : fresh;
+}
+
+/** One entry per bot, where it first appeared. Other entries are untouched. */
+function dedupeBots(entries: InventoryEntry[]): InventoryEntry[] {
+  const out: InventoryEntry[] = [];
+  const at = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.section !== "bots") {
+      out.push(entry);
+      continue;
+    }
+    const label = cleanLabel(entry.label);
+    const key = botKey(label);
+    if (!key || isChrome(label)) continue;
+    const hit = at.get(key) ?? (entry.href ? at.get(entry.href) : undefined);
+    if (hit === undefined) {
+      at.set(key, out.length);
+      if (entry.href) at.set(entry.href, out.length);
+      out.push({ ...entry, label });
+      continue;
+    }
+    const first = out[hit];
+    out[hit] = { ...first, label: fullerLabel(first.label, label), href: first.href || entry.href };
+    at.set(key, hit);
+    if (entry.href) at.set(entry.href, hit);
+  }
+  return out;
+}
+
 const BOT_FORGET_MS = 150_000;
 const BOT_FORGET_READS = 3;
 
@@ -180,18 +245,36 @@ const BOT_FORGET_READS = 3;
  */
 export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], now = Date.now()): InventoryEntry[] {
   if (fresh.length === 0) return prev;
-  const kept = prev.filter((entry) => entry.section === "bots");
-  const freshBots = fresh.filter((entry) => entry.section === "bots");
-  if (freshBots.length === 0) return [...fresh, ...kept];
-  if (freshBots.length >= kept.length) return fresh;
+  const kept = dedupeBots(prev.filter((entry) => entry.section === "bots"));
+  const page = dedupeBots(fresh);
+  const freshBots = page.filter((entry) => entry.section === "bots");
+  if (freshBots.length === 0) return [...page, ...kept];
   const unused = new Set(freshBots);
+  const update = (old: InventoryEntry, seen: InventoryEntry): InventoryEntry => ({
+    ...seen,
+    label: newerLabel(old.label, seen.label),
+    // A half-built row may not be a link yet; keep the one we had.
+    href: seen.href || old.href,
+  });
+  const match = (old: InventoryEntry): InventoryEntry | undefined => {
+    const left = [...unused];
+    const seen = left.find((entry) => !!old.href && entry.href === old.href) ?? left.find((entry) => sameBot(old, entry));
+    if (seen) unused.delete(seen);
+    return seen;
+  };
+  if (freshBots.length >= kept.length) {
+    const updated = new Map<InventoryEntry, InventoryEntry>();
+    for (const old of kept) {
+      const seen = match(old);
+      if (seen) updated.set(seen, update(old, seen));
+    }
+    return page.map((entry) => updated.get(entry) ?? entry);
+  }
   const bots: InventoryEntry[] = [];
   for (const old of kept) {
-    const seen = freshBots.find((entry) => unused.has(entry) && sameBot(old, entry));
+    const seen = match(old);
     if (seen) {
-      unused.delete(seen);
-      // A half-built row may not be a link yet; keep the one we had.
-      bots.push({ ...seen, href: seen.href || old.href });
+      bots.push(update(old, seen));
       continue;
     }
     const missedAt = old.missedAt ?? now;
@@ -199,7 +282,7 @@ export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], 
     if (misses >= BOT_FORGET_READS && now - missedAt >= BOT_FORGET_MS) continue;
     bots.push({ ...old, missedAt, misses });
   }
-  return [...fresh.filter((entry) => entry.section !== "bots"), ...bots, ...unused];
+  return [...page.filter((entry) => entry.section !== "bots"), ...bots, ...unused];
 }
 
 /**
@@ -214,19 +297,23 @@ export function listedBots(parsed: Pick<HistoryView, "status" | "source" | "next
   return ids.length > 0 ? new Set(ids) : null;
 }
 
-/** Drops bots with a link that a full pull no longer lists. Button-only bots have no id and stay. */
-export function dropUnlistedBots(entries: InventoryEntry[], listed: Set<string> | null): InventoryEntry[] {
+/**
+ * Drops bots with a link that a full pull listed before and no longer does.
+ * A link id the API never listed may come from another id space, so it stays,
+ * as do button-only bots.
+ */
+export function dropUnlistedBots(entries: InventoryEntry[], listed: Set<string> | null, everListed: ReadonlySet<string>): InventoryEntry[] {
   if (!listed) return entries;
   const kept = entries.filter((entry) => {
     if (entry.section !== "bots") return true;
     const id = /\/bots?\/([A-Za-z0-9_-]{8,80})(?:[/?#]|$)/.exec(entry.href)?.[1];
-    return !id || listed.has(id);
+    return !id || listed.has(id) || !everListed.has(id);
   });
   return kept.length === entries.length ? entries : kept;
 }
 
 function sameBot(a: InventoryEntry, b: InventoryEntry): boolean {
-  return a.href && b.href ? a.href === b.href : norm(a.label) === norm(b.label);
+  return (!!a.href && a.href === b.href) || botKey(a.label) === botKey(b.label);
 }
 
 /** Plain-language line for the sidebar when chat history can't load. The raw
@@ -317,7 +404,7 @@ export function parseInventory(raw: string): InventoryEntry[] {
   try {
     const value = JSON.parse(raw) as unknown;
     const obj = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-    return asArray(obj?.entries).map(parseEntry).filter((entry): entry is InventoryEntry => entry !== null).slice(0, 80);
+    return dedupeBots(asArray(obj?.entries).map(parseEntry).filter((entry): entry is InventoryEntry => entry !== null).slice(0, 80));
   } catch {
     return [];
   }
@@ -485,44 +572,42 @@ export function fixedLinks(entries: InventoryEntry[]): { newChat: SideLink; imag
   };
 }
 
+/**
+ * The Bots section is the sidebar roster grok.com shows. An API "bot" item is a
+ * conversation with a bot: it only lends its link to the roster bot it names.
+ * Before any roster has been read, those items are all we have.
+ */
 function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, HistoryItem>, query: string): SideLink[] {
   const links: SideLink[] = [];
-  const seen = new Set<string>();
-  const push = (link: SideLink) => {
-    const key = norm(link.label);
-    if (!key || seen.has(key) || !matches(link.label, query)) return;
-    seen.add(key);
-    links.push(link);
+  const api = [...byId.values()].filter((item) => item.kind === "bot");
+  const roster = dedupeBots(history.entries.filter((entry) => entry.section === "bots"));
+  const push = (key: string, label: string, link: Omit<SideLink, "id" | "label" | "avatar">) => {
+    if (!matches(label, query)) return;
+    // Not the page index, which shifts between pages and would rebuild the row.
+    links.push({ id: `n:${key}`, label, ...link, avatar: avatarSlot(key) });
   };
-  for (const item of byId.values()) {
-    if (item.kind !== "bot") continue;
+  for (const entry of roster) {
+    const key = botKey(entry.label);
+    const named = entry.href ? undefined : api.find((item) => botKey(item.title) === key);
+    const url = entry.href || (named ? `https://grok.com/bot/${named.id}` : undefined);
+    push(key, entry.label, { url, clickIndex: url ? undefined : entry.index, bot: url ? undefined : entry.label });
+  }
+  if (roster.length > 0) return links;
+  const seen = new Set<string>();
+  for (const item of api) {
     const org = findChat(store, item.id);
     const title = org ? displayTitle(org) : item.title || "Bot";
-    push({
-      id: item.id,
-      label: title,
-      url: `https://grok.com/bot/${item.id}`,
-      avatar: avatarSlot(title),
-    });
-  }
-  for (const entry of history.entries) {
-    if (entry.section !== "bots" || isChrome(entry.label)) continue;
-    push({
-      // Not the page index, which shifts between pages and would rebuild the row.
-      id: `n:${norm(entry.label)}`,
-      label: entry.label,
-      url: entry.href || undefined,
-      clickIndex: entry.href ? undefined : entry.index,
-      bot: entry.href ? undefined : entry.label,
-      avatar: avatarSlot(entry.label),
-    });
+    const key = botKey(title);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    push(key, title, { url: `https://grok.com/bot/${item.id}` });
   }
   return links;
 }
 
 /** Where a button-only bot sits on the page that is open now. */
 export function botIndex(entries: InventoryEntry[], label: string): number | null {
-  const hit = entries.find((entry) => entry.section === "bots" && norm(entry.label) === norm(label));
+  const hit = entries.find((entry) => entry.section === "bots" && botKey(entry.label) === botKey(label));
   return hit ? hit.index : null;
 }
 
