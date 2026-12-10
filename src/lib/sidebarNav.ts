@@ -75,8 +75,8 @@ export type RowKind =
   | "project"
   | "more";
 
-/** Chats keeps every pin and this many recents until Show more. */
-export const RECENT_LIMIT = 8;
+/** Chats shows at most this many chats (pins included) until Show more, so Terminal stays in view (F-055). */
+export const RECENT_LIMIT = 6;
 /** Bots and Projects stay this short until Show more. */
 export const SECTION_LIMIT = 5;
 
@@ -295,9 +295,13 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
           for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
         }
       }
-      const recentTotal = history.reduce((sum, group) => sum + group.items.length, 0) + model.recent.length;
+      // F-055: the cap counts every chat row in Chats, pinned ones included. Pins always show,
+      // so only hidden history or Recent chats earn a Show more row.
+      const historyTotal = history.reduce((sum, group) => sum + group.items.length, 0);
+      const capped = Math.max(0, RECENT_LIMIT - model.pinned.length);
+      const hiddenByCap = historyTotal + model.recent.length > capped;
       const showAllRecents = flags.chatsMore === true;
-      let used = 0;
+      let used = model.pinned.length;
       const take = <T>(items: readonly T[]): T[] => {
         if (showAllRecents) return [...items];
         const room = Math.max(0, RECENT_LIMIT - used);
@@ -305,23 +309,10 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
         used += visible.length;
         return [...visible];
       };
+      // F-055: no date labels (Today, Yesterday, ...) in Chats; the chats stay in date order.
       for (const group of history) {
         const visible = take(group.items);
-        if (visible.length === 0) continue;
-        const key = `h:${group.id}`;
-        // F-033: date groups are plain labels, as on grok.com. They do not fold.
-        rows.push({
-          key,
-          kind: "hgroup",
-          section: "chats",
-          depth: 1,
-          label: group.label,
-          parentKey: "chats",
-          groupId: group.id,
-          collapsible: false,
-          expanded: true,
-        });
-        for (const item of visible) rows.push(itemRow(item, key, "history"));
+        for (const item of visible) rows.push(itemRow(item, "chats", "history", undefined, 1));
       }
       const visibleRecent = take(model.recent);
       if (visibleRecent.length > 0) {
@@ -339,7 +330,7 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
           for (const item of visibleRecent) rows.push(itemRow(item, "recent", "recent"));
         }
       }
-      if (recentTotal > RECENT_LIMIT) {
+      if (hiddenByCap) {
         rows.push({
           key: "chats:more",
           kind: "more",

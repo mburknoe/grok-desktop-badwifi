@@ -480,3 +480,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect review**: 2026-12-10, passed. CI build.yml on 0f266c2 green on Linux and Windows; both logged `Dev version: 1.0.0-alpha.5-dev.223 (0f266c2)`, and the deb, AppImage and NSIS setup.exe carry that version. Release workflow unchanged.
 - **Updated**: 2026-12-10
 
+## F-055 Sidebar sections: Chats cap and no chat dates
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: The sidebar's Chats list shows at most 6 chats, pinned ones included, with Show more / Show less underneath, and remembers Show more between restarts. The date labels inside Chats (Today, Yesterday, Previous 7 days, ...) are gone; chats stay in date order. This leaves more room for Terminal at the bottom. Clearer separation between Bots, Projects, Chats and Terminal is being chosen from mockups.
+- **Human**: Mike, 2026-12-10: limit Chats so Terminal is less squeezed at the bottom, and remove the dates on chats. Mockups for section separation.
+- **Architect**: Branch `f055-sidebar-sections` (worktree `~/repos/gd-f054-sidebar`), not merged. Mockups: box `/workspace/sidebar-mockups/`.
+- **Updated**: 2026-12-10
