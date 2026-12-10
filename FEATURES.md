@@ -467,4 +467,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-051.md` (branch `f051-bots-exact`). Live gpu1 data showed exactly 3 stable bots, so the fault is in identity and merge logic.
   Worker: One bot identity, roster-only Bots rows, 401/403 needs a repeat, diagnostics line. Not run signed in or on Windows.
 - **Architect review**: 2026-12-09, passed. One bot row per bot however its label varies, API bot conversations add no Bots rows, a bot is dropped on a full list only if that list named it before, and the first 401/403 keeps the list and re-pulls (sign-out needs a repeat). Settings > History diagnostics has a Bots line. CI Linux/Windows green. Not seen on Mike's gpu1 data, so the trigger on Windows is inferred.
+- **Cross-check**: 2026-12-09 9:00 PM CT, main ce0f7c4 on gpu1: sidebar showed 3 bots (James, Archi, CeeBee) against 3 on grok.com; steady for about 3 minutes across 4 page changes, no flicker, duplicates or ghosts. Diagnostics Bots line: 3 in roster, 3 cached, 0 API bot chats, no drops.
 - **Updated**: 2026-12-09
