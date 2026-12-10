@@ -489,10 +489,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-053.md` (branch `f053-fastswitch`). Cause: every switch was a full grok.com page load, and the highlight waited for the page to report back. Measured on gpu1 (signed in): first messages 3.6 s → 2.1 s on a normal line, 10.2 s → 2.8 s on a slow link; highlight and old-chat hide now under 10 ms. Windows not yet measured.
 - **Updated**: 2026-12-10
 
-## F-054 Faster page loads (prefetch, warm start)
-- **Status**: todo
+## F-054 Cached chat on reopen
+- **Status**: review
 - **Owner**: Archi
-- **Desc**: Follow-ups to F-053: prefetch a chat when the pointer rests on it, show the last view of a recently opened chat instantly while it refreshes, and measure on Windows.
-- **Human**: Mike, 2026-12-10: the app should feel lightning fast.
-- **Architect**: Remaining ~2 s per switch is grok.com's own route and conversation fetch (same work as Chrome).
+- **Desc**: Reopening a chat viewed earlier this session shows its last view at once, read-only with the quiet loading bar, and swaps to the live page when it lands. Up to 8 recent chats, kept in memory only. Chats with no copy use the F-053 blank view.
+- **Human**: Mike, 2026-12-10: switch to cached content with a quiet background refresh.
+- **Architect**: Task: `tasks/F-054.md` (branch `f054-snapshot`). Hover preloading was tested and made no difference, so it was dropped.
 - **Updated**: 2026-12-10
