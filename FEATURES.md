@@ -473,9 +473,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-09
 
 ## F-052 Dev version stamping
-- **Status**: review
+- **Status**: done
 - **Owner**: Archi
 - **Desc**: CI test builds from main show which build they are, like `1.0.0-alpha.5-dev.222 (8879e53)`, in About and Settings > Updates. The updater treats a dev build as older than the release it leads to and newer than the previous release. Release builds are unchanged.
 - **Architect**: Task: `tasks/F-052.md` (branch `f052-dev-version`). Next-release base = highest alpha tag + 1 (or the committed version if higher).
+- **Architect review**: 2026-12-10, passed. CI build.yml on 0f266c2 green on Linux and Windows; both logged `Dev version: 1.0.0-alpha.5-dev.223 (0f266c2)`, and the deb, AppImage and NSIS setup.exe carry that version. Release workflow unchanged.
 - **Updated**: 2026-12-10
 

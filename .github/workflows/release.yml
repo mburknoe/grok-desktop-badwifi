@@ -110,14 +110,14 @@ jobs:
           releaseBody: |
             Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
 
-            What's new since alpha 3:
-            - Theme pack: 12 new built-in themes, including Dracula, Nord, Catppuccin, Tokyo Night, Gruvbox, One Dark, Solarized, GitHub and Rosé Pine (F-045).
-            - Switching conversations no longer blanks the sidebar; bots, pins and history stay put (F-046).
-            - App icon picker in Settings > Appearance, with 8 icon marks (F-038).
-            - Agent picker: Terminal sessions can start Grok, Claude Code, Codex, Gemini and other agents, plus your own (F-040).
-            - Session hub: Terminal sessions get stable IDs and run through one hub with an event log (F-041). The first launch moves existing transcripts into `hub/log/`; going back to alpha.3 hides them.
-            - Sessions can message each other: first contact asks for your approval, there is a hop limit, and a Stop button (F-042).
-            - Send to Chat / Send to session: one-click handoff between a Terminal session and the grok.com chat. Send to Chat only fills the grok.com composer and never presses Send (F-043). Not yet verified against the real signed-in grok.com composer.
+            What's new since alpha 4:
+            - Windows icon: the installer now uses the gold G, and upgrading refreshes your existing desktop, Start menu and taskbar shortcuts so they show it too (F-047). If an old icon still shows, see `docs/windows-icon-cache.md` (run `ie4uinit.exe -show`, then unpin and re-pin the taskbar icon).
+            - Terminal agents now stop when the app closes, crashes or is killed, on Linux and Windows (F-048).
+            - Lighter in the background: the session log writes faster (one open file per session), and background checks slow down while the window is hidden or minimized (F-048).
+            - Smaller startup code: Settings and Terminal load on first use, so the code loaded at launch is about 37% smaller (F-050).
+            - Polish: the Silver and Minimalist app marks are readable on light themes, the tooltip no longer covers the agent picker, clearer "session not running" text, a message preview when a session asks to contact another, a working repo link on the About card, and bots deleted on grok.com leave the sidebar sooner (F-049).
+            - Sidebar bots: each bot shows once, API bot conversations no longer add extra bot rows, and a brief sign-in error no longer clears the list (F-051).
+            - Test builds from main now show which build they are, like `1.0.0-alpha.5-dev.223 (0f266c2)`, in About and Settings > Updates. The updater treats a dev build as older than the release it leads to (F-052).
 
             Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so the in-app updater cannot verify updates yet: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
           releaseDraft: false

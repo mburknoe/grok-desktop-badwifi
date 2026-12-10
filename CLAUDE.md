@@ -33,7 +33,7 @@ Use `DEVBOARD_ACTOR=claude-f0xx` for your own feature. A new feature added to `F
 
 ## Releases
 
-Current version is `1.0.0-alpha.4`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
+Current version is `1.0.0-alpha.5`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
 
 How alpha.2 was cut, and how the next one should work:
 
@@ -52,7 +52,7 @@ How alpha.2 was cut, and how the next one should work:
 
 ## Current state (2026-12-09)
 
-- v1.0.0-alpha.4 was published Dec 8. Features through F-050 are done and merged. alpha.5 is ready and waiting on Mike's go.
+- v1.0.0-alpha.5 was published Dec 8. Features through F-050 are done and merged. alpha.5 is ready and waiting on Mike's go.
 - **F-051** (sidebar bot flicker and extra bot count) is being worked on by another worker. Leave it alone.
 - **F-015** (signed in-app updates) is waiting on Mike to add the `TAURI_SIGNING_PRIVATE_KEY` repo secret.
 - **F-009** cloud sync and **F-044** remote control hub are deferred until after the alpha. Do not start them unless Mike asks.

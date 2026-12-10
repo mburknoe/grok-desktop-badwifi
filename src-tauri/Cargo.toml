@@ -1,6 +1,6 @@
 [package]
 name = "grok-desktop"
-version = "1.0.0-alpha.4"
+version = "1.0.0-alpha.5"
 description = "Unofficial lightweight desktop client for grok.com Chat and the local grok CLI"
 authors = ["mburknoe"]
 edition = "2021"
