@@ -15,6 +15,12 @@ export function planProgress(blocks: readonly Block[]): { done: number; total: n
   return null;
 }
 
+/** The newest plan card under `root`, brought into view. */
+export function scrollToPlan(root: ParentNode | null | undefined): void {
+  const cards = root?.querySelectorAll("[data-plan]");
+  cards?.[cards.length - 1]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
 /** The text split at `backticks`, so code names can be set in mono. */
 export function codeParts(text: string): { text: string; code: boolean }[] {
   return text

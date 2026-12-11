@@ -51,7 +51,7 @@
   onMount(() =>
     registerCommands(`compact:${uid}`, () =>
       focused && offer && !disabled
-        ? [{ id: "session:compact", group: "This session", title: "Compact the context", keywords: "free space tokens summarize", run: oncompact }]
+        ? [{ id: "session:compact", group: "This session", title: "Compact context", listed: true, keywords: "free space tokens summarize", run: oncompact }]
         : [],
     ),
   );

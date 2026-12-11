@@ -11,12 +11,11 @@
   import SidePanel from "../components/SidePanel.svelte";
   import { collectChanges, turnSummaries } from "../lib/terminal/changes";
   import { closeReview, openReview, review } from "../lib/terminal/review.svelte";
-  import { registerCommands } from "../lib/palette";
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
   import PlanCard from "../components/PlanCard.svelte";
-  import { planProgress } from "../lib/terminal/plan";
+  import { planProgress, scrollToPlan } from "../lib/terminal/plan";
   import SessionControls from "../components/SessionControls.svelte";
   import ContextRing from "../components/ContextRing.svelte";
   import { contextMeter } from "../lib/terminal/usage";
@@ -83,11 +82,6 @@
   } = $props();
 
   const progress = $derived(planProgress(session?.blocks ?? []));
-
-  function showPlan() {
-    const cards = scroller?.querySelectorAll("[data-plan]");
-    cards?.[cards.length - 1]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
 
   const config = $derived(session?.config ?? []);
   const live = $derived(session?.phase === "ready" || session?.phase === "busy");
@@ -156,23 +150,6 @@
   const summaries = $derived(session ? turnSummaries(session.blocks, session.cwd) : new Map());
   const changed = $derived(session && review.open ? collectChanges(session.blocks, session.cwd) : []);
   const lastKey = $derived(session?.blocks[session.blocks.length - 1]?.key);
-  onMount(() =>
-    registerCommands("review", () =>
-      !session
-        ? []
-        : [
-            {
-              id: "review:toggle",
-              group: "This session",
-              icon: "page",
-              title: review.open ? "Close the changes panel" : "Review changes",
-              keywords: "diff files revert side panel",
-              run: () => (review.open ? closeReview() : openReview()),
-            },
-          ],
-    ),
-  );
-
   async function submit() {
     const text = draft.text.trim();
     if (!session || !text || locked) return;
@@ -282,7 +259,7 @@
       {/if}
       <SessionMenu id={session.id} />
       {#if progress}
-        <button type="button" class="pill" onclick={showPlan} title="Show the plan">Plan {progress.done}/{progress.total}</button>
+        <button type="button" class="pill" onclick={() => scrollToPlan(scroller)} title="Show the plan">Plan {progress.done}/{progress.total}</button>
       {/if}
       <button class="ghost" onclick={onend} disabled={session.phase === "ended"}>End</button>
       {#if onclosepane}

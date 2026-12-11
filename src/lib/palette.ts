@@ -28,6 +28,8 @@ export interface Command {
   textMatch?: (query: string) => boolean;
   /** Left out until something is typed. */
   searchOnly?: boolean;
+  /** Shown before anything is typed even when its group is full (F-067). */
+  listed?: boolean;
 }
 
 export type Provider = () => Command[] | Promise<Command[]>;
@@ -183,9 +185,10 @@ export function rankCommands(commands: readonly Command[], query: string, recent
     if (lately.length) sections.push({ group: RECENT, hits: lately.map((command) => ({ command, marks: [] })) });
     const taken = new Set(lately.map((command) => command.id));
     for (const group of groupOrder(commands)) {
+      let shown = 0;
       const hits = commands
         .filter((command) => command.group === group && !command.searchOnly && !taken.has(command.id))
-        .slice(0, IDLE_PER_GROUP)
+        .filter((command) => shown++ < IDLE_PER_GROUP || command.listed)
         .map((command) => ({ command, marks: [] }));
       if (hits.length) sections.push({ group, hits });
     }

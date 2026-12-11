@@ -6,6 +6,9 @@
   import UsageMeter from "./components/UsageMeter.svelte";
   import TerminalPanes from "./components/TerminalPanes.svelte";
   import { registerSplitCommands } from "./lib/paletteSplit";
+  import { registerSessionCommands } from "./lib/paletteSession";
+  import { scrollToPlan } from "./lib/terminal/plan";
+  import { openReview } from "./lib/terminal/review.svelte";
   import { beside, loadRatio, loadSplit, onBeside, reconcile, saveRatio, saveSplit, type Split } from "./lib/terminal/panes";
   import ChatView from "./routes/ChatView.svelte";
   import { goToSettings, watchSettingsHash } from "./lib/settings/pages";
@@ -186,6 +189,16 @@
     else flash("Couldn't start the new session. This one is unchanged.", 8000);
   }
 
+  // F-067: the palette can ask for these from Chat or Settings.
+  async function showPlan() {
+    view = "terminal";
+    await focusUi();
+    await tick();
+    // A view that just mounted scrolls to its end first.
+    await new Promise((done) => setTimeout(done, 0));
+    scrollToPlan(document.querySelector(".panes .pane.focused"));
+  }
+
   function chatToDraft(id: string, text: string) {
     addFromChat(id, text);
     logDraft(id, text);
@@ -266,6 +279,19 @@
     });
     void initShortcuts();
     const stopPalette = registerBuiltinCommands({ run, activate, openSettings: openSettingsAt });
+    const stopSession = registerSessionCommands({
+      showChanges: async () => {
+        view = "terminal";
+        openReview();
+        await focusUi();
+      },
+      showPlan,
+      handoff: async (id, agent) => {
+        view = "terminal";
+        await focusUi();
+        await handToAgent(id, agent);
+      },
+    });
     const stopSplit = [
       onBeside((id) => void showBeside(id)),
       registerSplitCommands({
@@ -302,6 +328,7 @@
       stopUsage();
       stopTalk();
       stopPalette();
+      stopSession();
       stopSplit.forEach((stopOne) => stopOne());
     };
   });
