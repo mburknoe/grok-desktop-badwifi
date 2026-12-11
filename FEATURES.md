@@ -157,7 +157,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: GitHub builds Windows (installer) and Linux (AppImage, deb) test releases when a milestone tag is pushed, and the app updates itself from GitHub: automatic checks with a small "restart to update" prompt, a "Check for updates" button in Settings, and an "Include test builds" toggle.
 - **Human**: Mike (t72u): compiling by hand is a pain; wants auto-update and direct update from GitHub so new builds are easy to try.
 - **Architect**: Task: `tasks/F-015.md`. Built on the F-012 updater: Settings has "Check for updates", "Include test builds" and automatic checks every 6 hours; the bar shows "Update X ready. Restart to install." Release workflow verified on a test tag (v1.0.0-alpha.1-ci.1, prerelease with Linux AppImage + deb and Windows installer). Public-prep (Dec 4): full-history secret scan was clean; MIT license and unofficial README note added; CI now uses GitHub-hosted `ubuntu-latest` / `windows-latest` (native Windows, no self-hosted runner) so a public repo has free Actions minutes and pull requests cannot run on gpu1. Remaining for Mike: add the `TAURI_SIGNING_PRIVATE_KEY` secret (key has an empty password).
-- **Releases**: v1.0.0-alpha.2 (Dec 5) and v1.0.0-alpha.3 (Dec 7) published as unsigned pre-releases. v1.0.0-alpha.4 cut Dec 8 from main b8d0770 (F-038, F-040 to F-043, F-045, F-046). Still unsigned until the signing secret is added. alpha.5 (main 1d7eed5: F-047 to F-051) is ready and waiting on Mike's go; draft notes on gpu1 at `~/gd-release-drafts/1.0.0-alpha.5.md`.
+- **Releases**: v1.0.0-alpha.2 (Dec 5), v1.0.0-alpha.3 (Dec 7) and v1.0.0-alpha.4 (Dec 8) were unsigned pre-releases. v1.0.0-alpha.5 published Dec 10 from main a896e3c (F-047 to F-052) as a signed pre-release: the signing secret was added, the Windows setup.exe, AppImage and .deb have .sig files, and latest.json is on the release and the updates-test feed.
 - **Updated**: 2026-12-09
 
 ## F-016 Compact usage bar
@@ -479,6 +479,22 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-052.md` (branch `f052-dev-version`). Next-release base = highest alpha tag + 1 (or the committed version if higher).
 - **Architect review**: 2026-12-10, passed. CI build.yml on 0f266c2 green on Linux and Windows; both logged `Dev version: 1.0.0-alpha.5-dev.223 (0f266c2)`, and the deb, AppImage and NSIS setup.exe carry that version. Release workflow unchanged.
 - **Updated**: 2026-12-10
+
+
+## F-053 Instant chat switch
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: Clicking a chat moves the highlight at once and the pane changes at once. Chats open inside grok.com's own app instead of reloading the whole page; the old chat is hidden immediately and a quiet loading bar appears if the new one takes more than 150 ms.
+- **Human**: Mike, 2026-12-10: the active highlight can take a second to move, nothing seems to happen after a click, and pages load faster in Chrome, much faster on a slow connection.
+- **Architect**: Task: `tasks/F-053.md` (branch `f053-fastswitch`). Cause: every switch was a full grok.com page load, and the highlight waited for the page to report back. Measured on gpu1 (signed in): first messages 3.6 s → 2.1 s on a normal line, 10.2 s → 2.8 s on a slow link; highlight and old-chat hide now under 10 ms. Windows not yet measured.
+- **Updated**: 2026-12-10
+
+## F-054 Cached chat on reopen
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: Reopening a chat viewed earlier this session shows its last view at once, read-only with the quiet loading bar, and swaps to the live page when it lands. Up to 8 recent chats, kept in memory only. Chats with no copy use the F-053 blank view.
+- **Human**: Mike, 2026-12-10: switch to cached content with a quiet background refresh.
+- **Architect**: Task: `tasks/F-054.md` (branch `f054-snapshot`). Hover preloading was tested and made no difference, so it was dropped. gpu1: a reopened chat shows its copy about 0.1 s after the click and goes live in 0.3–2.6 s; first opens unchanged. Not run on Windows.
 
 ## F-055 Sidebar sections: Chats cap and no chat dates
 - **Status**: review

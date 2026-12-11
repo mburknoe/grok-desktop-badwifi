@@ -2446,15 +2446,20 @@ fn history_click_blocking(app: AppHandle, index: u32) -> Result<(), String> {
 
 #[tauri::command]
 pub fn history_open(app: AppHandle, url: String) -> Result<(), String> {
-    let target = match (settings_url(&url), safe_grok_url(&url)) {
-        (Some(settings), _) => settings,
-        (None, Some(canonical)) => Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?,
-        (None, None) => sign_in_url(&url).ok_or_else(|| "not a grok.com page".to_string())?,
+    let (target, soft) = match (settings_url(&url), safe_grok_url(&url)) {
+        (Some(settings), _) => (settings, false),
+        (None, Some(canonical)) => (Url::parse(&canonical).map_err(|_| "not a grok.com page".to_string())?, true),
+        (None, None) => (sign_in_url(&url).ok_or_else(|| "not a grok.com page".to_string())?, false),
     };
     let webview = app
         .get_webview(CHAT)
         .ok_or_else(|| "chat pane is not open".to_string())?;
-    webview.navigate(target).map_err(|_| "could not open that page".to_string())?;
+    // F-053: grok.com pages route inside the app; settings and sign-in load fully.
+    if soft {
+        crate::chat_switch::open(&webview, &target).map_err(|_| "could not open that page".to_string())?;
+    } else {
+        webview.navigate(target).map_err(|_| "could not open that page".to_string())?;
+    }
     Ok(())
 }
 
