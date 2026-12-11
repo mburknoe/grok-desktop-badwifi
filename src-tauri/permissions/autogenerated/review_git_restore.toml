@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-git-restore"
+description = "Enables the review_git_restore command without any pre-configured scope."
+commands.allow = ["review_git_restore"]
+
+[[permission]]
+identifier = "deny-review-git-restore"
+description = "Denies the review_git_restore command without any pre-configured scope."
+commands.deny = ["review_git_restore"]

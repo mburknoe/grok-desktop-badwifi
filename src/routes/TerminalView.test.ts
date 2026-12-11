@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/svelte";
+import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => true) }));
@@ -65,5 +65,31 @@ describe("terminal thinking", () => {
     const only = transcript(["agent_thought_chunk", "<next_action>go</next_action>"]);
     const { container } = render(TerminalView, props("a", only));
     expect(container.querySelector("details.thought")).toBeNull();
+  });
+});
+
+describe("changed files", () => {
+  const keys = { n: 0 };
+  const edited = reduceUpdate(
+    [],
+    {
+      sessionUpdate: "tool_call",
+      toolCallId: "t",
+      kind: "edit",
+      status: "completed",
+      content: [{ type: "diff", path: "/tmp/a.ts", oldText: "a\n", newText: "b\n" }],
+    },
+    keys,
+  ).blocks;
+
+  it("summarises the turn, opens the panel, and Esc closes it", async () => {
+    const { container } = render(TerminalView, props("c", edited));
+    expect(container.querySelector(".summary")?.textContent).toMatch(/1 file changed\s+\+1\s+−1/);
+    expect(container.querySelector("aside.panel")).toBeNull();
+    await fireEvent.click(container.querySelector(".summary button") as HTMLElement);
+    const panel = container.querySelector("aside.panel") as HTMLElement;
+    expect(panel.querySelector('[role="tab"]')?.textContent).toContain("Changes");
+    await fireEvent.keyDown(panel, { key: "Escape" });
+    expect(container.querySelector("aside.panel")).toBeNull();
   });
 });
