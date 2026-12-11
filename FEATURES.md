@@ -529,11 +529,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-059 Approval card v2
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f059
 - **Desc**: When an agent asks permission, the card shows the actual change or command, with Allow once, Allow for this session and Deny (keys Y, A, N), and which mode the session is in. Adds the diff view the review pane reuses.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 5).
-- **Architect**: Task: `tasks/F-059.md` (branch `f059-approval-v2`, Devboard #60). Wave 1. Mockup 01.
+- **Architect**: Task: `tasks/F-059.md` (branch `f059-approval-v2`, Devboard #60). Wave 1. Mockup 01. In review: checked live with Claude Code, not with grok.
 - **Updated**: 2026-12-10
 
 ## F-060 Changes review pane
