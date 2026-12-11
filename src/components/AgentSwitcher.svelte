@@ -37,8 +37,11 @@
 
   const label = $derived(registry.agents.find((agent) => agent.id === agentId)?.name ?? agentName(agentId));
   // The current agent first; others that are on, or waiting for approval.
+  // Ones you can pick come before ones you would have to install.
   const others = $derived(
-    registry.agents.filter((agent) => agent.id !== agentId && (agent.enabled || !agent.approved)),
+    registry.agents
+      .filter((agent) => agent.id !== agentId && (agent.enabled || !agent.approved))
+      .sort((a, b) => Number(usable(b)) - Number(usable(a))),
   );
 
   function usable(agent: AgentInfo): boolean {
@@ -114,6 +117,7 @@
         <span class="why">{running ? "Running in this session" : "This session's agent"}</span>
         <span class="tick" role="img" aria-label="Current agent">✓</span>
       </div>
+      <div class="list" role="none">
       {#each others as agent (agent.id)}
         <div class="row" class:off={!usable(agent)} role="group" aria-label={agent.name}>
           <AgentBadge id={agent.id} name={agent.name} />
@@ -141,6 +145,7 @@
           {/if}
         </div>
       {/each}
+      </div>
       {#if canHandoff}
         <p class="info">
           <Icon name="info" size={16} />
@@ -167,9 +172,11 @@
   .trigger:hover, .trigger[aria-expanded="true"] { color: var(--ink); border-color: var(--border-strong); }
   .menu {
     position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; box-sizing: border-box;
-    width: min(430px, 80vw); max-height: calc(100vh - 140px); overflow-y: auto; padding: 4px;
+    width: min(430px, 80vw); max-height: min(520px, calc(100vh - 140px)); display: flex; flex-direction: column; padding: 4px;
     background: var(--elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-control);
   }
+  .list { min-height: 0; overflow-y: auto; }
+  .menu > :not(.list) { flex: none; }
   .title { margin: 0; padding: 6px 8px; font-size: 12px; font-weight: 650; line-height: 16px; color: var(--ink-tertiary); }
   .row {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
