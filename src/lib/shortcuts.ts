@@ -10,7 +10,10 @@ export interface Action {
   label: string;
   group: string;
   scope: Scope;
+  /** "" is unbound until the user sets a key. */
   def: string;
+  /** A default added later gives way to a key the user had already saved elsewhere. */
+  yields?: boolean;
 }
 
 export const GROUPS = ["Navigation", "Chat", "Sidebar", "Terminal", "View"] as const;
@@ -22,8 +25,9 @@ export const ACTIONS: readonly Action[] = [
   { id: "sidebar.toggle", label: "Toggle sidebar", group: "Navigation", scope: "global", def: "Ctrl+B" },
   { id: "sidebar.grok", label: "Toggle grok.com sidebar", group: "Navigation", scope: "global", def: "Ctrl+Shift+B" },
   { id: "help.shortcuts", label: "Show keyboard shortcuts", group: "Navigation", scope: "global", def: "Ctrl+/" },
+  { id: "palette.open", label: "Open command palette", group: "Navigation", scope: "global", def: "Ctrl+K", yields: true },
   { id: "chat.new", label: "New chat", group: "Chat", scope: "global", def: "Ctrl+N" },
-  { id: "chat.search", label: "Search chats on this computer", group: "Chat", scope: "global", def: "Ctrl+K" },
+  { id: "chat.search", label: "Search chats on this computer", group: "Chat", scope: "global", def: "" },
   { id: "chat.searchGrok", label: "Search chats on grok.com", group: "Chat", scope: "global", def: "Ctrl+Shift+K" },
   { id: "chat.prev", label: "Previous chat", group: "Chat", scope: "global", def: "Alt+ArrowUp" },
   { id: "chat.next", label: "Next chat", group: "Chat", scope: "global", def: "Alt+ArrowDown" },
@@ -256,7 +260,7 @@ export function resolve(overrides: Record<string, string> | null | undefined): R
   const actions = allActions();
   const claimed = new Map<string, string>();
   for (const action of actions) {
-    if (action.def) claimed.set(action.def, action.id);
+    if (action.def && !action.yields) claimed.set(action.def, action.id);
   }
   const saved: Record<string, string> = {};
   const ids = actions.map((action) => action.id).sort();
@@ -274,7 +278,10 @@ export function resolve(overrides: Record<string, string> | null | undefined): R
     saved[id] = parsed;
   }
   const effective: Record<string, string> = {};
-  for (const action of actions) effective[action.id] = saved[action.id] ?? action.def;
+  const taken = new Set(Object.values(saved));
+  for (const action of actions) {
+    effective[action.id] = saved[action.id] ?? (action.yields && taken.has(action.def) ? "" : action.def);
+  }
   return { effective, saved };
 }
 
@@ -285,6 +292,10 @@ export function conflictLabel(id: string, chord: string, overrides: Record<strin
   if (!parsed) return "That key combination is not supported.";
   const reason = rejectReason(action, parsed);
   if (reason) return reason;
+  // Rebinding never takes a yielding default silently; only keys saved earlier win over it.
+  const current = resolve(overrides).effective;
+  const holder = allActions().find((other) => other.yields && other.id !== id && current[other.id] === parsed);
+  if (holder) return `Already used by ${holder.label}.`;
   const next = { ...overrides };
   if (parsed === action.def) delete next[id];
   else next[id] = parsed;
@@ -342,6 +353,7 @@ export function nativeCapture(effective: Record<string, string>): string[] {
 export function defaultsConflictFree(): boolean {
   const seen = new Set<string>();
   for (const action of ACTIONS) {
+    if (!action.def) continue;
     if (seen.has(action.def)) return false;
     seen.add(action.def);
     if (!parseChord(action.def) || !isAllowedFor(action, action.def) || isReservedTyping(action.def)) return false;

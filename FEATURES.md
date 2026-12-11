@@ -545,11 +545,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-061 Command palette
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f061
 - **Desc**: Ctrl+K opens a palette over the app to switch sessions or chats, start a session with any agent, stop, rename, open settings and run any shortcut action. Later features add their own commands to it. Local chat search moves into the palette.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 7).
 - **Architect**: Task: `tasks/F-061.md` (branch `f061-command-palette`, Devboard #62). Wave 1. Ctrl+K was "Search chats on this computer"; that search is now part of the palette. Mockup 03.
+- **Notes**: Built on branch `f061-command-palette`; tests green, checked in a throwaway profile. Chat switching not tried live (signed out).
 - **Updated**: 2026-12-10
 
 ## F-062 Slash commands and @-file mentions

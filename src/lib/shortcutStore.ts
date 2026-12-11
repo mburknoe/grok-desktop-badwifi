@@ -27,6 +27,7 @@ let recording: ((chord: string | null) => void) | null = null;
 let sidebarActive = false;
 let started = false;
 let lastNative = { chord: "", at: 0 };
+let nativeDispatch = false;
 
 function emit(): void {
   for (const listener of listeners) listener();
@@ -55,6 +56,11 @@ export function setShortcutHandler(fn: (id: string) => void): void {
 
 export function setSidebarActive(active: boolean): void {
   sidebarActive = active;
+}
+
+/** True while the handler runs for a chord pressed in the grok.com pane. */
+export function fromChatPane(): boolean {
+  return nativeDispatch;
 }
 
 export function isRecording(): boolean {
@@ -136,7 +142,12 @@ export async function initShortcuts(): Promise<void> {
       const chord = typeof event.payload === "string" ? event.payload : "";
       if (!chord) return;
       lastNative = { chord, at: Date.now() };
-      acceptChord(chord);
+      nativeDispatch = true;
+      try {
+        acceptChord(chord);
+      } finally {
+        nativeDispatch = false;
+      }
     });
   } catch {
     // Outside the shell, keyboard handling stays on the DOM path.

@@ -18,12 +18,14 @@
   import { fillChat, logDraft, sendFailure, targets, type Source } from "./lib/handoff";
   import { addFromChat } from "./lib/terminal/drafts.svelte";
   import HubBar from "./components/HubBar.svelte";
+  import CommandPalette from "./components/CommandPalette.svelte";
+  import { registerBuiltinCommands } from "./lib/paletteBuiltins";
   import { messaging, stopAll, watchMessaging } from "./lib/terminal/messaging";
   import { historySnapshot, openBot } from "./lib/history/runtime";
   import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
-  import { initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
+  import { fromChatPane, initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { fetchAccountUsage } from "./lib/usage/account";
   import { loadUsageMode, onUsageMode, toggleUsage, usageVariant } from "./lib/usage/prefs";
@@ -142,6 +144,50 @@
     return "";
   }
 
+  // F-061: the command palette. It remembers where focus was, to put it back.
+  let paletteOpen = $state(false);
+  let paletteReturn: HTMLElement | null = null;
+
+  async function openPalette() {
+    // From the grok.com pane, showing the pane again gives focus back by itself.
+    const focused = document.activeElement;
+    paletteReturn = !fromChatPane() && focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    paletteOpen = true;
+    await focusUi();
+  }
+
+  async function closePalette() {
+    paletteOpen = false;
+    await tick();
+    const target = paletteReturn;
+    paletteReturn = null;
+    if (!target?.isConnected) return;
+    if (view === "chat") await focusUi();
+    target.focus();
+  }
+
+  async function runFromPalette(command: () => void | Promise<void>) {
+    await closePalette();
+    await command();
+  }
+
+  /** Open a Settings page, and focus one setting on it once the page is there. */
+  async function openSettingsAt(page: Parameters<typeof goToSettings>[0], setting: string | null) {
+    goToSettings(page);
+    openSettings();
+    await focusUi();
+    if (!setting) return;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((done) => setTimeout(done, 60));
+      const row = document.querySelector<HTMLElement>(`[data-setting="${CSS.escape(setting)}"]`);
+      if (!row) continue;
+      const usable = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary";
+      (row.matches(usable) ? row : row.querySelector<HTMLElement>(usable))?.focus();
+      row.scrollIntoView({ block: "nearest" });
+      return;
+    }
+  }
+
   async function focusUi() {
     try {
       await invoke("shortcuts_focus_ui");
@@ -164,6 +210,7 @@
       void run(id);
     });
     void initShortcuts();
+    const stopPalette = registerBuiltinCommands({ run, activate, openSettings: openSettingsAt });
     void initExtensions();
     void (async () => {
       await fetchAccountUsage(false);
@@ -190,6 +237,7 @@
       stopOrg();
       stopUsage();
       stopTalk();
+      stopPalette();
     };
   });
 
@@ -341,6 +389,12 @@
   }
 
   async function run(id: string) {
+    if (id === "palette.open") {
+      await (paletteOpen ? closePalette() : openPalette());
+      return;
+    }
+    // A shortcut pressed over the palette closes it and does its job.
+    if (paletteOpen) await closePalette();
     if (id === "help.shortcuts") {
       await openShortcutList();
       return;
@@ -546,7 +600,7 @@
           />
         {/key}
       {/if}
-      <ChatView />
+      <ChatView covered={paletteOpen} />
     {/if}
     <StatusLine
       sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
@@ -557,6 +611,10 @@
     />
   </main>
 </div>
+
+{#if paletteOpen}
+  <CommandPalette onclose={() => void closePalette()} onrun={(command) => void runFromPalette(command)} />
+{/if}
 
 <style>
   .shell { display: flex; height: 100%; }
