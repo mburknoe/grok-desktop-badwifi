@@ -268,7 +268,8 @@ const longModel = {
 };
 const shortRows = buildRows(longModel, defaultFlags());
 assert.equal(shortRows.filter((row) => row.group === "pinned").length, 4);
-assert.equal(shortRows.filter((row) => row.group === "history" && row.kind === "item").length, RECENT_LIMIT);
+// F-055: the Chats cap of 6 counts pinned chats too, so 4 pins leave room for 2 history chats.
+assert.equal(shortRows.filter((row) => row.group === "history" && row.kind === "item").length, RECENT_LIMIT - 4);
 assert.equal(shortRows.filter((row) => row.kind === "bot").length, SECTION_LIMIT);
 assert.equal(shortRows.filter((row) => row.kind === "project").length, SECTION_LIMIT);
 assert.equal(shortRows.filter((row) => row.kind === "more").length, 3);
