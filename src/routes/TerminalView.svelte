@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentBadge from "../components/AgentBadge.svelte";
   import AgentMenu from "../components/AgentMenu.svelte";
+  import ApprovalCard from "../components/ApprovalCard.svelte";
   import AskPrompt from "../components/AskPrompt.svelte";
   import AppMark from "../components/AppMark.svelte";
   import Icon from "../components/Icon.svelte";
@@ -268,19 +269,9 @@
           <p class="status">{queued} {queued === 1 ? "message" : "messages"} from other sessions waiting.</p>
         {/if}
         {#if permission}
-          <article class="tool ask">
-            <header>Permission</header>
-            <p class="ask-title">{permission.title}</p>
-            {#if permission.detail}<pre>{permission.detail}</pre>{/if}
-            <div class="opts">
-              {#each permission.options as option (option.optionId)}
-                <button
-                  class={option.kind.startsWith("allow") ? "primary" : "ghost"}
-                  onclick={() => onanswer(option.optionId)}
-                >{option.name}</button>
-              {/each}
-            </div>
-          </article>
+          {#key `${session.id}:${permission.rpcId}`}
+            <ApprovalCard {permission} cwd={session.cwd} {onanswer} />
+          {/key}
         {/if}
       </div>
     </div>
@@ -405,8 +396,6 @@
     max-height: 240px; overflow: auto;
   }
   .ask { border-color: var(--border-strong); }
-  .ask-title { margin: 8px 0 0; font-size: 15px; line-height: 24px; }
-  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .primary, .ghost, .send {
     font-size: 14px; font-weight: 525; line-height: 20px; cursor: pointer;
     border-radius: var(--radius-control);
