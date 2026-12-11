@@ -3,6 +3,7 @@
 import { parseCommands } from "./commands";
 import { parseConfig } from "./config";
 import { reduceUpdate, scrub, usageFromValue, type Block, type UsageSnapshot } from "./protocol";
+import { mergeUsage } from "./usage";
 import { CONTINUED_NOTE, DEFAULT_TITLE, isBlock, isContinuation, mergeReplay, titleFrom, wasContinued, type Session } from "./session";
 
 export interface HubEvent {
@@ -60,8 +61,9 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
   if (event.kind !== "session.update") return same;
   const change = (partial: Partial<Session>, usage: UsageSnapshot | null = null): Applied => {
     const next = { ...session, ...partial };
-    if (usage) next.usage = usage;
-    return { session: next, usage };
+    // F-063: the whole snapshot goes on, so the bar keeps what this report left out.
+    if (usage) next.usage = mergeUsage(session.usage, usage);
+    return { session: next, usage: usage ? next.usage : null };
   };
   switch (data.type) {
     case "update": {
@@ -107,14 +109,20 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
       const last = session.blocks[session.blocks.length - 1];
       if (!last || isContinuation(last)) return same;
       const keys = session.keys + 1;
-      return change({ keys, blocks: [...session.blocks, { key: `cont${keys}`, kind: "status", text: CONTINUED_NOTE }] });
+      // F-063: the new agent session has its own, empty context.
+      return change({ keys, usage: null, blocks: [...session.blocks, { key: `cont${keys}`, kind: "status", text: CONTINUED_NOTE }] });
     }
     case "config":
       return change({ config: parseConfig(data.options) });
     case "result":
       return change({}, usageFromValue(data.result));
-    case "notification":
-      return change({}, usageFromValue(data.params));
+    case "notification": {
+      // F-063: grok says it compacted in its own notification, not in ACP's.
+      const done = (data.params as { update?: { sessionUpdate?: unknown } } | undefined)?.update?.sessionUpdate;
+      if (done !== "auto_compact_completed") return change({}, usageFromValue(data.params));
+      const keys = session.keys + 1;
+      return change({ keys, blocks: [...session.blocks, { key: `p${keys}`, kind: "status", text: "Context compacted." }] });
+    }
     case "notice": {
       const text = typeof data.text === "string" ? scrub(data.text).trim() : "";
       if (!text) return same;

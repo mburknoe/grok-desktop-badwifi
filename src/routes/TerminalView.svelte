@@ -18,6 +18,8 @@
   import PlanCard from "../components/PlanCard.svelte";
   import { planProgress } from "../lib/terminal/plan";
   import SessionControls from "../components/SessionControls.svelte";
+  import ContextRing from "../components/ContextRing.svelte";
+  import { contextMeter } from "../lib/terminal/usage";
   import { byCategory, nextValue, type ConfigValue } from "../lib/terminal/config";
   import SessionStatus from "../components/SessionStatus.svelte";
   import SessionMenu from "../components/SessionMenu.svelte";
@@ -89,6 +91,8 @@
 
   const config = $derived(session?.config ?? []);
   const live = $derived(session?.phase === "ready" || session?.phase === "busy");
+  /** F-063: null until the agent has said both how full the context is and how big. */
+  const meter = $derived(contextMeter(session?.usage));
 
   const draft = $derived(session ? draftOf(session.id) : { text: "", fromChat: false });
   // The box has no auto-grow; show enough of a longer draft to review it.
@@ -389,7 +393,7 @@
         <span class="chip"><Icon name="chat" size={12} />{CHAT_LABEL}</span>
       {/if}
     </div>
-    <form class="dock" class:island={empty} class:chips={config.length > 0} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form class="dock" class:island={empty} class:chips={config.length > 0 || !!meter} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
         id={focused ? "gd-terminal-composer" : undefined}
         bind:this={box}
@@ -409,8 +413,21 @@
         disabled={locked}
         onreplace={(text) => setDraft(session.id, text)}
       />
-      {#if config.length > 0}
-        <SessionControls options={config} disabled={!live} onset={onconfig} />
+      {#if config.length > 0 || meter}
+        <SessionControls options={config} disabled={!live} onset={onconfig}>
+          {#snippet extra()}
+            {#if meter && session.usage}
+              <ContextRing
+                {meter}
+                usage={session.usage}
+                canCompact={!!session.commands?.some((command) => command.name === "compact")}
+                disabled={locked || session.phase === "busy"}
+                {focused}
+                oncompact={() => void onsend("/compact")}
+              />
+            {/if}
+          {/snippet}
+        </SessionControls>
       {/if}
       {#if session.phase === "busy"}
         <button type="button" class="send" onclick={onstop} aria-label="Stop" title="Stop">

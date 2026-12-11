@@ -475,7 +475,7 @@ impl Hub {
             json!({
                 "protocolVersion": 1,
                 "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false,
-                                        "session": { "configOptions": { "boolean": {} } } },
+                                        "session": { "configOptions": { "boolean": {} }, "compaction": {} } },
                 "clientInfo": { "name": "grok-desktop", "title": "Grok Desktop", "version": self.version },
             }),
             INIT_TIMEOUT,
