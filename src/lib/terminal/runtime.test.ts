@@ -194,6 +194,42 @@ beforeEach(() => {
   shell.calls.length = 0;
 });
 
+describe("handoff (F-064)", () => {
+  it("links a new session in the same folder, pre-fills it, sends nothing, and survives a restart", async () => {
+    const rt = await onePrompt();
+    const { draftOf } = await import("./drafts.svelte");
+    const from = active(rt);
+    rt.setCwd(from.id, "/ignored"); // not a draft any more
+    const prompts = called("session_prompt").length;
+    const id = (await rt.handoffTo(from.id, "codex"))!;
+    expect(active(rt)).toMatchObject({ id, agentId: "codex", cwd: from.cwd, phase: "draft", handoffFrom: from.id });
+    expect(called("session_create").at(-1)).toEqual({ agent: "codex", cwd: "/home/x" });
+    expect(draftOf(id).text).toContain("Goal:\nwhich windows?");
+    expect(draftOf(id).text).toContain("**Windows 11 Pro**");
+    expect(draftOf(id).fromChat).toBe(false);
+    expect(called("session_prompt")).toHaveLength(prompts);
+    const old = () => rt.snapshot().sessions.find((s) => s.id === from.id)!;
+    expect(old()).toMatchObject({ handoffTo: id, updatedAt: from.updatedAt, phase: from.phase, blocks: from.blocks });
+
+    const again = await relaunch();
+    const byId = new Map(again.snapshot().sessions.map((s) => [s.id, s]));
+    expect(byId.get(id)!.handoffFrom).toBe(from.id);
+    expect(byId.get(from.id)!.handoffTo).toBe(id);
+  });
+
+  it("waits for a running turn, and links nothing when the session cannot be made", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    state(id, "busy");
+    expect(await rt.handoffTo(id, "codex")).toBeNull();
+    state(id, "ready");
+    shell.createError = "nope";
+    expect(await rt.handoffTo(id, "codex")).toBeNull();
+    expect(rt.snapshot().sessions).toHaveLength(1);
+    expect(active(rt).handoffTo).toBeUndefined();
+  });
+});
+
 describe("terminal runtime", () => {
   it("renders a turn from hub events and keeps the transcript out of the session file", async () => {
     const rt = await onePrompt();

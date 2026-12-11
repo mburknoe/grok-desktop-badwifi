@@ -34,6 +34,7 @@
     endSession,
     initTerminal,
     newSession,
+    handoffTo,
     openSession,
     runFixedPrompt,
     sendFromChat,
@@ -127,6 +128,12 @@
     openSession(id);
     await focusUi();
     await focusComposer();
+  }
+
+  // F-064: the note waits in the new session's composer; the person sends it.
+  async function handToAgent(id: string, agent: string) {
+    if (await handoffTo(id, agent)) await focusComposer();
+    else flash("Couldn't start the new session. This one is unchanged.", 8000);
   }
 
   function chatToDraft(id: string, text: string) {
@@ -526,7 +533,8 @@
         onend={() => active && void endSession(active.id)}
         onanswer={(optionId) => active && answerPermission(active.id, optionId)}
         oncwd={(cwd) => active && setCwd(active.id, cwd)}
-        onnew={(agent) => { void newSession({ agent }); }}
+        onnew={(agent, folder) => { void newSession({ agent, folder }); }}
+        onhandoff={(agent) => { if (active) void handToAgent(active.id, agent); }}
         onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
         oncontinue={() => active && void continueSession(active.id)}
         onresume={() => active && openSession(active.id)}

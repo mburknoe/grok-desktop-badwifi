@@ -21,6 +21,8 @@
  * Nothing here reads credentials. Text that mentions an auth file or a token is replaced.
  */
 
+import { changesFrom, type FileChange } from "./toolChanges.ts";
+
 export const LOGIN_HINT = "run `grok login` in a terminal";
 
 export interface UsageSnapshot {
@@ -45,6 +47,8 @@ export interface ToolCard {
   kind: string;
   detail: string;
   output: string;
+  /** F-064: files the call's diffs touched. Absent when it sent none. */
+  changes?: FileChange[];
 }
 
 export type Block =
@@ -271,6 +275,7 @@ function upsertTool(blocks: Block[], tool: ToolCard, keys: { n: number }, merge:
         kind: tool.kind || current.tool.kind,
         detail: tool.detail || current.tool.detail,
         output: tool.output || current.tool.output,
+        ...(tool.changes || current.tool.changes ? { changes: tool.changes ?? current.tool.changes } : {}),
       }
     : tool;
   const copy = blocks.slice();
@@ -315,6 +320,8 @@ export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number
       detail: summarizeInput(record.rawInput),
       output: cap(toolOutput(record.content)),
     };
+    const changes = changesFrom(record.content);
+    if (changes.length) tool.changes = changes;
     return {
       blocks: upsertTool(blocks, tool, keys, record.sessionUpdate === "tool_call_update"),
       title: null,
