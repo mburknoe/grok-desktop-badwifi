@@ -14,6 +14,18 @@ import {
 import { buildRows, defaultFlags, move, stepChat, targetOf } from "../src/lib/sidebarNav.ts";
 
 assert.equal(defaultsConflictFree(), true);
+// F-061: Ctrl+K is the command palette. Local chat search lives in it, so it has no key of its own.
+const stock = resolve(null).effective;
+assert.equal(stock["palette.open"], "Ctrl+K");
+assert.equal(stock["chat.search"], "");
+assert.equal(new Set(Object.values(stock).filter(Boolean)).size, Object.values(stock).filter(Boolean).length);
+// Keys saved before the palette existed survive, including one that had taken Ctrl+K.
+const kept = resolve({ "chat.search": "Ctrl+Shift+F", "theme.cycle": "Ctrl+K" });
+assert.equal(kept.effective["chat.search"], "Ctrl+Shift+F");
+assert.equal(kept.effective["theme.cycle"], "Ctrl+K");
+assert.equal(kept.effective["palette.open"], "");
+assert.equal(resolve({ "chat.search": "Ctrl+Shift+F" }).effective["palette.open"], "Ctrl+K");
+assert.equal(conflictLabel("theme.cycle", "Ctrl+K", {}), "Already used by Open command palette.");
 assert.equal(parseChord("ctrl+shift+b"), "Ctrl+Shift+B");
 assert.equal(parseChord("Ctrl+,"), "Ctrl+,");
 assert.equal(parseChord("esc"), "Escape");

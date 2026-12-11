@@ -11,6 +11,9 @@
     type LoadState,
   } from "../lib/chatLoad";
 
+  // F-061: the native pane draws above the app, so it steps aside for an overlay.
+  let { covered = false }: { covered?: boolean } = $props();
+
   let slot: HTMLDivElement;
   let loadState = $state<LoadState>("loading");
   let hadProblem = $state(false);
@@ -68,14 +71,16 @@
   // The native pane covers the slot while it is tracked. Release it on a problem so
   // our own state shows instead of a white or stuck page.
   $effect(() => {
-    if (offline) return;
+    if (offline || covered) return;
     return trackChatSlot(slot);
   });
 </script>
 
 <!-- The native grok.com webview is positioned over this element by src-tauri/src/layout.rs. -->
 <div class="slot" bind:this={slot}>
-  {#if offline}
+  {#if covered}
+    <!-- Nothing: a "Loading" note behind the overlay would be wrong. -->
+  {:else if offline}
     <div class="offline" role="status" aria-live="polite">
       <AppMark size={72} />
       <p class="title">{copy.title}</p>
