@@ -7,6 +7,7 @@
   import { sessionStatuses, watchStatuses } from "../lib/terminal/statusStore";
   import { agentName, agentsSnapshot, refreshAgents, watchAgents } from "../lib/agents";
   import { registerSidebar } from "../lib/sidebarBridge";
+  import { requestBeside } from "../lib/terminal/panes";
   import { setSidebarActive } from "../lib/shortcutStore";
   import {
     buildRows,
@@ -795,6 +796,9 @@ import { sameMap } from "../lib/sameMap";
         {menuItem.pinned ? "Unpin" : "Pin"}
       </button>
       <button type="button" role="menuitem" onclick={() => startRename(menuItem)}>Rename</button>
+      {#if menuItem.kind === "terminal" && !(view === "terminal" && activeId === menuItem.id)}
+        <button type="button" role="menuitem" onclick={() => { requestBeside(menuItem.id); menu = null; }}>Open beside</button>
+      {/if}
       {@render colors(menuItem.color, (color) => colorItem(menuItem.id, color))}
       <p class="label">Move to folder</p>
       {#each store.folders as folder (folder.id)}
@@ -837,7 +841,7 @@ import { sameMap } from "../lib/sameMap";
       aria-level={row.depth + 1}
       tabindex={i === index ? 0 : -1}
       data-row={i}
-      onclick={() => select(i, false)}
+      onclick={(event) => (event.altKey && item.kind === "terminal" ? requestBeside(item.id) : select(i, false))}
       oncontextmenu={(event) => {
         event.preventDefault();
         if (event.currentTarget instanceof HTMLElement) openItemActions(row, event.currentTarget);

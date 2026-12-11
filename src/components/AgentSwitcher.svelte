@@ -65,6 +65,9 @@
     open = true;
     await refreshAgents();
     await tick();
+    // F-065: in the right-hand pane the menu would run past the window.
+    const over = menu ? menu.getBoundingClientRect().right - (window.innerWidth - 8) : 0;
+    if (menu && over > 0) menu.style.left = `${-over}px`;
     items()[0]?.focus();
   }
 

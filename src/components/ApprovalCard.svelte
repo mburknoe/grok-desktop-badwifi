@@ -8,6 +8,7 @@
     permission,
     cwd = "",
     mode = "",
+    keys = true,
     onanswer,
   }: {
     permission: PermissionAsk;
@@ -15,6 +16,8 @@
     cwd?: string;
     /** The session's mode as the agent reports it (F-056). Hidden when unknown. */
     mode?: string;
+    /** F-065: false in the pane without focus, so one key press answers one card. */
+    keys?: boolean;
     onanswer: (optionId: string) => void;
   } = $props();
 
@@ -40,6 +43,7 @@
   const TYPING = "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
   function onKey(event: KeyboardEvent) {
+    if (!keys) return;
     if (event.defaultPrevented || event.repeat || event.isComposing) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target instanceof Element && event.target.closest(TYPING)) return;
@@ -83,11 +87,11 @@
         type="button"
         class={button.look}
         title={button.hint || undefined}
-        aria-keyshortcuts={button.key || undefined}
+        aria-keyshortcuts={(keys && button.key) || undefined}
         onclick={() => onanswer(button.optionId)}
       >
         {button.label}
-        {#if button.key}<kbd aria-hidden="true">{button.key}</kbd>{/if}
+        {#if keys && button.key}<kbd aria-hidden="true">{button.key}</kbd>{/if}
       </button>
     {/each}
     {#if mode}<span class="mode">Mode: {mode}</span>{/if}
