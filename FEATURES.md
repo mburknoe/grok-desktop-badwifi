@@ -503,3 +503,83 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-10: limit Chats so Terminal is less squeezed at the bottom, and remove the dates on chats. Mockups for section separation.
 - **Architect**: Mike picked variant E on 2026-12-10. Merged to main. Mockups: box `/workspace/sidebar-mockups/`.
 - **Updated**: 2026-12-10
+
+## F-056 Session controls: mode, model and effort
+- **Status**: todo
+- **Owner**: claude-f056
+- **Desc**: Small chips under the Terminal composer show the session's mode (for example Ask, Accept edits, Plan), model and effort, exactly as the agent reports them, and change them mid-session. Anything the agent does not offer is hidden, never faked. First of the Terminal 2 set.
+- **Human**: Mike, 2026-12-10: approved all 10 Terminal 2 features and mockups 01-04 ("the terminal window needs a lot more features and options, agent switching etc.").
+- **Architect**: Task: `tasks/F-056.md` (branch `f056-session-controls`, Devboard #57). Wave 1. Also stores the agent's session settings for F-062 and F-063. Mockup 01.
+- **Updated**: 2026-12-10
+
+## F-057 Session status and attention
+- **Status**: todo
+- **Owner**: claude-f057
+- **Desc**: Every Terminal session shows whether it is working, needs input, done (not yet seen) or has an error, in the sidebar Terminal list and the session header. Sessions that need you sort to the top.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 3).
+- **Architect**: Task: `tasks/F-057.md` (branch `f057-session-status`, Devboard #58). Wave 2: starts after F-055 (sidebar) is merged, since it touches the sidebar list. Mockups 01, 02.
+- **Updated**: 2026-12-10
+
+## F-058 Agent notifications
+- **Status**: todo
+- **Owner**: claude-f058
+- **Desc**: When a session you are not looking at needs input or finishes, a system notification and a small in-app toast say so; clicking either opens that session. Mute per session, and a switch in Settings.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 4).
+- **Architect**: Task: `tasks/F-058.md` (branch `f058-notifications`, Devboard #59). Wave 3, needs F-057. Mockup 02.
+- **Updated**: 2026-12-10
+
+## F-059 Approval card v2
+- **Status**: todo
+- **Owner**: claude-f059
+- **Desc**: When an agent asks permission, the card shows the actual change or command, with Allow once, Allow for this session and Deny (keys Y, A, N), and which mode the session is in. Adds the diff view the review pane reuses.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 5).
+- **Architect**: Task: `tasks/F-059.md` (branch `f059-approval-v2`, Devboard #60). Wave 1. Mockup 01.
+- **Updated**: 2026-12-10
+
+## F-060 Changes review pane
+- **Status**: todo
+- **Owner**: claude-f060
+- **Desc**: Each agent turn shows "N files +x −y". A side panel lists the changed files with diffs; you can keep or revert a file or hunk and leave line comments that go back to the agent as one prompt.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 6).
+- **Architect**: Task: `tasks/F-060.md` (branch `f060-review-pane`, Devboard #61). Wave 2, needs F-059's diff view. Mockup 04.
+- **Updated**: 2026-12-10
+
+## F-061 Command palette
+- **Status**: todo
+- **Owner**: claude-f061
+- **Desc**: Ctrl+K opens a palette over the app to switch sessions or chats, start a session with any agent, stop, rename, open settings and run any shortcut action. Later features add their own commands to it. Local chat search moves into the palette.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 7).
+- **Architect**: Task: `tasks/F-061.md` (branch `f061-command-palette`, Devboard #62). Wave 1. Ctrl+K was "Search chats on this computer"; that search is now part of the palette. Mockup 03.
+- **Updated**: 2026-12-10
+
+## F-062 Slash commands and @-file mentions
+- **Status**: todo
+- **Owner**: claude-f062
+- **Desc**: Typing "/" in the composer lists the agent's own commands; typing "@" picks a file from the session folder and adds it to the prompt.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 8).
+- **Architect**: Task: `tasks/F-062.md` (branch `f062-slash-mentions`, Devboard #63). Wave 2, after F-056 (same composer). Mockup 01.
+- **Updated**: 2026-12-10
+
+## F-063 Context meter and Compact
+- **Status**: todo
+- **Owner**: claude-f063
+- **Desc**: A small ring under the composer shows how full the session's context is; hover for tokens and cost. When it gets full and the agent supports it, a Compact action frees space.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 9).
+- **Architect**: Task: `tasks/F-063.md` (branch `f063-context-meter`, Devboard #64). Wave 3, after F-056 and F-062. Mockups 01, 04.
+- **Updated**: 2026-12-10
+
+## F-064 Agent switcher and handoff
+- **Status**: todo
+- **Owner**: claude-f064
+- **Desc**: The agent name in the session header opens a menu: start a new session with another agent, or hand this one off to it. Handoff opens a new session in the same folder with a summary and the changed files ready to send; the old session stays and both link to each other.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 2).
+- **Architect**: Task: `tasks/F-064.md` (branch `f064-agent-handoff`, Devboard #65). Wave 1. Agents cannot be swapped inside one ACP session, so handoff is a linked new session. Mockup 01.
+- **Updated**: 2026-12-10
+
+## F-065 Plan panel and split view
+- **Status**: todo
+- **Owner**: claude-f065
+- **Desc**: The agent's plan shows as a live checklist with a "Plan 3/7" pill in the header. Two sessions can sit side by side; the focused one is bright and the other dimmed.
+- **Human**: Mike, 2026-12-10: approved (Terminal 2, item 10).
+- **Architect**: Task: `tasks/F-065.md` (branch `f065-plan-split`, Devboard #66). Wave 2. Mockups 02, 04.
+- **Updated**: 2026-12-10
