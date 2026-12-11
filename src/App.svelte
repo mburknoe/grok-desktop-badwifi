@@ -22,7 +22,7 @@
   import { registerBuiltinCommands } from "./lib/paletteBuiltins";
   import { messaging, stopAll, watchMessaging } from "./lib/terminal/messaging";
   import { historySnapshot, openBot } from "./lib/history/runtime";
-  import { focusSidebar, sidebarCommand } from "./lib/sidebarBridge";
+  import { focusSidebar, sidebarCommand, sidebarHasFocus } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
   import { fromChatPane, initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
@@ -400,7 +400,26 @@
     flash(zoomLabel(zoom));
   }
 
+  // F-066: Esc in the sidebar goes back to what is on screen.
+  async function leaveSidebar() {
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (view === "chat") {
+      try {
+        await invoke("chat_focus_composer");
+      } catch {
+        // Outside the shell there is no page to focus.
+      }
+    } else if (view === "terminal") {
+      await focusComposer();
+    } else {
+      document.querySelector<HTMLElement>(".pages [aria-current='page']")?.focus();
+    }
+  }
+
   async function run(id: string) {
+    // Read before any await. Esc from the grok.com pane always goes to the sidebar,
+    // even though a row is still this document's active element.
+    const leaving = id === "sidebar.focus" && !fromChatPane() && sidebarHasFocus() && !document.querySelector(".sidebar [role='menu']");
     if (id === "palette.open") {
       await (paletteOpen ? closePalette() : openPalette());
       return;
@@ -486,6 +505,10 @@
       return;
     }
     if (id === "sidebar.focus") {
+      if (leaving) {
+        await leaveSidebar();
+        return;
+      }
       collapsed = false;
       try {
         await invoke("shortcuts_focus_ui");

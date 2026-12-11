@@ -25,6 +25,12 @@ export function registerSidebar(controller: SidebarController): () => void {
   };
 }
 
+/** Read from the DOM at key time. A flag kept from focus events goes stale when
+ *  the webview loses and regains focus with the same row still active (F-066). */
+export function sidebarHasFocus(): boolean {
+  return typeof document !== "undefined" && !!document.activeElement?.closest(".sidebar [role='tree']");
+}
+
 export function focusSidebar(): void {
   if (current) current.focusCurrent();
   else pendingFocus = true;
