@@ -602,10 +602,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-067 Palette session actions
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f067
 - **Desc**: The Ctrl+K palette gets commands for the current session: change mode, model and effort, hand off to another agent, open the changes or plan panel, and Compact context. Each shows only when the session offers it.
 - **Human**: Follow-up to F-061 (palette), F-056, F-063 and F-064; not yet reviewed by Mike.
-- **Architect**: Task: `tasks/F-067.md` (branch `f067-palette-actions`, Devboard #69). Wave 3, starts after F-063 merges.
+- **Architect**: Task: `tasks/F-067.md` (branch `f067-palette-actions`, Devboard #69). Wave 3, starts after F-063 merges. Merged Dec 11 (CI run 48750226996, Linux+Windows green). Ctrl+K lists mode/model/effort, hand off, show changes/plan and Compact for the active session. Checked with fake agents under Xvfb; not tried with real agents or Windows.
 - **Notes**: Built on `f067-palette-actions`; tests green, checked with fake agents on Linux. Not tried with real agents or on Windows.
 - **Updated**: 2026-12-11
