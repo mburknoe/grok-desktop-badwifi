@@ -581,12 +581,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-065 Plan panel and split view
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f065
 - **Desc**: The agent's plan shows as a live checklist with a "Plan 3/7" pill in the header. Two sessions can sit side by side; the focused one is bright and the other dimmed.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 10).
 - **Architect**: Task: `tasks/F-065.md` (branch `f065-plan-split`, Devboard #66). Wave 2. Mockups 02, 04.
-- **Updated**: 2026-12-10
+- **Notes**: Built on `f065-plan-split`; tests green, checked in a throwaway profile with a fake agent. Not tried with a real agent or on Windows.
+- **Updated**: 2026-12-11
 
 ## F-066 Sidebar keys: Up/Down after Esc
 - **Status**: todo

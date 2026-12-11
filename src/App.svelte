@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
@@ -42,6 +42,7 @@
     handoffTo,
     openSession,
     setTerminalInView,
+    setSessionBeside,
     runFixedPrompt,
     sendFromChat,
     sendPrompt,
@@ -136,6 +137,10 @@
   let split = $state.raw<Split | null>(loadSplit());
   let ratio = $state(loadRatio());
   $effect(() => saveSplit(split));
+  $effect(() => {
+    const other = split ? split.ids[split.focus === 0 ? 1 : 0] : null;
+    untrack(() => setSessionBeside(other));
+  });
 
   function followSessions(loaded: boolean) {
     if (!loaded || !split) return;

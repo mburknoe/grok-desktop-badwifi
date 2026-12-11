@@ -211,8 +211,9 @@
       </div>
     </div>
   {:else}
-    <header class="bar">
-      <h1 title={name}>{name}</h1>
+    <!-- F-065: half the width in a split, so the folder moves to the title's tooltip. -->
+    <header class="bar" class:compact={!!onclosepane}>
+      <h1 title={onclosepane ? `${name}\n${session.cwd}` : name}>{name}</h1>
       <AgentSwitcher
         {agentId}
         running={!!session.procId}
@@ -373,8 +374,13 @@
   .bar {
     flex: none; display: flex; align-items: center; gap: 12px;
     padding: 10px 16px; border-bottom: 1px solid var(--border);
-    flex-wrap: wrap;
   }
+  .compact { flex-wrap: wrap; gap: 8px; padding-inline: 12px; }
+  .compact h1 { flex: 1 1 0; min-width: 48px; }
+  .compact p.cwd { display: none; }
+  .compact input.cwd { flex-basis: 40px; }
+  /* The mark alone; the sidebar and the card carry the words. */
+  .compact :global(.session-status) { font-size: 0; gap: 0; }
   .pill {
     flex: none; padding: 3px 10px; cursor: pointer; white-space: nowrap;
     background: transparent; color: var(--ink-secondary); border: 1px solid var(--border); border-radius: 13px;

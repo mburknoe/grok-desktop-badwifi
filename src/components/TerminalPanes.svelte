@@ -104,7 +104,8 @@
 <style>
   .panes { flex: 1; min-height: 0; display: flex; }
   .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); }
-  .split > .pane { border-top: 2px solid transparent; }
+  /* A floor, so neither header loses its buttons. */
+  .split > .pane { min-width: min(400px, 50%); border-top: 2px solid transparent; }
   .split > .pane.focused { border-top-color: var(--ink); }
   .split > .pane:not(.focused) > :global(*) { opacity: 0.55; }
   .divider {
