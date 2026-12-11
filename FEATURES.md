@@ -498,7 +498,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-056 Session controls: mode, model and effort
-- **Status**: todo
+- **Status**: review
+- **Notes**: Chips built from the agent's `configOptions`; Grok and Claude both send them. Report in `tasks/F-056.md`.
 - **Owner**: claude-f056
 - **Desc**: Small chips under the Terminal composer show the session's mode (for example Ask, Accept edits, Plan), model and effort, exactly as the agent reports them, and change them mid-session. Anything the agent does not offer is hidden, never faked. First of the Terminal 2 set.
 - **Human**: Mike, 2026-12-10: approved all 10 Terminal 2 features and mockups 01-04 ("the terminal window needs a lot more features and options, agent switching etc.").
