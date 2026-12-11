@@ -15,6 +15,7 @@ import {
   textFieldDispatch,
   type Action,
 } from "./shortcuts";
+import { sidebarHasFocus } from "./sidebarBridge";
 
 type Listener = () => void;
 
@@ -24,7 +25,6 @@ let effective: Record<string, string> = resolve(null).effective;
 const listeners = new Set<Listener>();
 let handler: (id: string) => void = () => {};
 let recording: ((chord: string | null) => void) | null = null;
-let sidebarActive = false;
 let started = false;
 let lastNative = { chord: "", at: 0 };
 let nativeDispatch = false;
@@ -52,10 +52,6 @@ export function bindingText(id: string): string {
 
 export function setShortcutHandler(fn: (id: string) => void): void {
   handler = fn;
-}
-
-export function setSidebarActive(active: boolean): void {
-  sidebarActive = active;
 }
 
 /** True while the handler runs for a chord pressed in the grok.com pane. */
@@ -162,7 +158,7 @@ function actionFor(chord: string): Action | undefined {
 function sidebarChordRuns(action: Action, chord: string): boolean {
   if (action.scope !== "sidebar" || action.id === "sidebar.focus") return true;
   if (hasCommandMod(chord)) return true;
-  return sidebarActive;
+  return sidebarHasFocus();
 }
 
 function acceptChord(chord: string): void {
@@ -213,6 +209,8 @@ export function onDomKey(event: KeyboardEvent): void {
   const action = actionFor(chord);
   if (!action || !sidebarChordRuns(action, chord)) return;
   event.preventDefault();
+  // A held Esc must not bounce between the sidebar and the page.
+  if (action.id === "sidebar.focus" && event.repeat) return;
   handler(action.id);
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import AgentBadge from "./AgentBadge.svelte";
   import AgentMenu from "./AgentMenu.svelte";
   import Icon from "./Icon.svelte";
@@ -8,7 +8,6 @@
   import { agentName, agentsSnapshot, refreshAgents, watchAgents } from "../lib/agents";
   import { registerSidebar } from "../lib/sidebarBridge";
   import { requestBeside } from "../lib/terminal/panes";
-  import { setSidebarActive } from "../lib/shortcutStore";
   import {
     buildRows,
     defaultFlags,
@@ -103,6 +102,9 @@ import { sameMap } from "../lib/sameMap";
   let index = $state(0);
   let currentKey = $state("chats");
   let root = $state<HTMLElement | null>(null);
+  // F-066: the sidebar is being driven by keys, so the current row is highlighted.
+  // :focus-visible alone does not show when focus arrives from another webview.
+  let byKeys = $state(false);
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
   let agentOf = $state<Record<string, string>>({});
   // F-057: marks follow the store at once; the row order waits for a rename or menu to close.
@@ -163,6 +165,20 @@ import { sameMap } from "../lib/sameMap";
     index = next;
     currentKey = rows[next].key;
   });
+  // A list change can move or replace the focused row, which drops focus to the
+  // page and leaves the arrow keys dead. Put it back on the current row.
+  $effect.pre(() => {
+    void rows;
+    if (!root?.contains(document.activeElement)) return;
+    const wasByKeys = untrack(() => byKeys);
+    void tick().then(() => {
+      const now = document.activeElement;
+      if (now && now !== document.body) return;
+      byKeys = wasByKeys;
+      void focusCurrent();
+    });
+  });
+
   const menuItem = $derived.by(() => {
     if (!menu || menu.kind !== "item") return null;
     const id = menu.id;
@@ -213,7 +229,13 @@ import { sameMap } from "../lib/sameMap";
     });
     listenForHistoryRetry();
     void refreshHistory("", "", "startup");
-    const unregister = registerSidebar({ focusCurrent: () => void focusCurrent(), command });
+    const unregister = registerSidebar({
+      focusCurrent: () => {
+        byKeys = true;
+        void focusCurrent();
+      },
+      command,
+    });
     return () => {
       unregister();
       stopOrg();
@@ -375,6 +397,7 @@ import { sameMap } from "../lib/sameMap";
   }
 
   function command(id: string) {
+    if (!id.startsWith("sidebar.search")) byKeys = true;
     if (id === "sidebar.search") void openSearch("local");
     else if (id === "sidebar.searchGrok") void openSearch("grok");
     else if (id === "sidebar.up") go("up");
@@ -390,13 +413,9 @@ import { sameMap } from "../lib/sameMap";
     activate(focus);
   }
 
-  function onFocusIn() {
-    setSidebarActive(true);
-  }
-
   function onFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
-    if (!(next instanceof Node) || !root?.contains(next)) setSidebarActive(false);
+    if (!(next instanceof Node) || !root?.contains(next)) byKeys = false;
   }
 
   function openItemActions(row: Row, anchor: HTMLElement) {
@@ -525,14 +544,16 @@ import { sameMap } from "../lib/sameMap";
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onblur={() => (byKeys = false)} />
 
 <div
   class="tree"
+  class:keys={byKeys}
   bind:this={root}
   role="tree"
+  tabindex="-1"
   aria-label="Sidebar"
-  onfocusin={onFocusIn}
+  onpointerdown={() => (byKeys = false)}
   onfocusout={onFocusOut}
 >
   {#each rows as row, i (row.key)}
@@ -1151,6 +1172,12 @@ import { sameMap } from "../lib/sameMap";
   /* Keyboard focus only: a mouse click must not leave a box around the row (F-033). */
   .navrow:focus, .hitrow:focus { outline: none; }
   .navrow:focus-visible, .hitrow:focus-visible { outline: 1px solid var(--border-strong); outline-offset: -1px; }
+  .tree.keys [role="treeitem"][aria-selected="true"] {
+    background: var(--row-active);
+    color: var(--ink);
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
   .folder-draft { margin: 8px 0 4px; }
   .menu p.label {
     margin: 0;

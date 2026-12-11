@@ -45,6 +45,14 @@ fn note_press(code: u16) -> bool {
     false
 }
 
+/// A chord such as Esc moves focus to the UI webview before the key comes up,
+/// so the chat webview never sees that release. Without this the next press
+/// would count as auto-repeat and be swallowed (F-066).
+#[cfg_attr(windows, allow(dead_code))]
+fn note_focus_lost() {
+    *HELD.lock().unwrap_or_else(|err| err.into_inner()) = 0;
+}
+
 #[cfg_attr(windows, allow(dead_code))]
 fn note_release(code: u16) {
     let mut held = HELD.lock().unwrap_or_else(|err| err.into_inner());
@@ -191,6 +199,10 @@ fn attach_platform(webview: &tauri::Webview) {
             note_release(event.hardware_keycode());
             gtk::glib::Propagation::Proceed
         });
+        view.connect_focus_out_event(|_, _| {
+            note_focus_lost();
+            gtk::glib::Propagation::Proceed
+        });
     });
 }
 
@@ -317,6 +329,15 @@ mod tests {
             chord_from_parts(true, false, true, false, &key_from_vk(0x42).unwrap()).as_deref(),
             Some("Ctrl+Shift+B")
         );
+    }
+
+    #[test]
+    fn a_release_lost_to_a_focus_change_does_not_swallow_the_next_press() {
+        assert!(!note_press(9));
+        assert!(note_press(9), "held keys auto-repeat");
+        note_focus_lost();
+        assert!(!note_press(9));
+        note_release(9);
     }
 
     #[test]
