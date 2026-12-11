@@ -479,6 +479,29 @@ import { sameMap } from "../lib/sameMap";
     if (item.kind === "terminal") return view === "terminal" && activeId === item.id;
     return view === "chat" && !!item.url && item.url === chatUrl;
   }
+
+  // F-055: Bots, Projects, Chats and Terminal get the stronger section header (variant E).
+  const SECTION_ICON: Record<string, "folder" | "chat" | "term" | "bot"> = {
+    bots: "bot",
+    projects: "folder",
+    chats: "chat",
+    terminal: "term",
+  };
+  function majorSection(kind: string): boolean {
+    return kind === "bots" || kind === "projects" || kind === "chats" || kind === "terminal";
+  }
+  function sectionCount(kind: string): number {
+    if (kind === "bots") return tree.bots?.length ?? 0;
+    if (kind === "projects") return tree.projects?.length ?? 0;
+    const isTerminal = (item: { kind: string }) => item.kind === "terminal";
+    const inFolders = tree.folders.flatMap((folder) => [...folder.items]);
+    if (kind === "terminal") {
+      return [...tree.pinned, ...tree.recent, ...inFolders].filter(isTerminal).length;
+    }
+    const chats = [...tree.pinned, ...tree.recent, ...inFolders].filter((item) => !isTerminal(item)).length;
+    const history = (tree.history ?? []).reduce((sum, group) => sum + group.items.length, 0);
+    return chats + history;
+  }
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -492,8 +515,7 @@ import { sameMap } from "../lib/sameMap";
   onfocusout={onFocusOut}
 >
   {#each rows as row, i (row.key)}
-    {#if row.kind === "terminal"}
-      {#if namingFolder}
+    {#if row.kind === "terminal" && namingFolder}
         <input
           class="rename folder-draft"
           data-sidebar-rename
@@ -509,9 +531,6 @@ import { sameMap } from "../lib/sameMap";
           }}
           onblur={() => commitNewFolder()}
         />
-      {:else}
-        <button type="button" class="add" onclick={startNewFolder}>New folder</button>
-      {/if}
     {/if}
     {#if row.kind === "item"}
       {@render orgItem(row, i)}
@@ -663,6 +682,7 @@ import { sameMap } from "../lib/sameMap";
         class="navrow"
         class:section={row.kind === "chats" || row.kind === "bots" || row.kind === "projects" || row.kind === "terminal" || row.kind === "account" || row.kind === "other" || row.kind === "hgroup" || row.kind === "recent"}
         class:sub={row.kind === "hgroup" || row.kind === "recent"}
+        class:major={majorSection(row.kind)}
         class:tall={row.kind === "link" || row.kind === "entry" || row.kind === "chat" || row.kind === "more"}
         class:more-row={row.kind === "more"}
         class:on={(row.kind === "chat" && view === "chat") || (row.kind === "terminal" && view === "terminal")}
@@ -677,8 +697,25 @@ import { sameMap } from "../lib/sameMap";
           if (event.key === "Enter") event.preventDefault();
         }}
       >
+        {#if majorSection(row.kind)}
+          <!-- F-055: variant E. Section icon, then the name, count and chevron. -->
+          <span class="sicon" aria-hidden="true"><Icon name={SECTION_ICON[row.kind]} size={16} /></span>
+        {/if}
         <span class="label">{row.label}</span>
-        {#if row.kind === "bots" || row.kind === "projects" || row.kind === "chats"}
+        {#if row.kind === "terminal"}
+          <button
+            type="button"
+            class="add inline"
+            onclick={(event) => {
+              event.stopPropagation();
+              void startNewFolder();
+            }}
+          >New folder</button>
+        {/if}
+        {#if majorSection(row.kind)}
+          <span class="count" aria-hidden="true">{sectionCount(row.kind)}</span>
+        {/if}
+        {#if row.kind === "bots" || row.kind === "projects" || row.kind === "chats" || row.kind === "terminal"}
           {@render chevron(!!row.expanded)}
         {:else if row.kind === "more"}
           {@render chevron(row.label === "Show less", "up")}
@@ -993,6 +1030,28 @@ import { sameMap } from "../lib/sameMap";
     line-height: 16px;
     font-weight: 650;
   }
+  /* F-055: variant E. Bots, Projects, Chats and Terminal start with a divider and
+     extra space, and use a slightly larger, brighter header with an icon and count.
+     Tokens only, so every theme follows. */
+  .navrow.section.major {
+    min-height: 39px;
+    margin-top: 12px;
+    padding: 10px 10px 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--ink);
+  }
+  .sicon { flex: none; display: grid; color: var(--ink-secondary); }
+  .count {
+    flex: none;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 425;
+    color: var(--ink-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
   /* Date groups are quieter than section headers. */
   .navrow.section.sub {
     min-height: 24px;
@@ -1178,6 +1237,13 @@ import { sameMap } from "../lib/sameMap";
   .pickagent:hover, .pickagent[aria-expanded="true"] { background: var(--pane); color: var(--ink); }
   .row:hover .pin, .row:hover .kind, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind { visibility: hidden; }
   .row:hover .title { padding-right: 14px; }
+  .add.inline {
+    flex: none;
+    margin: 0 2px 0 4px;
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
   .add {
     margin: 10px 0 4px;
     padding: 0 10px;

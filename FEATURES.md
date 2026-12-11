@@ -497,9 +497,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-054.md` (branch `f054-snapshot`). Hover preloading was tested and made no difference, so it was dropped. gpu1: a reopened chat shows its copy about 0.1 s after the click and goes live in 0.3–2.6 s; first opens unchanged. Not run on Windows.
 
 ## F-055 Sidebar sections: Chats cap and no chat dates
-- **Status**: review
+- **Status**: done-awaiting-review
 - **Owner**: Archi
-- **Desc**: The sidebar's Chats list shows at most 6 chats, pinned ones included, with Show more / Show less underneath, and remembers Show more between restarts. The date labels inside Chats (Today, Yesterday, Previous 7 days, ...) are gone; chats stay in date order. This leaves more room for Terminal at the bottom. Clearer separation between Bots, Projects, Chats and Terminal is being chosen from mockups.
+- **Desc**: The sidebar's Chats list shows at most 6 chats, pinned ones included, with Show more / Show less underneath, and remembers Show more between restarts. The date labels inside Chats (Today, Yesterday, Previous 7 days, ...) are gone; chats stay in date order. This leaves more room for Terminal at the bottom. Bots, Projects, Chats and Terminal are now clearly separated, using Mike's chosen mockup E: a divider and extra space above each section, and a slightly larger, brighter header with an icon and item count, with no added color. "New folder" moved into the Terminal header.
 - **Human**: Mike, 2026-12-10: limit Chats so Terminal is less squeezed at the bottom, and remove the dates on chats. Mockups for section separation.
-- **Architect**: Branch `f055-sidebar-sections` (worktree `~/repos/gd-f054-sidebar`), not merged. Mockups: box `/workspace/sidebar-mockups/`.
+- **Architect**: Mike picked variant E on 2026-12-10. Merged to main. Mockups: box `/workspace/sidebar-mockups/`.
 - **Updated**: 2026-12-10
