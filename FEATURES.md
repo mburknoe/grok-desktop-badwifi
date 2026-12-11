@@ -605,5 +605,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: claude-f067
 - **Desc**: The Ctrl+K palette gets commands for the current session: change mode, model and effort, hand off to another agent, open the changes or plan panel, and Compact context. Each shows only when the session offers it.
 - **Human**: Follow-up to F-061 (palette), F-056, F-063 and F-064; not yet reviewed by Mike.
-- **Architect**: Task: `tasks/F-067.md` (branch `f067-palette-actions`, Devboard card to follow). Wave 3, starts after F-063 merges.
+- **Architect**: Task: `tasks/F-067.md` (branch `f067-palette-actions`, Devboard #69). Wave 3, starts after F-063 merges.
 - **Updated**: 2026-12-11
