@@ -60,7 +60,7 @@ fn reverts_with_git_and_runs_no_hook() {
         fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
     }
     git_restore(&cwd, "src/a.txt", Some("agent\n")).unwrap();
-    assert_eq!(fs::read_to_string(dir.join("work/src/a.txt")).unwrap(), "committed\n");
+    assert_eq!(fs::read_to_string(dir.join("work/src/a.txt")).unwrap().replace("\r\n", "\n"), "committed\n");
     assert!(!dir.join("work/hook-ran").exists());
     assert!(!read(&cwd, "src/new.txt").unwrap().tracked);
     assert!(git_restore(&cwd, "src/new.txt", Some("untracked\n")).is_err());
