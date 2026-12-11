@@ -567,11 +567,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-063 Context meter and Compact
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f063
 - **Desc**: A small ring under the composer shows how full the session's context is; hover for tokens and cost. When it gets full and the agent supports it, a Compact action frees space.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 9).
-- **Architect**: Task: `tasks/F-063.md` (branch `f063-context-meter`, Devboard #64). Wave 3, after F-056 and F-062. Mockups 01, 04.
+- **Architect**: Task: `tasks/F-063.md` (branch `f063-context-meter`, Devboard #64). Wave 3, after F-056 and F-062. Mockups 01, 04. Merged Dec 11 (CI run 48741226815, Linux+Windows green). Context ring with tooltip and cost, Compact button from 80% when the agent lists compact. Claude shows the ring; Grok sends no usage so it gets none (possible follow-up). Not tried on Windows.
 - **Notes**: Built on `f063-context-meter`; works with Claude Code on Linux. Grok sends no `usage_update`, so it gets no ring. Windows not tried.
 - **Updated**: 2026-12-11
 
