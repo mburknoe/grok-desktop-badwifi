@@ -18,6 +18,7 @@
   import { fillChat, logDraft, sendFailure, targets, type Source } from "./lib/handoff";
   import { addFromChat } from "./lib/terminal/drafts.svelte";
   import HubBar from "./components/HubBar.svelte";
+  import Toast from "./components/Toast.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
   import { registerBuiltinCommands } from "./lib/paletteBuiltins";
   import { messaging, stopAll, watchMessaging } from "./lib/terminal/messaging";
@@ -616,6 +617,15 @@
       {/if}
       <ChatView covered={paletteOpen} />
     {/if}
+    <Toast
+      {view}
+      {activeId}
+      nameOf={(id) => {
+        const session = snapshot().sessions.find((item) => item.id === id);
+        return session ? nameOf(session) : "";
+      }}
+      onopen={(id) => void showSession(id)}
+    />
     <StatusLine
       sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
       tip={flashText || (collapsed ? usageTip : "")}

@@ -14,6 +14,7 @@ mod hub;
 mod keyhook;
 mod layout;
 mod nav;
+mod notify;
 mod org;
 mod pace;
 mod schedule;
@@ -58,6 +59,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(notify::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::chat_set_bounds,
             commands::chat_set_visible,
@@ -139,6 +141,8 @@ pub fn run() {
             schedule::schedules_set_paused,
             schedule::schedules_run_now,
             schedule::schedules_result,
+            notify::notify_window_active,
+            notify::notify_os,
         ])
         .setup(|app| {
             history::note_main_thread();
@@ -148,6 +152,7 @@ pub fn run() {
             commands::updates::updates_start(app.handle().clone());
             app.manage(schedule::start(app.handle().clone()));
             history::start_watch(app.handle().clone());
+            notify::start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

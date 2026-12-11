@@ -108,6 +108,13 @@ export function buildIndex(sources: IndexSources): Entry[] {
       desc: "Optional. Leave empty to search PATH. Use the full path to the grok program.",
     },
     {
+      id: "terminal.notify",
+      page: "terminal",
+      section: "Terminal",
+      title: "Notify when an agent needs input or finishes",
+      desc: "For sessions you are not looking at. A system notification too while the window is in the background.",
+    },
+    {
       id: "terminal.agents",
       page: "terminal",
       section: "Agents",

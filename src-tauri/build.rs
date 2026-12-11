@@ -83,6 +83,8 @@ fn main() {
                 "schedules_set_paused",
                 "schedules_run_now",
                 "schedules_result",
+                "notify_window_active",
+                "notify_os",
             ]),
         ),
     )

@@ -84,6 +84,8 @@
     "allow-schedules-save",
     "allow-schedules-set-paused",
     "allow-schedules-run-now",
-    "allow-schedules-result"
+    "allow-schedules-result",
+    "allow-notify-window-active",
+    "allow-notify-os"
   ]
 }

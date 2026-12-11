@@ -30,6 +30,7 @@ sha2 = "0.11"
 tauri-plugin-updater = "2"
 # F-062: the composer's file picker honours .gitignore (ripgrep's walker).
 ignore = "0.4"
+tauri-plugin-notification = "2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
