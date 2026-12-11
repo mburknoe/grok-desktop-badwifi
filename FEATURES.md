@@ -599,3 +599,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-10: "esc does focus the sidebar but down/up arrow is not highlighting new chats/allowing navigation."
 - **Architect**: Task: `tasks/F-066.md` (branch `f066-sidebar-keys`, Devboard #68, bug). Seen on Windows alpha.5.
 - **Updated**: 2026-12-11
+
+## F-067 Palette session actions
+- **Status**: todo
+- **Owner**: claude-f067
+- **Desc**: The Ctrl+K palette gets commands for the current session: change mode, model and effort, hand off to another agent, open the changes or plan panel, and Compact context. Each shows only when the session offers it.
+- **Human**: Follow-up to F-061 (palette), F-056, F-063 and F-064; not yet reviewed by Mike.
+- **Architect**: Task: `tasks/F-067.md` (branch `f067-palette-actions`, Devboard card to follow). Wave 3, starts after F-063 merges.
+- **Updated**: 2026-12-11
