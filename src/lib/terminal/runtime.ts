@@ -19,6 +19,8 @@ import {
 import { DEFAULT_TITLE, parseSessions, serializeSessions, type Phase, type Session } from "./session";
 import { setTerminalUsage } from "./usage";
 import { notRunning } from "../sessionText";
+import { setDraft } from "./drafts.svelte";
+import { handoffNote } from "./handoff";
 
 export type { Block, PermissionAsk, UsageSnapshot, Phase, Session };
 
@@ -358,12 +360,12 @@ function blank(id: string, agentId: string, cwd: string): Session {
  * `placeholder`: the app needed something to show; the user did not ask for a session.
  * `agent`: the one picked from the menu; without it, the default.
  */
-export async function newSession({ placeholder = false, agent = "" } = {}): Promise<void> {
+export async function newSession({ placeholder = false, agent = "", folder = "" } = {}): Promise<string | null> {
   const agentId = agent || (await refreshAgents()).default;
-  const cwd = await defaultCwd();
+  const cwd = folder || (await defaultCwd());
   await ensureListen();
   const id = await command<string>("session_create", { agent: agentId, cwd });
-  if (!id) return;
+  if (!id) return null;
   const session: Session = {
     ...blank(id, agentId, cwd),
     note: cwd ? "" : "Couldn't find a home directory to start in.",
@@ -373,6 +375,30 @@ export async function newSession({ placeholder = false, agent = "" } = {}): Prom
   activeId = session.id;
   setTerminalUsage(null);
   emit();
+  return id;
+}
+
+/**
+ * F-064: a new session with another agent in the same folder, its composer holding
+ * a note about this one. Nothing is sent. Null when it could not be started.
+ */
+export async function handoffTo(sessionId: string, agentId: string): Promise<string | null> {
+  const from = get(sessionId);
+  if (!from || from.phase === "busy" || from.phase === "starting") return null;
+  const branch = (await command<string>("git_branch", { cwd: from.cwd })) ?? "";
+  const note = handoffNote(get(sessionId) ?? from, agentName(from.agentId), branch);
+  const id = await newSession({ agent: agentId, folder: from.cwd });
+  if (!id) return null;
+  setDraft(id, note, false);
+  // Linking is not activity: neither session's `updatedAt` moves.
+  sessions = sessions.map((session) => {
+    if (session.id === id) return { ...session, handoffFrom: sessionId };
+    if (session.id === sessionId) return { ...session, handoffTo: id };
+    return session;
+  });
+  emit();
+  await flushStore();
+  return id;
 }
 
 export function openSession(id: string): void {

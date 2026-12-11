@@ -35,6 +35,7 @@ fn main() {
                 "agents_approve",
                 "agents_open_folder",
                 "agents_open_docs",
+                "git_branch",
                 "app_open_repo",
                 "chat_apply_layout",
                 "chat_apply_theme",

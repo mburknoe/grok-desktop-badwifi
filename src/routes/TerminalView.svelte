@@ -1,7 +1,8 @@
 <script lang="ts">
-  import AgentBadge from "../components/AgentBadge.svelte";
   import AgentMenu from "../components/AgentMenu.svelte";
   import ApprovalCard from "../components/ApprovalCard.svelte";
+  import AgentSwitcher from "../components/AgentSwitcher.svelte";
+  import HandoffChip from "../components/HandoffChip.svelte";
   import AskPrompt from "../components/AskPrompt.svelte";
   import AppMark from "../components/AppMark.svelte";
   import Icon from "../components/Icon.svelte";
@@ -35,6 +36,7 @@
     onagentsettings = () => {},
     onsendchat,
     onconfig = () => {},
+    onhandoff = () => {},
   }: {
     session: Session | null;
     name?: string;
@@ -50,7 +52,8 @@
     onend: () => void;
     onanswer: (optionId: string) => void;
     oncwd: (cwd: string) => void;
-    onnew: (agentId?: string) => void;
+    onnew: (agentId?: string, cwd?: string) => void;
+    onhandoff?: (agentId: string) => void;
     onagentsettings?: () => void;
     oncontinue?: () => void;
     onresume?: () => void;
@@ -194,7 +197,15 @@
   {:else}
     <header class="bar">
       <h1 title={name}>{name}</h1>
-      <span class="who"><AgentBadge id={agentId} name={agentLabel} />{agentLabel}</span>
+      <AgentSwitcher
+        {agentId}
+        running={!!session.procId}
+        {busy}
+        canHandoff={session.blocks.some((block) => block.kind === "user" || block.kind === "agent")}
+        onnew={(agent) => onnew(agent, session.cwd)}
+        {onhandoff}
+        onsettings={onagentsettings}
+      />
       {#if session.phase === "draft" || session.phase === "error"}
         <input
           class="cwd"
@@ -214,6 +225,7 @@
           <h1 class="greet">Terminal</h1>
           <p class="hint">Plain transcript from the local {agentId === GROK ? "grok CLI" : agentLabel}. If you are not signed in, {signInHint(agentId)}.</p>
         {/if}
+        {#if session.handoffFrom}<HandoffChip id={session.handoffFrom} dir="from" />{/if}
         <!-- Block keys repeat across sessions; the id keeps an opened Thinking block from carrying over. -->
         {#each session.blocks as block (`${session.id}:${block.key}`)}
           {#if block.kind === "user"}
@@ -260,6 +272,7 @@
             <p class="status">{block.text}</p>
           {/if}
         {/each}
+        {#if session.handoffTo}<HandoffChip id={session.handoffTo} dir="to" />{/if}
         {#if session.note}
           <p class="status">{session.note}</p>
         {:else if drafting && missing}
@@ -352,7 +365,6 @@
     background: transparent; border: 0; padding: 0;
   }
   input.cwd { color: var(--ink-secondary); }
-  .who { flex: none; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); white-space: nowrap; }
   .split { display: flex; gap: 1px; width: fit-content; }
   .split .main { border-radius: var(--radius-control) 0 0 var(--radius-control); }
   .split .arrow { display: grid; place-items: center; padding: 6px 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; }

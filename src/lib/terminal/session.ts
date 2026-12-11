@@ -26,6 +26,9 @@ export interface Session {
   userCreated: boolean;
   /** F-056: what the agent offers. Rebuilt from the log, never saved. */
   config?: ConfigOption[];
+  /** F-064: the session this one was handed off from, and the one it was handed to. */
+  handoffFrom?: string;
+  handoffTo?: string;
 }
 
 /** Stored title of a session nobody has named yet. Never shown in the list. */
@@ -137,6 +140,8 @@ function revive(value: unknown, now: string): Session | null {
     keys: 1,
     scheduled: raw.scheduled === true,
     userCreated: raw.userCreated === true,
+    ...(typeof raw.handoffFrom === "string" ? { handoffFrom: raw.handoffFrom } : {}),
+    ...(typeof raw.handoffTo === "string" ? { handoffTo: raw.handoffTo } : {}),
   };
 }
 

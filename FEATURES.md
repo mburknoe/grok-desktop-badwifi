@@ -571,11 +571,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-064 Agent switcher and handoff
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f064
 - **Desc**: The agent name in the session header opens a menu: start a new session with another agent, or hand this one off to it. Handoff opens a new session in the same folder with a summary and the changed files ready to send; the old session stays and both link to each other.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 2).
 - **Architect**: Task: `tasks/F-064.md` (branch `f064-agent-handoff`, Devboard #65). Wave 1. Agents cannot be swapped inside one ACP session, so handoff is a linked new session. Mockup 01.
+- **Notes**: Built; checked live on Linux (Claude Code to Grok Build handoff, three themes). Not run on Windows.
 - **Updated**: 2026-12-10
 
 ## F-065 Plan panel and split view
