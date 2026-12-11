@@ -17,6 +17,8 @@ struct Script {
     auth_fails: bool,
     asks: bool,
     holds_prompt: bool,
+    /// `agentCapabilities.promptCapabilities`.
+    prompt_caps: Value,
     /// `agentCapabilities.mcpCapabilities`.
     mcp: Value,
     /// Like `sent`, with the process each line went to.
@@ -115,7 +117,8 @@ impl Procs for Fake {
         };
         match message["method"].as_str() {
             Some("initialize") => reply(json!({ "agentCapabilities": { "loadSession": !load_unsupported,
-                                                                       "mcpCapabilities": self.script().mcp.clone() },
+                                                                       "mcpCapabilities": self.script().mcp.clone(),
+                                                                       "promptCapabilities": self.script().prompt_caps.clone() },
                                                 "authMethods": [{ "name": "Log in" }] })),
             Some("session/new") if auth_fails => refuse(-32000, "Authentication required"),
             Some("session/new") => {
@@ -216,6 +219,7 @@ fn one_turn(hub: &Hub, cwd: &str) -> String {
 }
 
 mod config;
+mod mention;
 mod talk;
 
 #[test]

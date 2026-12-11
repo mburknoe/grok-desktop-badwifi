@@ -38,6 +38,7 @@
     "allow-agents-open-folder",
     "allow-agents-open-docs",
     "allow-git-branch",
+    "allow-file-index",
     "allow-app-open-repo",
     "allow-chat-apply-layout",
     "allow-chat-apply-theme",

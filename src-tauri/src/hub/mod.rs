@@ -11,6 +11,7 @@ mod acp;
 mod bus;
 pub mod commands;
 mod config;
+mod mention;
 pub mod http;
 mod log;
 mod mcp;
@@ -110,6 +111,8 @@ struct Conn {
     route: Route,
     /// F-056: the agent's session settings.
     config: config::Config,
+    /// F-062: the agent takes file context, so mentions are sent as links.
+    links: bool,
 }
 
 struct Entry {
@@ -412,6 +415,7 @@ impl Hub {
                 auth_methods: Value::Null,
                 route: Route::None,
                 config: Default::default(),
+                links: false,
             });
             set_state(self, id, entry, Phase::Starting, json!({}));
             (entry.agent.clone(), entry.cwd.clone(), closing)
@@ -479,6 +483,7 @@ impl Hub {
             let Some(entry) = registry.sessions.get_mut(id) else { return Ok(()) };
             if let Some(conn) = entry.conn.as_mut() {
                 conn.auth_methods = acp::field(&init, "authMethods").unwrap_or(Value::Null);
+                conn.links = capabilities["promptCapabilities"]["embeddedContext"] == true;
             }
             entry.acp.clone()
         };
@@ -957,7 +962,9 @@ impl Hub {
         conn.next_id += 1;
         let request_id = conn.next_id;
         conn.pending.insert(request_id, Pending { kind: Waiting::Prompt, done: None });
-        let params = json!({ "sessionId": acp_id, "prompt": [{ "type": "text", "text": text }] });
+        // F-043: text brought from grok.com never turns into file links by itself.
+        let blocks = mention::prompt_blocks(text, &entry.cwd, conn.links && !chat);
+        let params = json!({ "sessionId": acp_id, "prompt": blocks });
         // A person's prompt starts a new chain, named at its first message.
         entry.turn = Some(messaging::Turn::default());
         let mut shown = json!({ "type": "prompt", "text": text });

@@ -9,6 +9,7 @@ fn main() {
                 "session_open",
                 "session_prompt",
                 "session_set_config",
+                "file_index",
                 "session_cwd",
                 "session_cancel",
                 "session_close",

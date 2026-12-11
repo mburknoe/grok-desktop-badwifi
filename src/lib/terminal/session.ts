@@ -1,5 +1,6 @@
 // Saved Terminal sessions: shape, naming, and the on-disk round trip.
 // Pure data (no Tauri, no DOM). A bad entry is skipped, never thrown.
+import { stripLinkEcho, type SlashCommand } from "./commands";
 import type { ConfigOption } from "./config";
 import type { Block, UsageSnapshot } from "./protocol";
 
@@ -26,6 +27,8 @@ export interface Session {
   userCreated: boolean;
   /** F-056: what the agent offers. Rebuilt from the log, never saved. */
   config?: ConfigOption[];
+  /** F-062: the agent's slash commands. Rebuilt from the log, never saved. */
+  commands?: SlashCommand[];
   /** F-064: the session this one was handed off from, and the one it was handed to. */
   handoffFrom?: string;
   handoffTo?: string;
@@ -108,7 +111,9 @@ export function mergeReplay(saved: Block[], replayed: Block[]): Block[] {
   saved.forEach((block, index) => {
     if (isContinuation(block)) cut = index + 1;
   });
-  return [...saved.slice(0, cut), ...withPeers(saved.slice(cut), replayed)];
+  // F-062: linked files come back as links on the end of the prompt.
+  const typed = replayed.map((block) => (block.kind === "user" ? { ...block, text: stripLinkEcho(block.text) } : block));
+  return [...saved.slice(0, cut), ...withPeers(saved.slice(cut), typed)];
 }
 
 export function isBlock(value: unknown): value is Block {
