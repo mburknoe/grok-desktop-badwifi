@@ -52,6 +52,8 @@ let sessions: Session[] = [];
 let activeId: string | null = null;
 /** True while the Terminal view is on screen (F-057). */
 let inView = false;
+/** F-065: the session in the split pane without focus. It is on screen too. */
+let besideId: string | null = null;
 let permissions: Record<string, PermissionAsk | null> = {};
 const replays = new Map<string, Replay>();
 const listeners = new Set<() => void>();
@@ -119,7 +121,15 @@ function markSeen(id: string | null): void {
 
 export function setTerminalInView(visible: boolean): void {
   inView = visible;
-  if (visible) markSeen(activeId);
+  if (visible) {
+    markSeen(activeId);
+    markSeen(besideId);
+  }
+}
+
+export function setSessionBeside(id: string | null): void {
+  besideId = id;
+  if (inView) markSeen(id);
 }
 
 function publishUsage(session: Session, usage: UsageSnapshot): void {
@@ -192,7 +202,10 @@ function restore(body: string, hub: Subscription): void {
   const shown = active?.usage ? active : sessions.find((session) => session.usage);
   if (shown?.usage) publishUsage(shown, shown.usage);
   emit();
-  if (inView) markSeen(activeId);
+  if (inView) {
+    markSeen(activeId);
+    markSeen(besideId);
+  }
 }
 
 function scheduleSave(): void {
@@ -267,7 +280,7 @@ function onEvent(event: HubEvent): void {
   if (next === session) return;
   if (!next.procId) clearPermission(next.id);
   // A turn that ends out of sight is "done" until the session is opened.
-  if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && activeId === next.id)) next.unseen = true;
+  if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && (activeId === next.id || besideId === next.id))) next.unseen = true;
   patch(next.id, next);
   if (applied.usage) publishUsage(next, applied.usage);
   // A new agent session, a prompt and a finished turn are worth keeping at once.

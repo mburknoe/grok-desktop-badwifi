@@ -56,9 +56,16 @@ export interface ToolCard {
   touched?: string[];
 }
 
+/** F-065: one step of the agent's plan. */
+export interface PlanEntry {
+  content: string;
+  priority: string;
+  status: "pending" | "in_progress" | "completed";
+}
+
 export type Block =
   /** `from: "chat"` marks a prompt the person brought over from grok.com (F-043). */
-  | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string; from?: "chat" }
+  | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string; from?: "chat"; entries?: PlanEntry[] }
   | { key: string; kind: "tool"; tool: ToolCard }
   /** Another session (F-042): its message to this one, ours to it, its reply, or a refusal. */
   | { key: string; kind: "peer"; text: string; dir: "in" | "out" | "reply" | "denied"; name: string };
@@ -405,6 +412,28 @@ function planText(update: Record<string, unknown>): string {
   return lines.join("\n");
 }
 
+/** F-065: the plan as data. `text` stays beside it for blocks saved before this. */
+function planEntries(update: Record<string, unknown>): PlanEntry[] {
+  const out: PlanEntry[] = [];
+  for (const entry of Array.isArray(update.entries) ? update.entries : []) {
+    const record = obj(entry);
+    const content = record && typeof record.content === "string" ? cap(scrub(record.content.trim())) : "";
+    if (!record || !content) continue;
+    const status = record.status === "completed" || record.status === "in_progress" ? record.status : "pending";
+    out.push({ content, status, priority: typeof record.priority === "string" ? record.priority : "" });
+  }
+  return out;
+}
+
+/** The plan block of the current agent session: the one after the last "Continued" line. */
+function currentPlan(blocks: Block[]): number {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    if (blocks[index].key.startsWith("cont")) return -1;
+    if (blocks[index].kind === "plan") return index;
+  }
+  return -1;
+}
+
 /** Apply one session/update payload. `keys.n` allocates stable block ids. */
 export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number }): ReduceResult {
   const record = obj(update);
@@ -444,14 +473,19 @@ export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number
   }
   if (record.sessionUpdate === "plan") {
     const text = planText(record);
-    if (!text) return { blocks, title: null, usage: null };
-    const index = blocks.findIndex((block) => block.kind === "plan");
+    const index = currentPlan(blocks);
+    if (!text) {
+      // A plan replaces the last one whole, so an empty list takes the card away.
+      const cleared = index >= 0 && Array.isArray(record.entries) && record.entries.length === 0;
+      return { blocks: cleared ? blocks.filter((_, i) => i !== index) : blocks, title: null, usage: null };
+    }
+    const entries = planEntries(record);
     if (index === -1) {
-      return { blocks: [...blocks, { key: nextKey(keys), kind: "plan", text }], title: null, usage: null };
+      return { blocks: [...blocks, { key: nextKey(keys), kind: "plan", text, entries }], title: null, usage: null };
     }
     const copy = blocks.slice();
     const current = copy[index];
-    if (current.kind === "plan") copy[index] = { ...current, text };
+    if (current.kind === "plan") copy[index] = { ...current, text, entries };
     return { blocks: copy, title: null, usage: null };
   }
   if (record.sessionUpdate === "session_info_update") {

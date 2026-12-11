@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import UsageMeter from "./components/UsageMeter.svelte";
+  import TerminalPanes from "./components/TerminalPanes.svelte";
+  import { registerSplitCommands } from "./lib/paletteSplit";
+  import { beside, loadRatio, loadSplit, onBeside, reconcile, saveRatio, saveSplit, type Split } from "./lib/terminal/panes";
   import ChatView from "./routes/ChatView.svelte";
   import { goToSettings, watchSettingsHash } from "./lib/settings/pages";
   import { commitChatLayout, loadChatLayout } from "./lib/chatLayout";
@@ -40,6 +43,7 @@
     handoffTo,
     openSession,
     setTerminalInView,
+    setSessionBeside,
     runFixedPrompt,
     sendFromChat,
     sendPrompt,
@@ -128,6 +132,44 @@
     view = "chat";
     handoff = { start, n: (handoff?.n ?? 0) + 1 };
     await focusUi();
+  }
+
+  // F-065: the split. The focused pane is the active session (see lib/terminal/panes).
+  let split = $state.raw<Split | null>(loadSplit());
+  let ratio = $state(loadRatio());
+  $effect(() => saveSplit(split));
+  $effect(() => {
+    const other = split ? split.ids[split.focus === 0 ? 1 : 0] : null;
+    untrack(() => setSessionBeside(other));
+  });
+
+  function followSessions(loaded: boolean) {
+    if (!loaded || !split) return;
+    const next = reconcile(split, new Set(sessions.map((session) => session.id)), activeId);
+    split = next.split;
+    if (next.open) openSession(next.open);
+  }
+
+  async function showBeside(id: string) {
+    if (!sessions.some((session) => session.id === id)) return;
+    const next = beside(split, activeId, id);
+    if (!next && activeId === id) {
+      flash("Pick a different session to open beside this one.");
+      return;
+    }
+    if (next) split = next;
+    await showSession(id);
+  }
+
+  function focusPane(index: number) {
+    if (split) openSession(split.ids[index]);
+  }
+
+  async function closePane(index: number) {
+    if (!split) return;
+    const keep = split.ids[index === 0 ? 1 : 0];
+    split = null;
+    await showSession(keep);
   }
 
   async function showSession(id: string) {
@@ -224,6 +266,14 @@
     });
     void initShortcuts();
     const stopPalette = registerBuiltinCommands({ run, activate, openSettings: openSettingsAt });
+    const stopSplit = [
+      onBeside((id) => void showBeside(id)),
+      registerSplitCommands({
+        split: () => split,
+        beside: showBeside,
+        close: () => closePane(split?.focus === 0 ? 1 : 0),
+      }),
+    ];
     void initExtensions();
     void (async () => {
       await fetchAccountUsage(false);
@@ -238,6 +288,7 @@
       sessions = next.sessions;
       activeId = next.activeId;
       permissions = next.permissions;
+      followSessions(next.loaded);
     });
     const stopOrg = watchOrg(() => {
       orgItems = orgSnapshot().items;
@@ -251,6 +302,7 @@
       stopUsage();
       stopTalk();
       stopPalette();
+      stopSplit.forEach((stopOne) => stopOne());
     };
   });
 
@@ -549,11 +601,42 @@
 
   const nameOf = (session: Session) => orgItems.find((item) => item.id === session.id)?.customTitle ?? sessionName(session);
   const active = $derived(sessions.find((session) => session.id === activeId) ?? null);
-  // The header shows the same name as the sidebar row, including a local rename.
-  const activeName = $derived(active ? nameOf(active) : "");
+  // Both panes of a split, or just the active session.
+  const panes = $derived.by(() => {
+    const found = split?.ids.map((id) => sessions.find((session) => session.id === id));
+    return found?.every((session) => !!session) ? (found as Session[]) : [active];
+  });
 </script>
 
 <svelte:window onkeydown={onDomKey} />
+
+{#snippet terminalPane(shown: Session | null, focused: boolean, onclosepane: (() => void) | undefined)}
+  {#if TerminalView}
+    <!-- The header shows the same name as the sidebar row, including a local rename. -->
+    <TerminalView
+      session={shown}
+      name={shown ? nameOf(shown) : ""}
+      {focused}
+      {onclosepane}
+      permission={shown ? permissions[shown.id] ?? null : null}
+      asks={talk.asks.filter((ask) => ask.to.id === shown?.id)}
+      queued={shown ? talk.queued[shown.id] ?? 0 : 0}
+      held={shown ? talk.next.includes(shown.id) : false}
+      onsend={(text, fromChat) => (shown ? sendPrompt(shown.id, text, fromChat) : false)}
+      onsendchat={(text) => void sendToChat(text)}
+      onstop={() => shown && stopTurn(shown.id)}
+      onconfig={(configId, value) => shown && void setConfig(shown.id, configId, value)}
+      onend={() => shown && void endSession(shown.id)}
+      onanswer={(optionId) => shown && answerPermission(shown.id, optionId)}
+      oncwd={(cwd) => shown && setCwd(shown.id, cwd)}
+      onnew={(agent, folder) => { void newSession({ agent, folder }); }}
+      onhandoff={(agent) => { if (shown) void handToAgent(shown.id, agent); }}
+      onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
+      oncontinue={() => shown && void continueSession(shown.id)}
+      onresume={() => shown && openSession(shown.id)}
+    />
+  {/if}
+{/snippet}
 
 <div class="shell">
   <Sidebar
@@ -580,25 +663,14 @@
         <SettingsView onclose={() => (view = back)} onchat={() => (view = "chat")} />
       {/if}
     {:else if TerminalView}
-      <TerminalView
-        session={active}
-        name={activeName}
-        permission={active ? permissions[active.id] ?? null : null}
-        asks={talk.asks.filter((ask) => ask.to.id === active?.id)}
-        queued={active ? talk.queued[active.id] ?? 0 : 0}
-        held={active ? talk.next.includes(active.id) : false}
-        onsend={(text, fromChat) => (active ? sendPrompt(active.id, text, fromChat) : false)}
-        onsendchat={(text) => void sendToChat(text)}
-        onstop={() => active && stopTurn(active.id)}
-        onconfig={(configId, value) => active && void setConfig(active.id, configId, value)}
-        onend={() => active && void endSession(active.id)}
-        onanswer={(optionId) => active && answerPermission(active.id, optionId)}
-        oncwd={(cwd) => active && setCwd(active.id, cwd)}
-        onnew={(agent, folder) => { void newSession({ agent, folder }); }}
-        onhandoff={(agent) => { if (active) void handToAgent(active.id, agent); }}
-        onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
-        oncontinue={() => active && void continueSession(active.id)}
-        onresume={() => active && openSession(active.id)}
+      <TerminalPanes
+        sessions={panes}
+        focus={split?.focus ?? 0}
+        {ratio}
+        pane={terminalPane}
+        onfocuspane={focusPane}
+        onclosepane={(index) => void closePane(index)}
+        onratio={(value) => saveRatio((ratio = value))}
       />
     {/if}
       </div>

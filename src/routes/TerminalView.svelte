@@ -15,6 +15,8 @@
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
+  import PlanCard from "../components/PlanCard.svelte";
+  import { planProgress } from "../lib/terminal/plan";
   import SessionControls from "../components/SessionControls.svelte";
   import { byCategory, nextValue, type ConfigValue } from "../lib/terminal/config";
   import SessionStatus from "../components/SessionStatus.svelte";
@@ -46,6 +48,8 @@
     onsendchat,
     onconfig = () => {},
     onhandoff = () => {},
+    focused = true,
+    onclosepane,
   }: {
     session: Session | null;
     name?: string;
@@ -70,7 +74,18 @@
     onsendchat?: (text: string) => void;
     /** F-056: change one of the agent's settings. */
     onconfig?: (configId: string, value: ConfigValue) => void;
+    /** F-065: false for the pane of a split that does not have focus. */
+    focused?: boolean;
+    /** F-065: set in a split, where each pane can be closed. */
+    onclosepane?: () => void;
   } = $props();
+
+  const progress = $derived(planProgress(session?.blocks ?? []));
+
+  function showPlan() {
+    const cards = scroller?.querySelectorAll("[data-plan]");
+    cards?.[cards.length - 1]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 
   const config = $derived(session?.config ?? []);
   const live = $derived(session?.phase === "ready" || session?.phase === "busy");
@@ -238,8 +253,9 @@
       </div>
     </div>
   {:else}
-    <header class="bar">
-      <h1 title={name}>{name}</h1>
+    <!-- F-065: half the width in a split, so the folder moves to the title's tooltip. -->
+    <header class="bar" class:compact={!!onclosepane}>
+      <h1 title={onclosepane ? `${name}\n${session.cwd}` : name}>{name}</h1>
       <AgentSwitcher
         {agentId}
         running={!!session.procId}
@@ -261,7 +277,13 @@
         <p class="cwd">{session.cwd}</p>
       {/if}
       <SessionMenu id={session.id} />
+      {#if progress}
+        <button type="button" class="pill" onclick={showPlan} title="Show the plan">Plan {progress.done}/{progress.total}</button>
+      {/if}
       <button class="ghost" onclick={onend} disabled={session.phase === "ended"}>End</button>
+      {#if onclosepane}
+        <button type="button" class="ghost close" onclick={onclosepane} aria-label="Close pane" title="Close pane"><Icon name="close" size={14} /></button>
+      {/if}
     </header>
     <div class="scroll" bind:this={scroller}>
       <div class="col" class:empty>
@@ -294,10 +316,7 @@
               </details>
             {/if}
           {:else if block.kind === "plan"}
-            <article class="tool">
-              <header>Plan</header>
-              <pre>{block.text}</pre>
-            </article>
+            <PlanCard entries={block.entries} text={block.text} />
           {:else if block.kind === "peer"}
             <div class="peer" data-dir={block.dir}>
               <span class="chip">
@@ -354,7 +373,7 @@
         {/if}
         {#if permission}
           {#key `${session.id}:${permission.rpcId}`}
-            <ApprovalCard {permission} cwd={session.cwd} {onanswer} />
+            <ApprovalCard {permission} cwd={session.cwd} keys={focused} {onanswer} />
           {/key}
         {/if}
       </div>
@@ -372,7 +391,7 @@
     </div>
     <form class="dock" class:island={empty} class:chips={config.length > 0} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
-        id="gd-terminal-composer"
+        id={focused ? "gd-terminal-composer" : undefined}
         bind:this={box}
         {rows}
         placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : jumping ? "Your prompt goes ahead of the queued messages" : "Send a prompt"}
@@ -433,6 +452,20 @@
     flex: none; display: flex; align-items: center; gap: 12px;
     padding: 10px 16px; border-bottom: 1px solid var(--border);
   }
+  .compact { flex-wrap: wrap; gap: 8px; padding-inline: 12px; }
+  .compact h1 { flex: 1 1 0; min-width: 48px; }
+  .compact p.cwd { display: none; }
+  .compact input.cwd { flex-basis: 40px; }
+  /* The mark alone; the sidebar and the card carry the words. */
+  .compact :global(.session-status) { font-size: 0; gap: 0; }
+  .pill {
+    flex: none; padding: 3px 10px; cursor: pointer; white-space: nowrap;
+    background: transparent; color: var(--ink-secondary); border: 1px solid var(--border); border-radius: 13px;
+    font: inherit; font-size: 12px; line-height: 16px;
+  }
+  .pill:hover { color: var(--ink); border-color: var(--border-strong); }
+  .pill:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+  .close { display: grid; place-items: center; padding: 8px; }
   .bar h1 {
     margin: 0; font-size: 14px; font-weight: 525; line-height: 20px;
     max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -497,15 +530,6 @@
   .tool {
     margin: 0 0 12px; padding: 10px 12px;
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-control);
-  }
-  .tool header {
-    display: flex; justify-content: space-between; gap: 8px;
-    font-size: 13px; font-weight: 650; line-height: 16px; color: var(--ink-secondary);
-  }
-  .tool pre {
-    margin: 8px 0 0; white-space: pre-wrap; word-break: break-word;
-    font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--ink);
-    max-height: 240px; overflow: auto;
   }
   .ask { border-color: var(--border-strong); }
   .primary, .ghost, .send {

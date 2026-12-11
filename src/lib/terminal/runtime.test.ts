@@ -603,3 +603,27 @@ describe("session status", () => {
     stop();
   });
 });
+
+// F-065: the pane without focus is on screen too.
+describe("split panes", () => {
+  it("does not mark a turn done in the other pane, and clears a mark when it is shown there", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    const unseen = () => rt.snapshot().sessions.find((session) => session.id === id)!.unseen ?? false;
+    await rt.newSession();
+    const turn = () => {
+      state(id, "busy");
+      state(id, "ready", { stopReason: "end_turn" });
+    };
+    rt.setTerminalInView(true);
+    turn();
+    expect(unseen()).toBe(true);
+    rt.setSessionBeside(id);
+    expect(unseen()).toBe(false);
+    turn();
+    expect(unseen()).toBe(false);
+    rt.setSessionBeside(null);
+    turn();
+    expect(unseen()).toBe(true);
+  });
+});
