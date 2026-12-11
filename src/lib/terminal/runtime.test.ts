@@ -174,7 +174,20 @@ async function onePrompt(): Promise<Runtime> {
   return rt;
 }
 
+// A "restarted" window leaves the old module's save timer armed. Cancel it, or it
+// writes its stale list over a later test's store.
+const armed: number[] = [];
+if (typeof window !== "undefined") {
+  const arm = window.setTimeout.bind(window);
+  window.setTimeout = ((handler: TimerHandler, ms?: number) => {
+    const timer = arm(handler, ms);
+    if (ms === 500) armed.push(timer);
+    return timer;
+  }) as typeof window.setTimeout;
+}
+
 beforeEach(() => {
+  for (const timer of armed.splice(0)) window.clearTimeout(timer);
   Object.assign(shell, {
     store: '{"version":1,"sessions":[]}',
     storeBroken: false,
