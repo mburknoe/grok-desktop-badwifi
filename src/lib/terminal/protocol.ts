@@ -21,6 +21,8 @@
  * Nothing here reads credentials. Text that mentions an auth file or a token is replaced.
  */
 
+import { diffTexts, type Diff } from "./diff.ts";
+
 export const LOGIN_HINT = "run `grok login` in a terminal";
 
 export interface UsageSnapshot {
@@ -58,6 +60,10 @@ export interface PermissionOption {
   optionId: string;
   name: string;
   kind: string;
+  /** F-059: how long the agent says an "always" rule lasts. */
+  lifetime?: "session" | "longer";
+  /** F-059: the agent's own description of what the option allows. */
+  hint?: string;
 }
 
 export interface PermissionAsk {
@@ -65,6 +71,21 @@ export interface PermissionAsk {
   title: string;
   detail: string;
   options: PermissionOption[];
+  // F-059: what the request's toolCall carries. Each is absent when the agent sent nothing.
+  kind?: string;
+  paths?: string[];
+  diffs?: PermissionDiff[];
+  command?: string;
+  cwd?: string;
+  notes?: string[];
+}
+
+export interface PermissionDiff {
+  path: string;
+  /** Already scrubbed. */
+  diff: Diff;
+  /** Line the compared text starts at; null when it is a snippet and the agent gave no line. */
+  startLine: number | null;
 }
 
 export interface ReduceResult {
@@ -207,6 +228,86 @@ export function errorMessage(error: unknown): string {
   return "something went wrong";
 }
 
+/**
+ * Scrub a diff line by line, so unchanged secrets do not hide the rest of it.
+ * A match that only shows across lines, or a sensitive file, hides every line.
+ */
+export function redactDiff(diff: Diff, path = ""): Diff {
+  const whole = diff.lines.map((line) => line.text).join("\n");
+  let lines = diff.lines.map((line) => ({ ...line, text: scrub(line.text) }));
+  const left = lines.map((line) => line.text).join("\n");
+  if (scrub(path) !== path || (scrub(whole) !== whole && scrub(left) !== left)) {
+    lines = lines.map((line) => ({ ...line, text: "[redacted]" }));
+  }
+  return { ...diff, lines };
+}
+
+/** "Always" options may say how long their rule lasts (claude-agent-acp `_meta.permission`). */
+function optionScope(option: Record<string, unknown>): Pick<PermissionOption, "lifetime" | "hint"> {
+  const changes = obj(obj(option._meta)?.permission)?.changes;
+  if (!Array.isArray(changes) || changes.length === 0) return {};
+  const session = changes.every((change) => obj(obj(change)?.lifetime)?.scope === "session");
+  const hint = changes
+    .map((change) => obj(change)?.description)
+    .filter((text): text is string => typeof text === "string")
+    .join("; ");
+  return { lifetime: session ? "session" : "longer", ...(hint ? { hint: cap(scrub(hint)) } : {}) };
+}
+
+function toolRequest(tool: Record<string, unknown> | null): Partial<PermissionAsk> {
+  if (!tool) return {};
+  const out: Partial<PermissionAsk> = {};
+  const kind = typeof tool.kind === "string" ? tool.kind : "";
+  if (kind) out.kind = kind;
+  const input = obj(tool.rawInput);
+
+  const lines = new Map<string, number>();
+  const paths: string[] = [];
+  for (const location of Array.isArray(tool.locations) ? tool.locations : []) {
+    const record = obj(location);
+    if (!record || typeof record.path !== "string") continue;
+    const line = num(record.line);
+    if (line !== null && line >= 1) lines.set(record.path, Math.floor(line));
+    if (!paths.includes(scrub(record.path))) paths.push(scrub(record.path));
+  }
+  if (paths.length) out.paths = paths;
+
+  // Edit tools that send old and new strings compare a snippet, not the file.
+  const snippet = !!input && ("old_string" in input || "oldString" in input || "edits" in input);
+  const diffs: PermissionDiff[] = [];
+  const notes: string[] = [];
+  for (const part of Array.isArray(tool.content) ? tool.content : []) {
+    const record = obj(part);
+    if (!record) continue;
+    if (record.type === "diff") {
+      if (typeof record.path !== "string" || typeof record.newText !== "string") continue;
+      const oldText = typeof record.oldText === "string" ? record.oldText : null;
+      diffs.push({
+        path: scrub(record.path),
+        diff: redactDiff(diffTexts(oldText, record.newText), record.path),
+        startLine: snippet ? (lines.get(record.path) ?? null) : 1,
+      });
+    } else if (record.type === "content") {
+      const text = contentText(record.content);
+      if (text) notes.push(cap(text));
+    }
+  }
+  if (input?.replace_all === true) notes.push("Replaces every occurrence in the file.");
+  if (diffs.length) out.diffs = diffs;
+  if (notes.length) out.notes = notes;
+
+  if (input && (kind === "execute" || kind === "")) {
+    const raw = input.command;
+    const command = Array.isArray(raw) && raw.every((arg) => typeof arg === "string") ? raw.join(" ") : raw;
+    if (typeof command === "string" && command) {
+      out.command = cap(scrub(command));
+      const cwd = input.cwd ?? input.workdir ?? input.working_directory;
+      if (typeof cwd === "string" && cwd) out.cwd = scrub(cwd);
+    }
+  }
+  return out;
+}
+
 export function permissionFromRequest(message: unknown): PermissionAsk | null {
   const root = obj(message);
   const params = root && obj(root.params);
@@ -222,6 +323,7 @@ export function permissionFromRequest(message: unknown): PermissionAsk | null {
       optionId: record.optionId,
       name: record.name,
       kind: typeof record.kind === "string" ? record.kind : "",
+      ...optionScope(record),
     });
   }
   if (parsed.length === 0) return null;
@@ -230,6 +332,7 @@ export function permissionFromRequest(message: unknown): PermissionAsk | null {
     title: scrub(String(tool?.title ?? tool?.name ?? "Permission")),
     detail: summarizeInput(tool?.rawInput),
     options: parsed,
+    ...toolRequest(tool),
   };
 }
 
