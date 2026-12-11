@@ -7,6 +7,8 @@
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
+  import SessionControls from "../components/SessionControls.svelte";
+  import { byCategory, nextValue, type ConfigValue } from "../lib/terminal/config";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { CHAT_LABEL } from "../lib/handoff";
@@ -32,6 +34,7 @@
     onresume = () => {},
     onagentsettings = () => {},
     onsendchat,
+    onconfig = () => {},
   }: {
     session: Session | null;
     name?: string;
@@ -53,7 +56,12 @@
     onresume?: () => void;
     /** "Send to Chat": only ever from a click on a message or a selection. */
     onsendchat?: (text: string) => void;
+    /** F-056: change one of the agent's settings. */
+    onconfig?: (configId: string, value: ConfigValue) => void;
   } = $props();
+
+  const config = $derived(session?.config ?? []);
+  const live = $derived(session?.phase === "ready" || session?.phase === "busy");
 
   const draft = $derived(session ? draftOf(session.id) : { text: "", fromChat: false });
   // The box has no auto-grow; show enough of a longer draft to review it.
@@ -124,6 +132,16 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    // F-056: Shift+Tab steps through the agent's modes, when it has them.
+    if (e.key === "Tab" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && live) {
+      const mode = byCategory(config, "mode");
+      const next = mode && nextValue(mode);
+      if (mode && next !== null) {
+        e.preventDefault();
+        onconfig(mode.id, next);
+        return;
+      }
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void submit();
@@ -286,7 +304,7 @@
         <span class="chip"><Icon name="chat" size={12} />{CHAT_LABEL}</span>
       {/if}
     </div>
-    <form class="dock" class:island={empty} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form class="dock" class:island={empty} class:chips={config.length > 0} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
         id="gd-terminal-composer"
         {rows}
@@ -295,6 +313,9 @@
         disabled={locked}
         onkeydown={onKey}
       ></textarea>
+      {#if config.length > 0}
+        <SessionControls options={config} disabled={!live} onset={onconfig} />
+      {/if}
       {#if session.phase === "busy"}
         <button type="button" class="send" onclick={onstop} aria-label="Stop" title="Stop">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" /></svg>
@@ -417,6 +438,9 @@
     font: inherit; font-size: 15px; line-height: 24px;
   }
   textarea:focus { outline: none; }
+  /* F-056: with chips, the text takes its own line above them and the send button. */
+  .dock.chips { flex-wrap: wrap; }
+  .dock.chips textarea { flex-basis: 100%; }
   .dock:focus-within { border-color: var(--border-strong); }
   textarea::placeholder { color: var(--ink-tertiary); }
   textarea:disabled { color: var(--ink-tertiary); }

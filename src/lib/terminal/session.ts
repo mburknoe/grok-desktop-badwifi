@@ -1,5 +1,6 @@
 // Saved Terminal sessions: shape, naming, and the on-disk round trip.
 // Pure data (no Tauri, no DOM). A bad entry is skipped, never thrown.
+import type { ConfigOption } from "./config";
 import type { Block, UsageSnapshot } from "./protocol";
 
 export type Phase = "draft" | "saved" | "starting" | "ready" | "busy" | "ended" | "readonly" | "error";
@@ -23,6 +24,8 @@ export interface Session {
   scheduled: boolean;
   /** The user asked for this session, so it is kept until deleted, even if empty. */
   userCreated: boolean;
+  /** F-056: what the agent offers. Rebuilt from the log, never saved. */
+  config?: ConfigOption[];
 }
 
 /** Stored title of a session nobody has named yet. Never shown in the list. */
@@ -179,6 +182,6 @@ export function parseSessions(
 
 /** The file body: metadata only. Transcripts live in the hub's event log. */
 export function serializeSessions(sessions: readonly Session[], activeId: string | null): string {
-  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, ...meta }) => ({ ...meta, procId: null }));
+  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, config: _config, ...meta }) => ({ ...meta, procId: null }));
   return JSON.stringify({ version: 1, activeId, sessions: rows });
 }

@@ -5,11 +5,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { GROK, agentName, refreshAgents, signInHint } from "../agents";
 import { initOrg, keepsTerminal } from "../org/runtime";
+import type { ConfigValue } from "./config";
 import { applyTranscript, type HubEvent, type Replay } from "./events";
 import {
   authHint,
   errorMessage,
   permissionFromRequest,
+  scrub,
   type Block,
   type PermissionAsk,
   type UsageSnapshot,
@@ -471,6 +473,16 @@ export function answerPermission(id: string, optionId: string): void {
   clearPermission(id);
   emit();
   void command("permission_answer", { session: id, requestId: ask.rpcId, optionId });
+}
+
+/** F-056: change a setting. The chips follow what the agent answers, not the click. */
+export async function setConfig(id: string, configId: string, value: ConfigValue): Promise<void> {
+  if (!get(id)) return;
+  try {
+    await invoke("session_set_config", { session: id, configId, value });
+  } catch (error) {
+    patch(id, { note: `That setting was not changed: ${scrub(errorMessage(error))}` });
+  }
 }
 
 export function stopTurn(id: string): void {

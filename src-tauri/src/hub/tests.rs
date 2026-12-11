@@ -23,6 +23,10 @@ struct Script {
     routed: Vec<(String, Value)>,
     open_error: Option<String>,
     secrets: Vec<String>,
+    /// F-056: extra fields of the `session/new` and `session/load` results.
+    session_fields: Value,
+    /// The `result` of `session/set_*`.
+    set_result: Value,
     opened: Vec<(String, String)>,
     closed: Vec<String>,
     sent: Vec<Value>,
@@ -41,6 +45,13 @@ impl Fake {
     fn prompt_of(&self, proc_id: &str) -> Option<Value> {
         let script = self.script();
         script.routed.iter().rev().find(|(p, m)| p == proc_id && m["method"] == "session/prompt").map(|(_, m)| m.clone())
+    }
+
+    fn add_session_fields(&self, result: &mut Value) {
+        let fields = self.script().session_fields.clone();
+        if let (Some(result), Value::Object(fields)) = (result.as_object_mut(), fields) {
+            result.extend(fields);
+        }
     }
 
     fn methods(&self) -> Vec<String> {
@@ -107,11 +118,21 @@ impl Procs for Fake {
                                                                        "mcpCapabilities": self.script().mcp.clone() },
                                                 "authMethods": [{ "name": "Log in" }] })),
             Some("session/new") if auth_fails => refuse(-32000, "Authentication required"),
-            Some("session/new") => reply(json!({ "sessionId": format!("acp-{proc_id}") })),
+            Some("session/new") => {
+                let mut result = json!({ "sessionId": format!("acp-{proc_id}") });
+                self.add_session_fields(&mut result);
+                reply(result)
+            }
+            Some("session/set_config_option" | "session/set_mode" | "session/set_model") => {
+                let result = self.script().set_result.clone();
+                reply(if result.is_null() { json!({}) } else { result })
+            }
             Some("session/load") if load_fails => refuse(-32603, "gone"),
             Some("session/load") => {
                 chunk("agent_message_chunk", "replayed answer");
-                reply(json!({}));
+                let mut result = json!({});
+                self.add_session_fields(&mut result);
+                reply(result);
             }
             Some("session/prompt") if asks => self.say(
                 proc_id,
@@ -194,6 +215,7 @@ fn one_turn(hub: &Hub, cwd: &str) -> String {
     id
 }
 
+mod config;
 mod talk;
 
 #[test]
