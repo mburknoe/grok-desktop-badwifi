@@ -586,3 +586,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 10).
 - **Architect**: Task: `tasks/F-065.md` (branch `f065-plan-split`, Devboard #66). Wave 2. Mockups 02, 04.
 - **Updated**: 2026-12-10
+
+## F-066 Sidebar keys: Up/Down after Esc
+- **Status**: todo
+- **Owner**: claude-f066
+- **Desc**: After Esc puts focus in the sidebar, Up and Down move a visible highlight between chats and Enter opens one, from Chat, Terminal and Settings.
+- **Human**: Mike, 2026-12-10: "esc does focus the sidebar but down/up arrow is not highlighting new chats/allowing navigation."
+- **Architect**: Task: `tasks/F-066.md` (branch `f066-sidebar-keys`, Devboard #68, bug). Seen on Windows alpha.5.
+- **Updated**: 2026-12-11
