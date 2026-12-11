@@ -514,11 +514,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-057 Session status and attention
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f057
 - **Desc**: Every Terminal session shows whether it is working, needs input, done (not yet seen) or has an error, in the sidebar Terminal list and the session header. Sessions that need you sort to the top.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 3).
-- **Architect**: Task: `tasks/F-057.md` (branch `f057-session-status`, Devboard #58). Wave 2: starts after F-055 (sidebar) is merged, since it touches the sidebar list. Mockups 01, 02.
+- **Architect**: Task: `tasks/F-057.md` (branch `f057-session-status`, Devboard #58). Wave 2: starts after F-055 (sidebar) is merged, since it touches the sidebar list. Mockups 01, 02. Merged Dec 11 (CI run 48728375663, Linux+Windows green). Sidebar and header status marks, attention sorting. Checked with a fake agent; Windows not tried.
 - **Worker**: Done on `f057-session-status`; checked with a fake agent in a throwaway profile. Report in `tasks/F-057.md`.
 - **Updated**: 2026-12-11
 
