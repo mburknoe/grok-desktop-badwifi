@@ -30,6 +30,14 @@
   let box = $state<HTMLInputElement>();
   const recent = loadRecent();
 
+  // The list appearing under a resting pointer must not move the selection.
+  let pointer = "";
+  function hover(event: MouseEvent, at: number) {
+    const now = `${event.screenX},${event.screenY}`;
+    if (pointer && pointer !== now) picked = at;
+    pointer = now;
+  }
+
   const sections = $derived(rankCommands(commands, query, recent));
   const flat = $derived(sections.flatMap((section) => section.hits));
   const current = $derived(Math.min(picked, flat.length - 1));
@@ -147,7 +155,7 @@
                 role="option"
                 tabindex="-1"
                 aria-selected={at === current}
-                onmousemove={() => (picked = at)}
+                onmousemove={(e) => hover(e, at)}
                 onclick={() => void run(hit.command)}
               >
                 <Icon name={(hit.command.icon ?? "keys") as IconName} size={15} />
@@ -196,7 +204,8 @@
   .list { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; }
   .group { padding: 8px 10px 4px; font-size: 12px; font-weight: 650; line-height: 16px; color: var(--ink-tertiary); }
   .item { display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-radius: var(--radius-control); cursor: pointer; color: var(--ink-secondary); }
-  .item[aria-selected="true"] { background: var(--pane); color: var(--ink); }
+  /* A tint of ink: --pane equals --elevated in the light themes. */
+  .item[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
   .text { flex: 1; min-width: 0; display: grid; }
   .title, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title { font-size: 14px; line-height: 20px; color: var(--ink); }

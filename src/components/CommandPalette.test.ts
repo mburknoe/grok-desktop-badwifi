@@ -61,6 +61,16 @@ describe("CommandPalette", () => {
     expect(ran).toHaveBeenCalledWith("a1");
   });
 
+  it("ignores a resting pointer, and follows a moving one", async () => {
+    const p = await open();
+    const last = [...p.container.querySelectorAll(".item")].at(-1)!;
+    await fireEvent.mouseMove(last, { screenX: 5, screenY: 5 });
+    await fireEvent.mouseMove(last, { screenX: 5, screenY: 5 });
+    expect(p.selected()).toBe("Switch to “Alpha”");
+    await fireEvent.mouseMove(last, { screenX: 6, screenY: 5 });
+    expect(p.selected()).toBe("Zoom out");
+  });
+
   it("filters, marks the match, runs it and remembers it", async () => {
     const p = await open();
     await fireEvent.input(p.box, { target: { value: "zoom o" } });
