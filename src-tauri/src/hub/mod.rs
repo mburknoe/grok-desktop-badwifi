@@ -343,6 +343,11 @@ impl Hub {
         }
     }
 
+    /// F-060: the folder file reviews are held to.
+    pub fn cwd_of(&self, id: &str) -> Option<String> {
+        self.lock().sessions.get(id).map(|e| e.cwd.clone())
+    }
+
     /// Resume a saved session with `session/load`, or, with `fresh`, start a new
     /// agent session under the same id.
     pub fn open(&self, id: &str, fresh: bool) {

@@ -6,6 +6,12 @@
   import HandoffChip from "../components/HandoffChip.svelte";
   import AskPrompt from "../components/AskPrompt.svelte";
   import AppMark from "../components/AppMark.svelte";
+  import ChangesSummary from "../components/ChangesSummary.svelte";
+  import ReviewPane from "../components/ReviewPane.svelte";
+  import SidePanel from "../components/SidePanel.svelte";
+  import { collectChanges, turnSummaries } from "../lib/terminal/changes";
+  import { closeReview, openReview, review } from "../lib/terminal/review.svelte";
+  import { registerCommands } from "../lib/palette";
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
@@ -127,6 +133,27 @@
     });
   });
 
+  // F-060: what the session changed, per turn and in all.
+  const summaries = $derived(session ? turnSummaries(session.blocks, session.cwd) : new Map());
+  const changed = $derived(session && review.open ? collectChanges(session.blocks, session.cwd) : []);
+  const lastKey = $derived(session?.blocks[session.blocks.length - 1]?.key);
+  onMount(() =>
+    registerCommands("review", () =>
+      !session
+        ? []
+        : [
+            {
+              id: "review:toggle",
+              group: "This session",
+              icon: "page",
+              title: review.open ? "Close the changes panel" : "Review changes",
+              keywords: "diff files revert side panel",
+              run: () => (review.open ? closeReview() : openReview()),
+            },
+          ],
+    ),
+  );
+
   async function submit() {
     const text = draft.text.trim();
     if (!session || !text || locked) return;
@@ -143,6 +170,13 @@
 
   function onKey(e: KeyboardEvent) {
     if (popup?.handleKey(e)) return;
+    // F-060: Esc closes the side panel before it does anything else.
+    if (e.key === "Escape" && !e.shiftKey && review.open) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeReview();
+      return;
+    }
     // F-056: Shift+Tab steps through the agent's modes, when it has them.
     if (e.key === "Tab" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && live) {
       const mode = byCategory(config, "mode");
@@ -162,6 +196,7 @@
 
 <svelte:document onselectionchange={onSelection} />
 
+<div class="frame">
 <section class="term">
   {#if !session}
     <div class="scroll" bind:this={scroller}>
@@ -281,6 +316,14 @@
           {:else}
             <p class="status">{block.text}</p>
           {/if}
+          {@const summary = summaries.get(block.key)}
+          {#if summary}
+            <ChangesSummary
+              {summary}
+              running={session.phase === "busy" && block.key === lastKey}
+              onreview={() => openReview(summary.paths[0])}
+            />
+          {/if}
         {/each}
         {#if session.handoffTo}<HandoffChip id={session.handoffTo} dir="to" />{/if}
         {#if session.note}
@@ -362,6 +405,20 @@
     </form>
   {/if}
 </section>
+{#if session && review.open}
+  <SidePanel tabs={[{ id: "changes", label: "Changes", count: changed.length }]} active="changes" onclose={closeReview}>
+    {#key session.id}
+      <ReviewPane
+        session={session.id}
+        files={changed}
+        busy={session.phase === "busy" || session.phase === "starting"}
+        canSend={!locked}
+        onsend={(text) => onsend(text)}
+      />
+    {/key}
+  </SidePanel>
+{/if}
+</div>
 
 {#snippet toChat(text: string)}
   {#if onsendchat && text.trim()}
@@ -370,7 +427,8 @@
 {/snippet}
 
 <style>
-  .term { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); }
+  .frame { flex: 1; min-height: 0; display: flex; }
+  .term { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); }
   .bar {
     flex: none; display: flex; align-items: center; gap: 12px;
     padding: 10px 16px; border-bottom: 1px solid var(--border);

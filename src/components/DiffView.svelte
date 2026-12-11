@@ -7,6 +7,9 @@
     diff         or pass a precomputed (already scrubbed) Diff from lib/terminal/diff.ts
     startLine    first line number of both sides; null hides numbers (a snippet of unknown position)
     hunkActions  optional snippet(hunk, index) drawn at the right of each hunk header
+    online       optional: makes each line's number a button (F-060 line comments)
+    below        optional snippet(line) drawn under a line
+    fill         no height cap or inner scroll; the parent scrolls
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -22,6 +25,9 @@
     diff,
     startLine = 1,
     hunkActions,
+    online,
+    below,
+    fill = false,
   }: {
     path: string;
     oldText?: string | null;
@@ -29,6 +35,9 @@
     diff?: Diff;
     startLine?: number | null;
     hunkActions?: Snippet<[Hunk, number]>;
+    online?: (line: DiffLine) => void;
+    below?: Snippet<[DiffLine]>;
+    fill?: boolean;
   } = $props();
 
   const CAP = 200;
@@ -68,7 +77,7 @@
     <span class="path">{path}</span>
     <span class="count"><span class="plus">+{source.added}</span> <span class="minus">−{source.removed}</span></span>
   </div>
-  <div class="body">
+  <div class="body" class:fill>
     {#each shown as row, i (i)}
       {#if row.type === "head"}
         {#if numbered || hunkActions}
@@ -83,10 +92,18 @@
         </button>
       {:else}
         <div class="line" data-t={row.line.type}>
-          {#if numbered}<span class="no">{row.line.new ?? row.line.old}</span>{/if}
+          {#if numbered && online}
+            <button type="button" class="no" aria-label={`Comment on line ${row.line.new ?? row.line.old}`} onclick={() => online(row.line)}>{row.line.new ?? row.line.old}</button>
+          {:else if numbered}<span class="no">{row.line.new ?? row.line.old}</span>{/if}
           <span class="sign">{sign[row.line.type]}</span>
-          <span class="text">{row.line.text}</span>
+          {#if online}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the number is the keyboard way in) -->
+            <span class="text pick" onclick={() => window.getSelection()?.isCollapsed !== false && online(row.line)}>{row.line.text}</span>
+          {:else}
+            <span class="text">{row.line.text}</span>
+          {/if}
         </div>
+        {@render below?.(row.line)}
       {/if}
     {/each}
     {#if rows.length === 0}
@@ -116,6 +133,11 @@
   .plus { color: var(--success); }
   .minus { color: var(--danger); }
   .body { max-height: 320px; overflow: auto; }
+  .body.fill { max-height: none; }
+  button.no { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+  button.no:hover { color: var(--ink); }
+  button.no:focus-visible { outline: 2px solid var(--border-strong); }
+  .pick { cursor: pointer; }
   .head { color: var(--ink-tertiary); background: var(--pane); }
   .line { display: flex; gap: 8px; padding: 0 10px; }
   .line[data-t="add"] { background: color-mix(in srgb, var(--success) 14%, transparent); }

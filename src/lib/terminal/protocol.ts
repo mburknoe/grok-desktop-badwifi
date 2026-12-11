@@ -21,6 +21,7 @@
  * Nothing here reads credentials. Text that mentions an auth file or a token is replaced.
  */
 
+import { editsFrom, touchedFrom, type ToolEdit } from "./changes.ts";
 import { diffTexts, type Diff } from "./diff.ts";
 import { changesFrom, type FileChange } from "./toolChanges.ts";
 
@@ -50,6 +51,9 @@ export interface ToolCard {
   output: string;
   /** F-064: files the call's diffs touched. Absent when it sent none. */
   changes?: FileChange[];
+  /** F-060: the diffs themselves, and files an edit tool names. Absent when none. */
+  edits?: ToolEdit[];
+  touched?: string[];
 }
 
 export type Block =
@@ -378,6 +382,8 @@ function upsertTool(blocks: Block[], tool: ToolCard, keys: { n: number }, merge:
         detail: tool.detail || current.tool.detail,
         output: tool.output || current.tool.output,
         ...(tool.changes || current.tool.changes ? { changes: tool.changes ?? current.tool.changes } : {}),
+        ...(tool.edits || current.tool.edits ? { edits: tool.edits ?? current.tool.edits } : {}),
+        ...(tool.touched || current.tool.touched ? { touched: tool.touched ?? current.tool.touched } : {}),
       }
     : tool;
   const copy = blocks.slice();
@@ -424,6 +430,12 @@ export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number
     };
     const changes = changesFrom(record.content);
     if (changes.length) tool.changes = changes;
+    const edits = editsFrom(record.content);
+    if (edits.length) tool.edits = edits;
+    // An update may leave out the kind its first call had.
+    const known = blocks.find((block) => block.kind === "tool" && block.tool.id === id);
+    const touched = touchedFrom(tool.kind || (known?.kind === "tool" ? known.tool.kind : ""), record.locations);
+    if (touched.length) tool.touched = touched;
     return {
       blocks: upsertTool(blocks, tool, keys, record.sessionUpdate === "tool_call_update"),
       title: null,

@@ -17,6 +17,7 @@ mod nav;
 mod notify;
 mod org;
 mod pace;
+mod review;
 mod schedule;
 mod shortcuts;
 mod terminal;
@@ -95,6 +96,9 @@ pub fn run() {
             agents::agents_open_docs,
             git_branch::git_branch,
             file_index::file_index,
+            review::review_read,
+            review::review_write,
+            review::review_git_restore,
             commands::app_open_repo,
             commands::chat_apply_layout,
             commands::chat_apply_theme,

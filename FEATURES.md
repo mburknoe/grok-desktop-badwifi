@@ -540,12 +540,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-060 Changes review pane
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f060
 - **Desc**: Each agent turn shows "N files +x −y". A side panel lists the changed files with diffs; you can keep or revert a file or hunk and leave line comments that go back to the agent as one prompt.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 6).
 - **Architect**: Task: `tasks/F-060.md` (branch `f060-review-pane`, Devboard #61). Wave 2, needs F-059's diff view. Mockup 04.
-- **Updated**: 2026-12-10
+  Worker: summary line, Changes panel, revert file and hunk, line comments done; no Split view. Not tried with a real agent or on Windows.
+- **Updated**: 2026-12-11
 
 ## F-061 Command palette
 - **Status**: done
