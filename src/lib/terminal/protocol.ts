@@ -40,6 +40,8 @@ export interface UsageSnapshot {
   /** Context window size, when a usage_update says so. */
   size: number | null;
   updatedAt: string;
+  /** F-063: the session's cost so far, as a usage_update states it. Absent when it did not. */
+  cost?: { amount: number; currency: string };
 }
 
 export interface ToolCard {
@@ -178,6 +180,13 @@ export function summarizeInput(raw: unknown): string {
   }
 }
 
+function costFrom(value: unknown): { amount: number; currency: string } | null {
+  const record = obj(value);
+  const amount = record ? num(record.amount) : null;
+  const currency = record?.currency;
+  return amount !== null && amount >= 0 && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null;
+}
+
 export function usageFromFields(source: Record<string, unknown>): UsageSnapshot | null {
   const inputTokens = firstNum(source, ["inputTokens", "input_tokens"]);
   const outputTokens = firstNum(source, ["outputTokens", "output_tokens"]);
@@ -187,7 +196,8 @@ export function usageFromFields(source: Record<string, unknown>): UsageSnapshot 
   const costUsdTicks = firstNum(source, ["costUsdTicks", "cost_usd_ticks"]);
   const used = firstNum(source, ["used"]);
   const size = firstNum(source, ["size"]);
-  if ([inputTokens, outputTokens, totalTokens, cachedReadTokens, reasoningTokens, costUsdTicks, used, size].every((v) => v === null)) {
+  const cost = costFrom(source.cost);
+  if (!cost && [inputTokens, outputTokens, totalTokens, cachedReadTokens, reasoningTokens, costUsdTicks, used, size].every((v) => v === null)) {
     return null;
   }
   return {
@@ -200,6 +210,7 @@ export function usageFromFields(source: Record<string, unknown>): UsageSnapshot 
     used,
     size,
     updatedAt: new Date().toISOString(),
+    ...(cost ? { cost } : {}),
   };
 }
 
@@ -434,6 +445,33 @@ function currentPlan(blocks: Block[]): number {
   return -1;
 }
 
+/**
+ * F-063: ACP `compaction_update` as one status line per compaction, rewritten as it
+ * moves on. A status this client does not know changes nothing.
+ */
+function compaction(blocks: Block[], update: Record<string, unknown>): Block[] {
+  const id = typeof update.compactionId === "string" ? update.compactionId.slice(0, 80) : "";
+  const why = typeof update.error === "string" ? cap(scrub(update.error.trim())) : "";
+  const lines: Record<string, string> = {
+    in_progress: "Compacting the context…",
+    completed: "Context compacted.",
+    failed: why ? `Compaction failed: ${why}` : "Compaction failed.",
+    cancelled: "Compaction was cancelled.",
+  };
+  const status = String(update.status);
+  if (!id || !Object.hasOwn(lines, status)) return blocks;
+  const key = `compaction:${id}`;
+  const block: Block = { key, kind: "status", text: lines[status] };
+  // A continued agent session may use the same id again; its line is its own.
+  let index = blocks.length - 1;
+  while (index >= 0 && blocks[index].key !== key) index -= 1;
+  if (index === -1) return [...blocks, block];
+  if (blocks.slice(index).some((other) => other.key.startsWith("cont"))) return [...blocks, { ...block, key: `${key}:${blocks.length}` }];
+  const copy = blocks.slice();
+  copy[index] = block;
+  return copy;
+}
+
 /** Apply one session/update payload. `keys.n` allocates stable block ids. */
 export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number }): ReduceResult {
   const record = obj(update);
@@ -491,6 +529,9 @@ export function reduceUpdate(blocks: Block[], update: unknown, keys: { n: number
   if (record.sessionUpdate === "session_info_update") {
     const title = typeof record.title === "string" && record.title.trim() ? record.title.trim() : null;
     return { blocks, title, usage: null };
+  }
+  if (record.sessionUpdate === "compaction_update") {
+    return { blocks: compaction(blocks, record), title: null, usage: null };
   }
   if (record.sessionUpdate === "usage_update") {
     return { blocks, title: null, usage: usageFromFields(record) };

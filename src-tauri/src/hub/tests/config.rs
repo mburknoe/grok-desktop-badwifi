@@ -38,6 +38,7 @@ fn options_are_published_changed_and_replayed_after_a_restart() {
     assert_eq!(published(&hub), [options("plan", "big")]);
     let capabilities = &sent(&fake, "initialize")["clientCapabilities"];
     assert_eq!(capabilities["session"]["configOptions"]["boolean"], json!({}));
+    assert_eq!(capabilities["session"]["compaction"], json!({}), "F-063: compaction_update is opt-in");
 
     // The reply's whole list replaces ours: the agent may change more than was asked.
     fake.script().set_result = json!({ "configOptions": options("code", "small") });

@@ -282,7 +282,8 @@ function onEvent(event: HubEvent): void {
   // A turn that ends out of sight is "done" until the session is opened.
   if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && (activeId === next.id || besideId === next.id))) next.unseen = true;
   patch(next.id, next);
-  if (applied.usage) publishUsage(next, applied.usage);
+  // F-063: each session keeps its own; the bar follows the one in focus.
+  if (applied.usage && next.id === activeId) publishUsage(next, applied.usage);
   // A new agent session, a prompt and a finished turn are worth keeping at once.
   const turn = stateChange && next.phase !== session.phase && (next.phase === "ready" || next.phase === "busy" || next.phase === "readonly");
   if (turn) void flushStore();
