@@ -35,6 +35,7 @@
     initTerminal,
     newSession,
     openSession,
+    setTerminalInView,
     runFixedPrompt,
     sendFromChat,
     sendPrompt,
@@ -88,6 +89,9 @@
     if (flashTimer) clearTimeout(flashTimer);
     flashTimer = setTimeout(() => (flashText = ""), ms);
   }
+
+  // F-057: a turn that ends while Terminal is off screen is marked "done".
+  $effect(() => setTerminalInView(view === "terminal"));
 
   // F-043: handing text between Terminal and the grok.com chat. Each step starts
   // with the person; the app never presses Send in the chat.

@@ -46,6 +46,8 @@ const SAVE_MS = 500;
 
 let sessions: Session[] = [];
 let activeId: string | null = null;
+/** True while the Terminal view is on screen (F-057). */
+let inView = false;
 let permissions: Record<string, PermissionAsk | null> = {};
 const replays = new Map<string, Replay>();
 const listeners = new Set<() => void>();
@@ -102,6 +104,18 @@ function get(id: string): Session | undefined {
 function patch(id: string, partial: Partial<Session>): void {
   sessions = sessions.map((session) => (session.id === id ? { ...session, ...partial, updatedAt: now() } : session));
   emit();
+}
+
+/** Opening a session clears its "done" mark. Not an edit, so `updatedAt` stays. */
+function markSeen(id: string | null): void {
+  if (!id || !get(id)?.unseen) return;
+  sessions = sessions.map((session) => (session.id === id ? { ...session, unseen: false } : session));
+  emit();
+}
+
+export function setTerminalInView(visible: boolean): void {
+  inView = visible;
+  if (visible) markSeen(activeId);
 }
 
 function publishUsage(session: Session, usage: UsageSnapshot): void {
@@ -174,6 +188,7 @@ function restore(body: string, hub: Subscription): void {
   const shown = active?.usage ? active : sessions.find((session) => session.usage);
   if (shown?.usage) publishUsage(shown, shown.usage);
   emit();
+  if (inView) markSeen(activeId);
 }
 
 function scheduleSave(): void {
@@ -247,6 +262,8 @@ function onEvent(event: HubEvent): void {
   const next = stateChange ? withState(applied.session, event.data) : applied.session;
   if (next === session) return;
   if (!next.procId) clearPermission(next.id);
+  // A turn that ends out of sight is "done" until the session is opened.
+  if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && activeId === next.id)) next.unseen = true;
   patch(next.id, next);
   if (applied.usage) publishUsage(next, applied.usage);
   // A new agent session, a prompt and a finished turn are worth keeping at once.
@@ -264,6 +281,8 @@ function withState(session: Session, data: Record<string, unknown>): Session {
     acpSessionId: typeof data.acpSessionId === "string" ? data.acpSessionId : null,
   };
   const detail = typeof data.detail === "string" ? data.detail : "";
+  // An exit nobody asked for (a close says "closed") is a crash.
+  next.crashed = phase === "ended" && data.reason === "exit" && (session.phase !== "ended" || session.crashed === true);
   switch (data.reason) {
     case "full":
       next.note = notRunning(true);
@@ -375,6 +394,7 @@ export async function newSession({ placeholder = false, agent = "" } = {}): Prom
 
 export function openSession(id: string): void {
   activeId = id;
+  markSeen(id);
   const session = get(id);
   if (session?.usage) publishUsage(session, session.usage);
   else setTerminalUsage(null);

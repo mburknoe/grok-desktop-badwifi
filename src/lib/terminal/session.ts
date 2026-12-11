@@ -23,6 +23,10 @@ export interface Session {
   scheduled: boolean;
   /** The user asked for this session, so it is kept until deleted, even if empty. */
   userCreated: boolean;
+  /** A turn ended while the session was not in view, and it has not been opened since (F-057). */
+  unseen?: boolean;
+  /** The agent process stopped on its own (F-057). Not kept across a restart. */
+  crashed?: boolean;
 }
 
 /** Stored title of a session nobody has named yet. Never shown in the list. */
@@ -134,6 +138,7 @@ function revive(value: unknown, now: string): Session | null {
     keys: 1,
     scheduled: raw.scheduled === true,
     userCreated: raw.userCreated === true,
+    ...(raw.unseen === true ? { unseen: true } : {}),
   };
 }
 
@@ -179,6 +184,6 @@ export function parseSessions(
 
 /** The file body: metadata only. Transcripts live in the hub's event log. */
 export function serializeSessions(sessions: readonly Session[], activeId: string | null): string {
-  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, ...meta }) => ({ ...meta, procId: null }));
+  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, crashed: _crashed, ...meta }) => ({ ...meta, procId: null }));
   return JSON.stringify({ version: 1, activeId, sessions: rows });
 }

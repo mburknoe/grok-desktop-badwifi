@@ -2,6 +2,8 @@
 // Organization rows (pins, folders, recent) sit in the Chats section. Pins lead it, with no header.
 // A stub Chat row is only present when nothing has been organized yet.
 
+import { byAttention, groupOf, GROUP_LABEL, type Group, type Status } from "./terminal/status.ts";
+
 export interface TreeItem {
   id: string;
   title: string;
@@ -53,6 +55,8 @@ export interface TreeModel {
   nav?: readonly SideLink[];
   others?: readonly SideLink[];
   account?: readonly SideLink[];
+  /** F-057: status by session id. Sessions that need you are listed first. */
+  sessionStatus?: Readonly<Record<string, Status>>;
 }
 
 export type RowKind =
@@ -101,6 +105,8 @@ export interface Row {
   expanded?: boolean;
   starred?: boolean;
   avatar?: number;
+  /** F-057: a group label drawn above this Terminal row. Not a row of its own. */
+  heading?: { group: Group; label: string };
 }
 
 export interface Flags {
@@ -398,11 +404,20 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
       ...pinnedSessions.map((item): [TreeItem, ItemGroup] => [item, "pinned"]),
       ...sessions.map((item): [TreeItem, ItemGroup] => [item, "recent"]),
     ];
-    for (const [item, group] of listed) {
+    const statusOfItem = ([item]: [TreeItem, ItemGroup]) => source.sessionStatus?.[item.id];
+    const ordered = byAttention(listed, statusOfItem);
+    // F-057: the labels only appear when something needs you or is running.
+    const labelled = ordered.some((entry) => groupOf(statusOfItem(entry)) !== "recent");
+    let last: Group | null = null;
+    for (const entry of ordered) {
+      const [item, group] = entry;
       // "New session" is the button above; an untitled session must not read the same.
       const untitled = !item.title.trim() || item.title.trim() === "New session";
       const row = itemRow(item, "terminal", group, undefined, 1);
-      rows.push({ ...row, section: "terminal", label: untitled ? "Untitled session" : row.label });
+      const attention = groupOf(statusOfItem(entry));
+      const heading = labelled && attention !== last ? { group: attention, label: GROUP_LABEL[attention] } : undefined;
+      last = attention;
+      rows.push({ ...row, section: "terminal", label: untitled ? "Untitled session" : row.label, ...(heading ? { heading } : {}) });
     }
   }
   return rows;

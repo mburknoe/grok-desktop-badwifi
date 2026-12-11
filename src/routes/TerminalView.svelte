@@ -6,6 +6,7 @@
   import Icon from "../components/Icon.svelte";
   import { onMount, tick } from "svelte";
   import Markdown from "../components/Markdown.svelte";
+  import SessionStatus from "../components/SessionStatus.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { CHAT_LABEL } from "../lib/handoff";
@@ -176,6 +177,7 @@
     <header class="bar">
       <h1 title={name}>{name}</h1>
       <span class="who"><AgentBadge id={agentId} name={agentLabel} />{agentLabel}</span>
+      <SessionStatus id={session.id} />
       {#if session.phase === "draft" || session.phase === "error"}
         <input
           class="cwd"
