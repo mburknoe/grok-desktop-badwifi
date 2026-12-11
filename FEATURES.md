@@ -523,11 +523,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-058 Agent notifications
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f058
 - **Desc**: When a session you are not looking at needs input or finishes, a system notification and a small in-app toast say so; clicking either opens that session. Mute per session, and a switch in Settings.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 4).
-- **Architect**: Task: `tasks/F-058.md` (branch `f058-notifications`, Devboard #59). Wave 3, needs F-057. Mockup 02.
+- **Architect**: Task: `tasks/F-058.md` (branch `f058-notifications`, Devboard #59). Wave 3, needs F-057. Mockup 02. Merged Dec 11 (CI run 48733702778, Linux+Windows green). Toasts, OS notifications, per-session mute and a Settings switch. OS notifications not tried on Windows.
 - **Notes**: On `f058-notifications`; checked on Linux with a fake agent and a test notification server. Real desktop daemon and Windows not tried.
 - **Updated**: 2026-12-11
 
@@ -540,11 +540,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-060 Changes review pane
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f060
 - **Desc**: Each agent turn shows "N files +x −y". A side panel lists the changed files with diffs; you can keep or revert a file or hunk and leave line comments that go back to the agent as one prompt.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 6).
-- **Architect**: Task: `tasks/F-060.md` (branch `f060-review-pane`, Devboard #61). Wave 2, needs F-059's diff view. Mockup 04.
+- **Architect**: Task: `tasks/F-060.md` (branch `f060-review-pane`, Devboard #61). Wave 2, needs F-059's diff view. Mockup 04. Merged Dec 11 (CI run 48733702778, Linux+Windows green). Side panel with per-file diff, revert, hunk revert and line comments. Windows review test made CRLF-safe.
   Worker: summary line, Changes panel, revert file and hunk, line comments done; no Split view. Not tried with a real agent or on Windows.
 - **Updated**: 2026-12-11
 
@@ -558,11 +558,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-062 Slash commands and @-file mentions
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f062
 - **Desc**: Typing "/" in the composer lists the agent's own commands; typing "@" picks a file from the session folder and adds it to the prompt.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 8).
-- **Architect**: Task: `tasks/F-062.md` (branch `f062-slash-mentions`, Devboard #63). Wave 2, after F-056 (same composer). Mockup 01.
+- **Architect**: Task: `tasks/F-062.md` (branch `f062-slash-mentions`, Devboard #63). Wave 2, after F-056 (same composer). Mockup 01. Merged Dec 11 (CI run 48733702778, Linux+Windows green). Slash commands and @-file mentions in the composer.
 - **Notes**: Built on `f062-slash-mentions`; tests green, checked live with Claude Code on Linux. Not run on Windows.
 - **Updated**: 2026-12-11
 
@@ -584,11 +584,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-065 Plan panel and split view
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f065
 - **Desc**: The agent's plan shows as a live checklist with a "Plan 3/7" pill in the header. Two sessions can sit side by side; the focused one is bright and the other dimmed.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 10).
-- **Architect**: Task: `tasks/F-065.md` (branch `f065-plan-split`, Devboard #66). Wave 2. Mockups 02, 04.
+- **Architect**: Task: `tasks/F-065.md` (branch `f065-plan-split`, Devboard #66). Wave 2. Mockups 02, 04. Merged Dec 11 (CI run 48733702778, Linux+Windows green). Plan panel and split view.
 - **Notes**: Built on `f065-plan-split`; tests green, checked in a throwaway profile with a fake agent. Not tried with a real agent or on Windows.
 - **Updated**: 2026-12-11
 
