@@ -505,12 +505,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-056 Session controls: mode, model and effort
-- **Status**: review
+- **Status**: done
 - **Notes**: Chips built from the agent's `configOptions`; Grok and Claude both send them. Report in `tasks/F-056.md`.
 - **Owner**: claude-f056
 - **Desc**: Small chips under the Terminal composer show the session's mode (for example Ask, Accept edits, Plan), model and effort, exactly as the agent reports them, and change them mid-session. Anything the agent does not offer is hidden, never faked. First of the Terminal 2 set.
 - **Human**: Mike, 2026-12-10: approved all 10 Terminal 2 features and mockups 01-04 ("the terminal window needs a lot more features and options, agent switching etc.").
-- **Architect**: Task: `tasks/F-056.md` (branch `f056-session-controls`, Devboard #57). Wave 1. Also stores the agent's session settings for F-062 and F-063. Mockup 01.
+- **Architect**: Task: `tasks/F-056.md` (branch `f056-session-controls`, Devboard #57). Wave 1. Also stores the agent's session settings for F-062 and F-063. Mockup 01. Merged Dec 11 (CI run 48725981552, Linux+Windows green). Live on gpu1 with Claude (mode/model/effort chips) and Grok (model/effort). Not yet tried on Windows.
 - **Updated**: 2026-12-10
 
 ## F-057 Session status and attention
@@ -530,11 +530,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-059 Approval card v2
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f059
 - **Desc**: When an agent asks permission, the card shows the actual change or command, with Allow once, Allow for this session and Deny (keys Y, A, N), and which mode the session is in. Adds the diff view the review pane reuses.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 5).
-- **Architect**: Task: `tasks/F-059.md` (branch `f059-approval-v2`, Devboard #60). Wave 1. Mockup 01. In review: checked live with Claude Code, not with grok.
+- **Architect**: Task: `tasks/F-059.md` (branch `f059-approval-v2`, Devboard #60). Wave 1. Mockup 01. In review: checked live with Claude Code, not with grok. Merged Dec 11 (CI run 48725981552). Live edit/command cards with Claude on gpu1; Grok permission shape untested (its config is always-approve).
 - **Updated**: 2026-12-10
 
 ## F-060 Changes review pane
@@ -546,11 +546,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-061 Command palette
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f061
 - **Desc**: Ctrl+K opens a palette over the app to switch sessions or chats, start a session with any agent, stop, rename, open settings and run any shortcut action. Later features add their own commands to it. Local chat search moves into the palette.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 7).
-- **Architect**: Task: `tasks/F-061.md` (branch `f061-command-palette`, Devboard #62). Wave 1. Ctrl+K was "Search chats on this computer"; that search is now part of the palette. Mockup 03.
+- **Architect**: Task: `tasks/F-061.md` (branch `f061-command-palette`, Devboard #62). Wave 1. Ctrl+K was "Search chats on this computer"; that search is now part of the palette. Mockup 03. Merged Dec 11 (CI run 48725981552). Ctrl+K palette now replaces local chat search; top result selected so Enter runs it (Devboard #67, Mike to re-check).
 - **Notes**: Built on branch `f061-command-palette`; tests green, checked in a throwaway profile. Chat switching not tried live (signed out).
 - **Updated**: 2026-12-10
 
@@ -571,11 +571,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-064 Agent switcher and handoff
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f064
 - **Desc**: The agent name in the session header opens a menu: start a new session with another agent, or hand this one off to it. Handoff opens a new session in the same folder with a summary and the changed files ready to send; the old session stays and both link to each other.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 2).
-- **Architect**: Task: `tasks/F-064.md` (branch `f064-agent-handoff`, Devboard #65). Wave 1. Agents cannot be swapped inside one ACP session, so handoff is a linked new session. Mockup 01.
+- **Architect**: Task: `tasks/F-064.md` (branch `f064-agent-handoff`, Devboard #65). Wave 1. Agents cannot be swapped inside one ACP session, so handoff is a linked new session. Mockup 01. Merged Dec 11 (CI run 48725981552). Live Claude to Grok handoff on gpu1, note pre-filled not sent. Windows not tried.
 - **Notes**: Built; checked live on Linux (Claude Code to Grok Build handoff, three themes). Not run on Windows.
 - **Updated**: 2026-12-10
 
