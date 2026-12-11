@@ -28,6 +28,7 @@ serde_json = { version = "1", features = ["raw_value"] }
 # Content hash of approved agent manifests (F-040). Already in the tree via Tauri.
 sha2 = "0.11"
 tauri-plugin-updater = "2"
+tauri-plugin-notification = "2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

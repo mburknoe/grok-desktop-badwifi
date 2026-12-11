@@ -40,3 +40,15 @@ describe("TerminalSettings", () => {
     expect(calls.some(([cmd, args]) => cmd === "terminal_cli_path_set" && (args as { path: string }).path === "/opt/grok/bin/grok")).toBe(true);
   });
 });
+
+describe("TerminalSettings notifications", () => {
+  it("is on by default and remembers being switched off", async () => {
+    localStorage.clear();
+    render(TerminalSettings);
+    const toggle = screen.getByRole("switch", { name: "Notify when an agent needs input or finishes" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(localStorage.getItem("grok-desktop.notify")).toBe("off");
+  });
+});

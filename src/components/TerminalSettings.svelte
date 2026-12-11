@@ -3,6 +3,15 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { refreshAgents } from "../lib/agents";
+  import { notifyOn, setNotifyOn } from "../lib/terminal/notify";
+
+  // F-058
+  let notify = $state(notifyOn());
+
+  function toggleNotify() {
+    notify = !notify;
+    setNotifyOn(notify);
+  }
 
   let saved = $state("");
   let draft = $state("");
@@ -76,6 +85,15 @@
       {/if}
     </form>
     {#if message}<p class="hint msg" class:bad role="status">{message}</p>{/if}
+  </div>
+  <div class="opt" data-setting="terminal.notify">
+    <div>
+      <div class="name" id="gd-notify" data-title="terminal.notify">Notify when an agent needs input or finishes</div>
+      <p class="hint">For sessions you are not looking at. A system notification too while the window is in the background.</p>
+    </div>
+    <button type="button" class="switch" class:on={notify} role="switch" aria-checked={notify} aria-labelledby="gd-notify" onclick={toggleNotify}>
+      <span class="track"><span class="knob"></span></span>
+    </button>
   </div>
 </div>
 

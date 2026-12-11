@@ -11,6 +11,7 @@
   import SessionControls from "../components/SessionControls.svelte";
   import { byCategory, nextValue, type ConfigValue } from "../lib/terminal/config";
   import SessionStatus from "../components/SessionStatus.svelte";
+  import SessionMenu from "../components/SessionMenu.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { CHAT_LABEL } from "../lib/handoff";
@@ -218,6 +219,7 @@
       {:else}
         <p class="cwd">{session.cwd}</p>
       {/if}
+      <SessionMenu id={session.id} />
       <button class="ghost" onclick={onend} disabled={session.phase === "ended"}>End</button>
     </header>
     <div class="scroll" bind:this={scroller}>

@@ -523,12 +523,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-058 Agent notifications
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f058
 - **Desc**: When a session you are not looking at needs input or finishes, a system notification and a small in-app toast say so; clicking either opens that session. Mute per session, and a switch in Settings.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 4).
 - **Architect**: Task: `tasks/F-058.md` (branch `f058-notifications`, Devboard #59). Wave 3, needs F-057. Mockup 02.
-- **Updated**: 2026-12-10
+- **Notes**: On `f058-notifications`; checked on Linux with a fake agent and a test notification server. Real desktop daemon and Windows not tried.
+- **Updated**: 2026-12-11
 
 ## F-059 Approval card v2
 - **Status**: done
