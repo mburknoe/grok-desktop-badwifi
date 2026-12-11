@@ -41,6 +41,7 @@
     setCwd,
     snapshot,
     stopTurn,
+    setConfig,
     watch,
     type PermissionAsk,
     type Session,
@@ -523,6 +524,7 @@
         onsend={(text, fromChat) => (active ? sendPrompt(active.id, text, fromChat) : false)}
         onsendchat={(text) => void sendToChat(text)}
         onstop={() => active && stopTurn(active.id)}
+        onconfig={(configId, value) => active && void setConfig(active.id, configId, value)}
         onend={() => active && void endSession(active.id)}
         onanswer={(optionId) => active && answerPermission(active.id, optionId)}
         oncwd={(cwd) => active && setCwd(active.id, cwd)}

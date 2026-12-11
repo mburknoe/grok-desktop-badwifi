@@ -10,6 +10,7 @@
     "allow-session-create",
     "allow-session-open",
     "allow-session-prompt",
+    "allow-session-set-config",
     "allow-session-cwd",
     "allow-session-cancel",
     "allow-session-close",

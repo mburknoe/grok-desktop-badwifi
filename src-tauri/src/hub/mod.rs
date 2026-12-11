@@ -10,6 +10,7 @@
 mod acp;
 mod bus;
 pub mod commands;
+mod config;
 pub mod http;
 mod log;
 mod mcp;
@@ -79,6 +80,8 @@ enum Waiting {
     New,
     Load,
     Prompt,
+    /// F-056: a setting being changed.
+    Config(config::Change),
 }
 
 type Outcome = Result<Box<RawValue>, Value>;
@@ -105,6 +108,8 @@ struct Conn {
     auth_methods: Value,
     /// How the `grok-desktop` MCP server was offered. A token is never logged.
     route: Route,
+    /// F-056: the agent's session settings.
+    config: config::Config,
 }
 
 struct Entry {
@@ -406,6 +411,7 @@ impl Hub {
                 permission: None,
                 auth_methods: Value::Null,
                 route: Route::None,
+                config: Default::default(),
             });
             set_state(self, id, entry, Phase::Starting, json!({}));
             (entry.agent.clone(), entry.cwd.clone(), closing)
@@ -459,7 +465,8 @@ impl Hub {
             "initialize",
             json!({
                 "protocolVersion": 1,
-                "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
+                "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false,
+                                        "session": { "configOptions": { "boolean": {} } } },
                 "clientInfo": { "name": "grok-desktop", "title": "Grok Desktop", "version": self.version },
             }),
             INIT_TIMEOUT,
@@ -770,6 +777,7 @@ impl Hub {
                     }
                     let data = to_raw_value(&Data { r#type: "update", update: &params.update, replay }).ok()?;
                     publish(self, id, entry, "session.update", data);
+                    self.config_from_update(id, entry, &params.update);
                 } else if method == "_x.ai/session_notification" || method == "x.ai/session_notification" {
                     #[derive(Serialize)]
                     struct Data<'a> {
@@ -795,19 +803,23 @@ impl Hub {
     fn on_response(&self, id: &str, entry: &mut Entry, kind: Waiting, outcome: &Outcome) {
         match kind {
             Waiting::Initialize => {}
+            Waiting::Config(change) => self.config_answered(id, entry, &change, outcome),
             Waiting::New => {
                 // Anything else is left "starting", and `handshake` reports it.
-                let Some(acp_id) = outcome.as_ref().ok().and_then(|result| new_session(result)) else { return };
+                let Ok(result) = outcome else { return };
+                let Some(acp_id) = new_session(result) else { return };
                 entry.acp = Some(acp_id);
                 update(self, id, entry, json!({ "type": "continued" }));
+                self.config_from_result(id, entry, result);
                 set_state(self, id, entry, Phase::Ready, json!({}));
             }
             Waiting::Load => {
                 if let Some(conn) = entry.conn.as_mut() {
                     conn.replaying = false;
                 }
-                if outcome.is_ok() {
+                if let Ok(result) = outcome {
                     update(self, id, entry, json!({ "type": "loaded" }));
+                    self.config_from_result(id, entry, result);
                     set_state(self, id, entry, Phase::Ready, json!({}));
                 }
             }

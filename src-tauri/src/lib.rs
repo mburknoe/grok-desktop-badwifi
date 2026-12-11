@@ -62,6 +62,7 @@ pub fn run() {
             hub::commands::session_create,
             hub::commands::session_open,
             hub::commands::session_prompt,
+            hub::commands::session_set_config,
             hub::commands::session_cwd,
             hub::commands::session_cancel,
             hub::commands::session_close,

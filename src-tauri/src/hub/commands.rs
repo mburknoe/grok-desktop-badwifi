@@ -192,6 +192,17 @@ pub async fn messaging_revoke(hub: State<'_, Arc<Hub>>, session: String) -> Resu
     blocking(hub, move |hub| hub.revoke(&session)).await
 }
 
+/// F-056: change the agent's mode, model, effort or another setting.
+#[tauri::command]
+pub async fn session_set_config(
+    hub: State<'_, Arc<Hub>>,
+    session: String,
+    config_id: String,
+    value: Value,
+) -> Result<(), String> {
+    blocking(hub, move |hub| hub.set_config(&session, &config_id, value)).await?
+}
+
 /// The saved session metadata. Stored transcripts move to the log on the way.
 #[tauri::command]
 pub async fn terminal_store_load(hub: State<'_, Arc<Hub>>) -> Result<String, String> {
