@@ -195,7 +195,7 @@
     display: flex; align-items: baseline; gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer;
     font-size: 14px; line-height: 20px; color: var(--ink);
   }
-  .row[aria-selected="true"] { background: var(--pane); }
+  .row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
   .label { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .file .label, .file .detail { font-family: var(--font-mono); font-size: 12px; }
   .detail {
