@@ -593,11 +593,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-066 Sidebar keys: Up/Down after Esc
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f066
 - **Desc**: After Esc puts focus in the sidebar, Up and Down move a visible highlight between chats and Enter opens one, from Chat, Terminal and Settings.
 - **Human**: Mike, 2026-12-10: "esc does focus the sidebar but down/up arrow is not highlighting new chats/allowing navigation."
-- **Architect**: Task: `tasks/F-066.md` (branch `f066-sidebar-keys`, Devboard #68, bug). Seen on Windows alpha.5. Fixed and checked on Linux; Windows not tested.
+- **Architect**: Task: `tasks/F-066.md` (branch `f066-sidebar-keys`, Devboard #68, bug). Seen on Windows alpha.5. Fixed and checked on Linux; Windows not tested. Merged Dec 11 (CI run 48735679594, Linux+Windows green). Fixed on Linux: the Esc key hook went dead after the first press, plus a stale active flag and an invisible highlight (likely the Windows causes, inferred). Mike to confirm on Windows.
 - **Updated**: 2026-12-11
 
 ## F-067 Palette session actions
