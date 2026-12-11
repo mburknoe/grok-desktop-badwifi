@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-index"
+description = "Enables the file_index command without any pre-configured scope."
+commands.allow = ["file_index"]
+
+[[permission]]
+identifier = "deny-file-index"
+description = "Denies the file_index command without any pre-configured scope."
+commands.deny = ["file_index"]

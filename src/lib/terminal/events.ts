@@ -1,5 +1,6 @@
 // What a hub event means for a session's transcript. Pure, and the same code for
 // the live stream and for replaying the log, so the two cannot disagree.
+import { parseCommands } from "./commands";
 import { parseConfig } from "./config";
 import { reduceUpdate, scrub, usageFromValue, type Block, type UsageSnapshot } from "./protocol";
 import { CONTINUED_NOTE, DEFAULT_TITLE, isBlock, isContinuation, mergeReplay, titleFrom, wasContinued, type Session } from "./session";
@@ -33,7 +34,8 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
     // A new start throws away a replay that never finished.
     if (data.state === "starting") replays.delete(session.id);
     // F-056: a new process says again what it offers.
-    if (data.state === "starting" && session.config?.length) return { session: { ...session, config: [] }, usage: null };
+    if (data.state === "starting" && (session.config?.length || session.commands?.length))
+      return { session: { ...session, config: [], commands: [] }, usage: null };
     return same;
   }
   const add = (dir: "out" | "reply" | "denied", who: unknown, text: unknown): Applied => {
@@ -63,6 +65,9 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
   };
   switch (data.type) {
     case "update": {
+      // F-062: the agent's commands, also when it says them during a load.
+      const commands = parseCommands(data.update);
+      if (commands) return change({ commands });
       // A continued session keeps its name; the new agent session only knows the tail.
       const keepTitle = session.scheduled || wasContinued(session.blocks);
       if (data.replay) {

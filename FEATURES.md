@@ -556,12 +556,13 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-10
 
 ## F-062 Slash commands and @-file mentions
-- **Status**: todo
+- **Status**: review
 - **Owner**: claude-f062
 - **Desc**: Typing "/" in the composer lists the agent's own commands; typing "@" picks a file from the session folder and adds it to the prompt.
 - **Human**: Mike, 2026-12-10: approved (Terminal 2, item 8).
 - **Architect**: Task: `tasks/F-062.md` (branch `f062-slash-mentions`, Devboard #63). Wave 2, after F-056 (same composer). Mockup 01.
-- **Updated**: 2026-12-10
+- **Notes**: Built on `f062-slash-mentions`; tests green, checked live with Claude Code on Linux. Not run on Windows.
+- **Updated**: 2026-12-11
 
 ## F-063 Context meter and Compact
 - **Status**: todo

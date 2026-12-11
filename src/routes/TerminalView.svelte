@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentMenu from "../components/AgentMenu.svelte";
   import ApprovalCard from "../components/ApprovalCard.svelte";
+  import ComposerPopup from "../components/ComposerPopup.svelte";
   import AgentSwitcher from "../components/AgentSwitcher.svelte";
   import HandoffChip from "../components/HandoffChip.svelte";
   import AskPrompt from "../components/AskPrompt.svelte";
@@ -135,7 +136,12 @@
     if (!ok) setDraft(id, sent.text, sent.fromChat);
   }
 
+  /** F-062: "/" commands and "@" files. It takes the list keys while it is open. */
+  let box = $state<HTMLTextAreaElement>();
+  let popup = $state<ComposerPopup>();
+
   function onKey(e: KeyboardEvent) {
+    if (popup?.handleKey(e)) return;
     // F-056: Shift+Tab steps through the agent's modes, when it has them.
     if (e.key === "Tab" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && live) {
       const mode = byCategory(config, "mode");
@@ -322,12 +328,23 @@
     <form class="dock" class:island={empty} class:chips={config.length > 0} onsubmit={(e) => { e.preventDefault(); void submit(); }}>
       <textarea
         id="gd-terminal-composer"
+        bind:this={box}
         {rows}
         placeholder={session.phase === "readonly" ? "Read-only" : session.phase === "ended" ? "Session ended" : jumping ? "Your prompt goes ahead of the queued messages" : "Send a prompt"}
         bind:value={() => draft.text, (value) => setDraft(session.id, value)}
         disabled={locked}
         onkeydown={onKey}
       ></textarea>
+      <ComposerPopup
+        bind:this={popup}
+        textarea={box}
+        sessionId={session.id}
+        cwd={session.cwd}
+        commands={session.commands}
+        text={draft.text}
+        disabled={locked}
+        onreplace={(text) => setDraft(session.id, text)}
+      />
       {#if config.length > 0}
         <SessionControls options={config} disabled={!live} onset={onconfig} />
       {/if}
@@ -440,7 +457,7 @@
   .ghost:hover { color: var(--ink); }
   .ghost:disabled { color: var(--ink-tertiary); cursor: default; }
   .dock {
-    flex: none; width: min(800px, calc(100% - 32px)); margin: 0 auto 16px;
+    position: relative; flex: none; width: min(800px, calc(100% - 32px)); margin: 0 auto 16px;
     display: flex; gap: 8px; align-items: flex-end;
     background: var(--pane); border: 1px solid var(--border); border-radius: var(--radius-island);
     padding: 10px 10px 10px 16px;

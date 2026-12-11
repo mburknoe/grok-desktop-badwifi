@@ -6,6 +6,7 @@ mod chat_tools;
 mod chat_theme;
 mod commands;
 mod ext;
+mod file_index;
 mod git_branch;
 mod handoff;
 mod history;
@@ -91,6 +92,7 @@ pub fn run() {
             agents::agents_open_folder,
             agents::agents_open_docs,
             git_branch::git_branch,
+            file_index::file_index,
             commands::app_open_repo,
             commands::chat_apply_layout,
             commands::chat_apply_theme,
