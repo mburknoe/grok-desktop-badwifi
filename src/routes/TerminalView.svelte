@@ -10,6 +10,7 @@
   import Markdown from "../components/Markdown.svelte";
   import SessionControls from "../components/SessionControls.svelte";
   import { byCategory, nextValue, type ConfigValue } from "../lib/terminal/config";
+  import SessionStatus from "../components/SessionStatus.svelte";
   import ToolCallCard from "../components/ToolCallCard.svelte";
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { CHAT_LABEL } from "../lib/handoff";
@@ -206,6 +207,7 @@
         {onhandoff}
         onsettings={onagentsettings}
       />
+      <SessionStatus id={session.id} />
       {#if session.phase === "draft" || session.phase === "error"}
         <input
           class="cwd"

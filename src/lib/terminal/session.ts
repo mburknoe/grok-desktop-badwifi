@@ -29,6 +29,10 @@ export interface Session {
   /** F-064: the session this one was handed off from, and the one it was handed to. */
   handoffFrom?: string;
   handoffTo?: string;
+  /** A turn ended while the session was not in view, and it has not been opened since (F-057). */
+  unseen?: boolean;
+  /** The agent process stopped on its own (F-057). Not kept across a restart. */
+  crashed?: boolean;
 }
 
 /** Stored title of a session nobody has named yet. Never shown in the list. */
@@ -142,6 +146,7 @@ function revive(value: unknown, now: string): Session | null {
     userCreated: raw.userCreated === true,
     ...(typeof raw.handoffFrom === "string" ? { handoffFrom: raw.handoffFrom } : {}),
     ...(typeof raw.handoffTo === "string" ? { handoffTo: raw.handoffTo } : {}),
+    ...(raw.unseen === true ? { unseen: true } : {}),
   };
 }
 
@@ -187,6 +192,6 @@ export function parseSessions(
 
 /** The file body: metadata only. Transcripts live in the hub's event log. */
 export function serializeSessions(sessions: readonly Session[], activeId: string | null): string {
-  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, config: _config, ...meta }) => ({ ...meta, procId: null }));
+  const rows = sessions.map(({ blocks: _blocks, keys: _keys, procId: _proc, config: _config, crashed: _crashed, ...meta }) => ({ ...meta, procId: null }));
   return JSON.stringify({ version: 1, activeId, sessions: rows });
 }

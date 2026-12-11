@@ -3,6 +3,8 @@
   import AgentBadge from "./AgentBadge.svelte";
   import AgentMenu from "./AgentMenu.svelte";
   import Icon from "./Icon.svelte";
+  import StatusMark from "./StatusMark.svelte";
+  import { sessionStatuses, watchStatuses } from "../lib/terminal/statusStore";
   import { agentName, agentsSnapshot, refreshAgents, watchAgents } from "../lib/agents";
   import { registerSidebar } from "../lib/sidebarBridge";
   import { setSidebarActive } from "../lib/shortcutStore";
@@ -102,6 +104,13 @@ import { sameMap } from "../lib/sameMap";
   let root = $state<HTMLElement | null>(null);
   let marks = $state<Record<string, "scheduled" | "waiting">>({});
   let agentOf = $state<Record<string, string>>({});
+  // F-057: marks follow the store at once; the row order waits for a rename or menu to close.
+  let statuses = $state(sessionStatuses());
+  let order = $state(sessionStatuses());
+  onMount(() => watchStatuses((next) => (statuses = next)));
+  $effect(() => {
+    if (!editingId && !menu) order = statuses;
+  });
   // F-042: who is in a chain, what is queued, and what can be revoked.
   let talk = $state(messaging());
   const inChain = $derived(linked(talk));
@@ -116,7 +125,8 @@ import { sameMap } from "../lib/sameMap";
       local,
       textHit: local ? transcriptMatcher(snapshot().sessions, query) : undefined,
     });
-    return searchOpen ? full : { ...full, top: full.top?.filter((link) => link.kind !== "search") };
+    const shown = searchOpen ? full : { ...full, top: full.top?.filter((link) => link.kind !== "search") };
+    return { ...shown, sessionStatus: order };
   });
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
@@ -290,6 +300,16 @@ import { sameMap } from "../lib/sameMap";
     if (!id) return null;
     return store.items.find((item) => item.id === id) ?? null;
   }
+
+  // F-057: re-sorting moves rows in the DOM, which drops focus. Give it back.
+  $effect.pre(() => {
+    order;
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || focused.getAttribute("role") !== "treeitem" || !root?.contains(focused)) return;
+    void tick().then(() => {
+      if (!focused.isConnected || document.activeElement !== focused) void focusCurrent();
+    });
+  });
 
   async function focusCurrent() {
     await tick();
@@ -531,6 +551,9 @@ import { sameMap } from "../lib/sameMap";
           }}
           onblur={() => commitNewFolder()}
         />
+    {/if}
+    {#if row.heading}
+      <p class="group-label" data-group={row.heading.group} role="presentation">{row.heading.label}</p>
     {/if}
     {#if row.kind === "item"}
       {@render orgItem(row, i)}
@@ -851,6 +874,7 @@ import { sameMap } from "../lib/sameMap";
         {#if talk.queued[item.id]}<span class="kind queued">{talk.queued[item.id]} queued</span>{/if}
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
+        {#if item.kind === "terminal"}<StatusMark status={statuses[item.id] ?? "idle"} />{/if}
       {/if}
       <button
         type="button"
@@ -1237,6 +1261,10 @@ import { sameMap } from "../lib/sameMap";
   .pickagent:hover, .pickagent[aria-expanded="true"] { background: var(--pane); color: var(--ink); }
   .row:hover .pin, .row:hover .kind, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind { visibility: hidden; }
   .row:hover .title { padding-right: 14px; }
+  /* F-057: the status mark gives way to the actions button, like pins and tags. */
+  .row:hover :global(.status-mark), .row:has(.more:focus-visible) :global(.status-mark) { visibility: hidden; }
+  .group-label { margin: 8px 0 2px; padding: 0 12px; font-size: 12px; line-height: 16px; font-weight: 650; color: var(--ink-tertiary); }
+  .group-label[data-group="needs"] { color: var(--warn); }
   .add.inline {
     flex: none;
     margin: 0 2px 0 4px;

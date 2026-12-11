@@ -528,3 +528,78 @@ describe("agents and schedules", () => {
     expect(rt.snapshot().sessions).toHaveLength(1);
   });
 });
+
+// F-057: the derived status, driven by what the hub reports.
+describe("session status", () => {
+  const busy = (id: string) => state(id, "busy");
+  const ready = (id: string) => state(id, "ready", { stopReason: "end_turn" });
+
+  async function watched() {
+    const rt = await onePrompt();
+    const store = await import("./statusStore");
+    const id = active(rt).id;
+    const seen: string[] = [];
+    const stop = store.watchStatuses((statuses) => seen.push(statuses[id] ?? "gone"));
+    return { rt, store, id, seen, stop };
+  }
+
+  it("follows busy, permission and a turn watched to its end", async () => {
+    const { rt, store, id, seen, stop } = await watched();
+    rt.setTerminalInView(true);
+    seen.length = 0;
+    busy(id);
+    publish(id, "permission.ask", { requestId: 1, params: { options: [{ optionId: "ok", name: "Allow" }] } });
+    publish(id, "permission.answered", { requestId: 1, optionId: "ok" });
+    update(id, text("agent_message_chunk", "more"));
+    ready(id);
+    expect(seen).toEqual(["working", "needs", "working", "idle"]);
+    expect(store.sessionStatus(id)).toBe("idle");
+    stop();
+  });
+
+  it("keeps done until the session is opened, across a restart", async () => {
+    const { rt, id, stop } = await watched();
+    rt.setTerminalInView(true);
+    await rt.newSession();
+    busy(id);
+    ready(id);
+    stop();
+    await rt.flushStore();
+    const again = await relaunch();
+    const store = await import("./statusStore");
+    expect(store.sessionStatus(id)).toBe("done");
+    again.setTerminalInView(true);
+    expect(store.sessionStatus(id)).toBe("done");
+    again.openSession(id);
+    await settle();
+    expect(store.sessionStatus(id)).toBe("idle");
+    await again.flushStore();
+    expect(shell.store).not.toContain('"unseen":true');
+  });
+
+  it("marks a turn that ends behind another view, until Terminal is shown again", async () => {
+    const { rt, store, id, stop } = await watched();
+    rt.setTerminalInView(false);
+    busy(id);
+    ready(id);
+    expect(store.sessionStatus(id)).toBe("done");
+    rt.setTerminalInView(true);
+    expect(store.sessionStatus(id)).toBe("idle");
+    stop();
+  });
+
+  it("calls an exit nobody asked for an error, but not a close", async () => {
+    const { rt, store, id, stop } = await watched();
+    rt.setTerminalInView(true);
+    busy(id);
+    state(id, "ended", { reason: "exit", code: 1 });
+    expect(store.sessionStatus(id)).toBe("error");
+    await rt.flushStore();
+    expect(shell.store).not.toContain("crashed");
+    state(id, "starting");
+    expect(store.sessionStatus(id)).toBe("working");
+    state(id, "ended", { reason: "closed" });
+    expect(store.sessionStatus(id)).toBe("idle");
+    stop();
+  });
+});
