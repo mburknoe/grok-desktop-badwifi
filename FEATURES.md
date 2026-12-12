@@ -611,17 +611,17 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-068 Palette: Grok Bots and Projects
-- **Status**: in progress
+- **Status**: done
 - **Owner**: claude-f068
 - **Desc**: Ctrl+K also finds Grok Bots and Projects, from the sidebar data already in memory (no extra loading), and opens them exactly as a sidebar click does.
 - **Human**: Mike, 2026-12-11: bots and projects are missing from Ctrl+K search.
-- **Architect**: Task: `tasks/F-068.md` (branch `f068-palette-bots-projects`, Devboard #70). Pre-alpha.6.
+- **Architect**: Task: `tasks/F-068.md` (branch `f068-palette-bots-projects`, Devboard #70). Merged Dec 11 with F-069 (CI run 48933886269, Linux+Windows green). Ctrl+K has Bots and Projects groups that open the same target as the sidebar row. Not tried in the running app or on Windows.
 - **Updated**: 2026-12-11
 
 ## F-069 Terminal: Accept all button
-- **Status**: in progress
+- **Status**: done
 - **Owner**: claude-f069
 - **Desc**: A one-click Accept all toggle in the Terminal composer bar, shown in the danger style while on. It switches the agent to its bypass mode when it has one and auto-approves permission prompts for that session; off restores the earlier mode. Per session, off by default. Also a Ctrl+K command.
 - **Human**: Mike, 2026-12-11: terminal permissions are a problem; wants an easily accessible accept-all mode button.
-- **Architect**: Task: `tasks/F-069.md` (branch `f069-terminal-accept-all`, Devboard #71). Pre-alpha.6. Follows F-056, F-059 and F-067.
+- **Architect**: Task: `tasks/F-069.md` (branch `f069-terminal-accept-all`, Devboard #71). Merged Dec 11 with F-068 (CI run 48933886269, Linux+Windows green). Accept all chip in the composer bar (danger style when on); on a bypass-capable agent it switches mode and restores it on off, otherwise permission prompts are auto-approved (allow_always, else allow_once). Per session, off on new sessions. Not tried live or on Windows.
 - **Updated**: 2026-12-11
