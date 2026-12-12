@@ -58,6 +58,35 @@ describe("session control chips", () => {
   });
 });
 
+describe("Accept all button", () => {
+  const button = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(".accept")!;
+
+  it("shows state with aria-pressed and danger style, and toggles", async () => {
+    const onaccept = vi.fn();
+    const { container, rerender } = render(SessionControls, { options: [], onset: vi.fn(), acceptAll: false, onaccept });
+    expect(button(container).getAttribute("aria-pressed")).toBe("false");
+    expect(button(container).classList.contains("danger")).toBe(false);
+    await fireEvent.click(button(container));
+    expect(onaccept).toHaveBeenLastCalledWith(true);
+    await rerender({ options: [], onset: vi.fn(), acceptAll: true, onaccept });
+    expect(button(container).getAttribute("aria-pressed")).toBe("true");
+    expect(button(container).classList.contains("danger")).toBe(true);
+    await fireEvent.click(button(container));
+    expect(onaccept).toHaveBeenLastCalledWith(false);
+  });
+
+  it("is shown in the Terminal for a live agent without settings, and not otherwise", () => {
+    const view = (phase: string) =>
+      render(TerminalView, {
+        session: { id: "s", phase, cwd: "/tmp", blocks: [], note: "" } as unknown as Session,
+        onsend: () => true, onstop: () => {}, onend: () => {}, onanswer: () => {}, oncwd: () => {}, onnew: () => {},
+      });
+    expect(button(view("ready").container)).toBeTruthy();
+    cleanup();
+    expect(button(view("draft").container)).toBeNull();
+  });
+});
+
 describe("composer", () => {
   const noop = () => {};
   const view = (extra: Partial<Session>, onconfig = vi.fn()) =>

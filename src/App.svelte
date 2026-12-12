@@ -52,6 +52,7 @@
     sendPrompt,
     setCwd,
     snapshot,
+    setAcceptAll,
     stopTurn,
     setConfig,
     watch,
@@ -88,6 +89,7 @@
   let orgItems = $state(orgSnapshot().items);
   let activeId = $state<string | null>(null);
   let permissions = $state<Record<string, PermissionAsk | null>>({});
+  let acceptAll = $state<Record<string, boolean>>({});
   let talk = $state(messaging());
   let findOpen = $state(false);
   let findTarget = $state<"chat" | "app">("chat");
@@ -314,6 +316,7 @@
       sessions = next.sessions;
       activeId = next.activeId;
       permissions = next.permissions;
+      acceptAll = next.acceptAll;
       followSessions(next.loaded);
     });
     const stopOrg = watchOrg(() => {
@@ -669,6 +672,8 @@
       {focused}
       {onclosepane}
       permission={shown ? permissions[shown.id] ?? null : null}
+      acceptAll={shown ? !!acceptAll[shown.id] : false}
+      onacceptall={(on) => shown && setAcceptAll(shown.id, on)}
       asks={talk.asks.filter((ask) => ask.to.id === shown?.id)}
       queued={shown ? talk.queued[shown.id] ?? 0 : 0}
       held={shown ? talk.next.includes(shown.id) : false}

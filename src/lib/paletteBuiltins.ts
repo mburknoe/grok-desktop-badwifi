@@ -13,7 +13,7 @@ import { pageLabel, type PageId } from "./settings/pages";
 import { buildIndex, crumb } from "./settings/search";
 import { allActions } from "./shortcuts";
 import { bindingChips } from "./shortcutStore";
-import type { Target } from "./sidebarNav";
+import { targetOf, type SideLink, type Target } from "./sidebarNav";
 import { endSession, snapshot, stopTurn } from "./terminal/runtime";
 import { sessionName, terminalRefs, type Session } from "./terminal/session";
 import { customThemes } from "./theme";
@@ -73,6 +73,27 @@ function chatCommands(host: PaletteHost): Command[] {
       run: () => host.activate({ type: "chat-item", id: item.id, url }, true),
     }];
   });
+}
+
+/** Grok Bots and Projects from the sidebar tree. A row opens the same target as its sidebar row. */
+export function grokLinkCommands(host: PaletteHost): Command[] {
+  const tree = composeSidebar(orgSnapshot(), historySnapshot(), "", { local: true });
+  const seen = new Set<string>();
+  const list = (links: readonly SideLink[] | undefined, kind: "bot" | "project"): Command[] =>
+    (links ?? []).flatMap((link): Command[] => {
+      const key = `${kind}:${link.url ?? link.bot ?? link.label.toLowerCase()}`;
+      const target = targetOf({ key: link.id, kind, section: "chats", depth: 1, label: link.label, url: link.url, clickIndex: link.clickIndex, bot: link.bot });
+      if (!target || seen.has(key)) return [];
+      seen.add(key);
+      return [{
+        id: `${kind}:${link.id}`,
+        group: kind === "bot" ? "Bots" : "Projects",
+        icon: kind === "bot" ? "bot" : "folder",
+        title: link.label,
+        run: () => host.activate(target, true),
+      }];
+    });
+  return [...list(tree.bots, "bot"), ...list(tree.projects, "project")];
 }
 
 async function agentCommands(host: PaletteHost): Promise<Command[]> {
@@ -163,6 +184,7 @@ export function registerBuiltinCommands(host: PaletteHost): () => void {
   const stops = [
     registerCommands("sessions", () => sessionCommands(host)),
     registerCommands("chats", () => chatCommands(host)),
+    registerCommands("grok-links", () => grokLinkCommands(host)),
     registerCommands("agents", () => agentCommands(host)),
     registerCommands("current-session", () => currentCommands(host)),
     registerCommands("settings", () => settingsCommands(host)),

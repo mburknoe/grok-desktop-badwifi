@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { GROK, agentName, refreshAgents, signInHint } from "../agents";
 import { initOrg, keepsTerminal } from "../org/runtime";
-import type { ConfigValue } from "./config";
+import { inDanger, isDanger, type ConfigValue } from "./config";
 import { applyTranscript, type HubEvent, type Replay } from "./events";
 import {
   authHint,
@@ -55,6 +55,8 @@ let inView = false;
 /** F-065: the session in the split pane without focus. It is on screen too. */
 let besideId: string | null = null;
 let permissions: Record<string, PermissionAsk | null> = {};
+/** F-069: sessions on Accept all. Never saved. `restore` is the mode we switched away from. */
+let acceptAlls: Record<string, { restore?: { configId: string; from: string; to: string } }> = {};
 const replays = new Map<string, Replay>();
 const listeners = new Set<() => void>();
 let unlisten: UnlistenFn | null = null;
@@ -98,9 +100,10 @@ export function snapshot(): {
   sessions: Session[];
   activeId: string | null;
   permissions: Record<string, PermissionAsk | null>;
+  acceptAll: Record<string, boolean>;
   loaded: boolean;
 } {
-  return { sessions: sessions.slice(), activeId, permissions: { ...permissions }, loaded };
+  return { sessions: sessions.slice(), activeId, permissions: { ...permissions }, acceptAll: Object.fromEntries(Object.keys(acceptAlls).map((id) => [id, true])), loaded };
 }
 
 function get(id: string): Session | undefined {
@@ -255,6 +258,7 @@ async function ensureListen(): Promise<void> {
 function setPermission(id: string, ask: { requestId?: unknown; params?: unknown }): void {
   const parsed = permissionFromRequest({ id: ask.requestId, method: "session/request_permission", params: ask.params });
   permissions = { ...permissions, [id]: parsed };
+  if (parsed && acceptAlls[id]) autoAnswer(id);
 }
 
 function clearPermission(id: string): void {
@@ -279,6 +283,11 @@ function onEvent(event: HubEvent): void {
   const next = stateChange ? withState(applied.session, event.data) : applied.session;
   if (next === session) return;
   if (!next.procId) clearPermission(next.id);
+  // A new process, or none, starts without Accept all.
+  if (acceptAlls[next.id] && (next.procId !== session.procId || (next.phase !== "ready" && next.phase !== "busy"))) {
+    const { [next.id]: _off, ...rest } = acceptAlls;
+    acceptAlls = rest;
+  }
   // A turn that ends out of sight is "done" until the session is opened.
   if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && (activeId === next.id || besideId === next.id))) next.unseen = true;
   patch(next.id, next);
@@ -463,6 +472,8 @@ export async function deleteSession(id: string): Promise<void> {
   replays.delete(id);
   const { [id]: _gone, ...rest } = permissions;
   permissions = rest;
+  const { [id]: _off, ...others } = acceptAlls;
+  acceptAlls = others;
   if (activeId === id) {
     activeId = null;
     setTerminalUsage(null);
@@ -533,6 +544,38 @@ export function answerPermission(id: string, optionId: string): void {
   clearPermission(id);
   emit();
   void command("permission_answer", { session: id, requestId: ask.rpcId, optionId });
+}
+
+/** F-069: answer a waiting request with "always" (for this session) if offered, else "once". Never "reject". */
+function autoAnswer(id: string): void {
+  const options = permissions[id]?.options ?? [];
+  const pick = options.find((o) => o.kind === "allow_always" && o.lifetime !== "longer") ?? options.find((o) => o.kind === "allow_once");
+  if (pick) answerPermission(id, pick.optionId);
+}
+
+/** F-069: turn Accept all on or off for one session. On also switches a bypass mode, when the agent offers one. */
+export function setAcceptAll(id: string, on: boolean): void {
+  const session = get(id);
+  if (!session || (session.phase !== "ready" && session.phase !== "busy")) return;
+  const mode = session.config?.find((o) => o.category === "mode" && o.type === "select");
+  if (on) {
+    if (acceptAlls[id]) return;
+    acceptAlls = { ...acceptAlls, [id]: {} };
+    const bypass = mode?.type === "select" && !inDanger(mode) ? mode.groups.flatMap((g) => g.choices).find(isDanger) : undefined;
+    if (mode && bypass) {
+      acceptAlls[id].restore = { configId: mode.id, from: mode.current as string, to: bypass.value };
+      void setConfig(id, mode.id, bypass.value);
+    }
+    emit();
+    if (permissions[id]) autoAnswer(id);
+    return;
+  }
+  const restore = acceptAlls[id]?.restore;
+  const { [id]: _off, ...rest } = acceptAlls;
+  acceptAlls = rest;
+  emit();
+  const now = session.config?.find((o) => o.id === restore?.configId);
+  if (restore && now?.current === restore.to) void setConfig(id, restore.configId, restore.from);
 }
 
 /** F-056: change a setting. The chips follow what the agent answers, not the click. */
