@@ -39,7 +39,7 @@ describe("context ring", () => {
   it("has no ring without a size", () => {
     const { container } = view({ usage: usage(68_000, null), commands });
     expect(container.querySelector(".context")).toBeNull();
-    expect(container.querySelector(".controls")).toBeNull();
+    expect(container.querySelector(".controls .chip")).toBeNull();
   });
 
   it("offers Compact only with the command and from 80%, and sends it", async () => {

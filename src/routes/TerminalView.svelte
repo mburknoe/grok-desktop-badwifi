@@ -48,6 +48,8 @@
     onagentsettings = () => {},
     onsendchat,
     onconfig = () => {},
+    acceptAll = false,
+    onacceptall = () => {},
     onhandoff = () => {},
     focused = true,
     onclosepane,
@@ -75,6 +77,9 @@
     onsendchat?: (text: string) => void;
     /** F-056: change one of the agent's settings. */
     onconfig?: (configId: string, value: ConfigValue) => void;
+    /** F-069: approve every permission request of this session. */
+    acceptAll?: boolean;
+    onacceptall?: (on: boolean) => void;
     /** F-065: false for the pane of a split that does not have focus. */
     focused?: boolean;
     /** F-065: set in a split, where each pane can be closed. */
@@ -390,8 +395,8 @@
         disabled={locked}
         onreplace={(text) => setDraft(session.id, text)}
       />
-      {#if config.length > 0 || meter}
-        <SessionControls options={config} disabled={!live} onset={onconfig}>
+      {#if live || config.length > 0 || meter}
+        <SessionControls options={config} disabled={!live} onset={onconfig} {acceptAll} onaccept={onacceptall}>
           {#snippet extra()}
             {#if meter && session.usage}
               <ContextRing

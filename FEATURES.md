@@ -619,9 +619,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-069 Terminal: Accept all button
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f069
 - **Desc**: A one-click Accept all toggle in the Terminal composer bar, shown in the danger style while on. It switches the agent to its bypass mode when it has one and auto-approves permission prompts for that session; off restores the earlier mode. Per session, off by default. Also a Ctrl+K command.
 - **Human**: Mike, 2026-12-11: terminal permissions are a problem; wants an easily accessible accept-all mode button.
 - **Architect**: Task: `tasks/F-069.md` (branch `f069-terminal-accept-all`, Devboard #71). Pre-alpha.6. Follows F-056, F-059 and F-067.
 - **Updated**: 2026-12-11
+- **Notes**: Branch `f069-terminal-accept-all`: per-session toggle, bypass-mode switch/restore, palette command; tests green, no live check yet.

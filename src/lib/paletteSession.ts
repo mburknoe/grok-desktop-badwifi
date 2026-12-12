@@ -7,7 +7,7 @@ import { collectChanges } from "./terminal/changes";
 import { currentName } from "./terminal/config";
 import { planProgress } from "./terminal/plan";
 import { closeReview, review } from "./terminal/review.svelte";
-import { setConfig, snapshot } from "./terminal/runtime";
+import { setAcceptAll, setConfig, snapshot } from "./terminal/runtime";
 import type { Session } from "./terminal/session";
 
 export interface SessionHost {
@@ -43,6 +43,25 @@ export function panelCommands(host: SessionHost): Command[] {
     add({ id: "session:plan", icon: "page", title: "Show plan", subtitle: `${plan.done} of ${plan.total} done`, keywords: "checklist steps", run: host.showPlan });
   }
   return commands;
+}
+
+/** F-069: needs a live agent, like the button. */
+export function acceptAllCommands(): Command[] {
+  const session = activeSession();
+  if (!session || (session.phase !== "ready" && session.phase !== "busy")) return [];
+  const on = !!snapshot().acceptAll[session.id];
+  return [
+    {
+      id: "session:accept-all",
+      group: GROUP,
+      listed: true,
+      icon: "gear",
+      title: on ? "Turn off Accept all" : "Turn on Accept all",
+      subtitle: on ? "Permission requests ask again" : "Approve every permission request in this session",
+      keywords: "permissions approve allow bypass yolo auto",
+      run: () => setAcceptAll(session.id, !on),
+    },
+  ];
 }
 
 /** The same conditions as the header's agent menu (AgentSwitcher). */
@@ -97,6 +116,7 @@ export function registerSessionCommands(host: SessionHost): () => void {
     registerCommands("session-panels", () => panelCommands(host)),
     registerCommands("session-handoff", () => handoffCommands(host)),
     registerCommands("session-config", configCommands),
+    registerCommands("session-accept-all", acceptAllCommands),
   ];
   return () => stops.forEach((stop) => stop());
 }

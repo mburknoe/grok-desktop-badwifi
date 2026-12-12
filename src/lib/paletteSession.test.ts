@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const runtime = vi.hoisted(() => ({
   sessions: [] as unknown[],
   activeId: "s" as string | null,
+  acceptAll: {} as Record<string, boolean>,
   setConfig: vi.fn(),
+  setAcceptAll: vi.fn(),
 }));
 const agents = vi.hoisted(() => {
   const agent = (id: string, name: string, extra = {}) => ({ id, name, enabled: true, approved: true, found: true, ...extra });
@@ -15,12 +17,12 @@ const agents = vi.hoisted(() => {
     agent("mine", "Mine", { approved: false }),
   ];
 });
-vi.mock("./terminal/runtime", () => ({ snapshot: () => runtime, setConfig: runtime.setConfig }));
+vi.mock("./terminal/runtime", () => ({ snapshot: () => runtime, setConfig: runtime.setConfig, setAcceptAll: runtime.setAcceptAll }));
 vi.mock("./agents", () => ({ refreshAgents: async () => ({ agents, default: "grok" }) }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => null }));
 
 import { collectCommands, rankCommands, registerCommands } from "./palette";
-import { configCommands, handoffCommands, panelCommands, registerSessionCommands } from "./paletteSession";
+import { acceptAllCommands, configCommands, handoffCommands, panelCommands, registerSessionCommands } from "./paletteSession";
 import { parseConfig } from "./terminal/config";
 import { closeReview, openReview } from "./terminal/review.svelte";
 
@@ -49,8 +51,25 @@ const ids = (commands: { id: string }[]) => commands.map((command) => command.id
 beforeEach(() => {
   runtime.sessions = [session()];
   runtime.activeId = "s";
+  runtime.acceptAll = {};
   closeReview();
   vi.clearAllMocks();
+});
+
+describe("Accept all command", () => {
+  it("toggles by state, only with a live agent", () => {
+    expect(acceptAllCommands().map((c) => c.title)).toEqual(["Turn on Accept all"]);
+    acceptAllCommands()[0].run?.();
+    expect(runtime.setAcceptAll).toHaveBeenLastCalledWith("s", true);
+    runtime.acceptAll = { s: true };
+    expect(acceptAllCommands().map((c) => c.title)).toEqual(["Turn off Accept all"]);
+    acceptAllCommands()[0].run?.();
+    expect(runtime.setAcceptAll).toHaveBeenLastCalledWith("s", false);
+    for (const phase of ["saved", "ended", "starting", "draft"]) {
+      runtime.sessions = [session({ phase })];
+      expect(acceptAllCommands()).toEqual([]);
+    }
+  });
 });
 
 describe("session settings", () => {
@@ -125,7 +144,7 @@ describe("in the palette", () => {
     expect(shown).toEqual([
       "other:0", "other:1", "other:2", "other:3", "other:4",
       "review:toggle", "session:plan", "handoff:claude",
-      "config:mode:plan", "config:model:opus", "config:effort:low",
+      "config:mode:plan", "config:model:opus", "config:effort:low", "session:accept-all",
     ]);
     stop();
     stopFirst();

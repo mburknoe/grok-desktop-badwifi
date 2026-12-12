@@ -9,6 +9,8 @@
     disabled = false,
     onset,
     extra,
+    acceptAll,
+    onaccept,
   }: {
     options: ConfigOption[];
     /** No agent process to change. */
@@ -16,6 +18,9 @@
     onset: (configId: string, value: ConfigValue) => void;
     /** More items after the chips (F-062, F-063). */
     extra?: Snippet;
+    /** F-069: Accept all for this session. Undefined hides the button. */
+    acceptAll?: boolean;
+    onaccept?: (on: boolean) => void;
   } = $props();
 
   let open = $state<{ id: string; left: number; bottom: number; room: number } | null>(null);
@@ -103,6 +108,20 @@
       {/if}
     </button>
   {/each}
+  {#if acceptAll !== undefined}
+    <button
+      type="button"
+      class="accept"
+      class:danger={acceptAll}
+      aria-pressed={acceptAll}
+      title={acceptAll ? "Accept all is on for this session: every permission request is approved. Click to turn off." : "Approve every permission request in this session without asking"}
+      {disabled}
+      onclick={() => onaccept?.(!acceptAll)}
+    >
+      <span class="label">Accept all</span>
+      <span class="value">{acceptAll ? "On" : "Off"}</span>
+    </button>
+  {/if}
   {@render extra?.()}
 </div>
 
@@ -139,20 +158,20 @@
 
 <style>
   .controls { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: 6px; }
-  .chip {
+  :is(.chip, .accept) {
     display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px; cursor: pointer;
     background: transparent; color: var(--ink-secondary); border: 1px solid var(--border); border-radius: 13px;
     font: inherit; font-size: 12px; line-height: 16px; white-space: nowrap;
   }
-  .chip:hover:not(:disabled) { color: var(--ink); border-color: var(--border-strong); }
-  .chip:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
-  .chip:disabled { color: var(--ink-tertiary); cursor: default; }
-  .chip.on { border-color: var(--border-strong); }
+  :is(.chip, .accept):hover:not(:disabled) { color: var(--ink); border-color: var(--border-strong); }
+  :is(.chip, .accept):focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+  :is(.chip, .accept):disabled { color: var(--ink-tertiary); cursor: default; }
+  :is(.chip, .accept).on { border-color: var(--border-strong); }
   .value { overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 525; }
-  .chip:disabled .value { color: inherit; }
-  .chip.danger { color: var(--danger); border-color: var(--danger); }
-  .chip.danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
-  .chip.danger .value { color: var(--danger); }
+  :is(.chip, .accept):disabled .value { color: inherit; }
+  :is(.chip, .accept).danger { color: var(--danger); border-color: var(--danger); }
+  :is(.chip, .accept).danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+  :is(.chip, .accept).danger .value { color: var(--danger); }
   .menu {
     position: fixed; z-index: 6; width: 300px; overflow-y: auto; box-sizing: border-box;
     padding: 4px; background: var(--elevated); border: 1px solid var(--border-strong);

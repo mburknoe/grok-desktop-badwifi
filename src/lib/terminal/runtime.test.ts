@@ -299,6 +299,86 @@ describe("terminal runtime", () => {
     expect(rt.snapshot().permissions[id]).toBeNull();
   });
 
+  describe("Accept all (F-069)", () => {
+    const mode = (current: string) => [
+      { type: "select", id: "mode", name: "Mode", category: "mode", currentValue: current, options: [{ value: "ask", name: "Ask" }, { value: "bypass", name: "Bypass permissions" }] },
+    ];
+    const ask = (id: string, requestId: unknown, options: Record<string, unknown>[]) =>
+      publish(id, "permission.ask", { requestId, params: { options } });
+    const allowOnce = { optionId: "once", name: "Allow once", kind: "allow_once" };
+    const allowAlways = { optionId: "always", name: "Always", kind: "allow_always" };
+    const reject = { optionId: "no", name: "Reject", kind: "reject_once" };
+    const configs = () => called("session_set_config");
+
+    it("approves new requests, preferring always, else once, and never reject", async () => {
+      const rt = await onePrompt();
+      const id = active(rt).id;
+      rt.setAcceptAll(id, true);
+      expect(rt.snapshot().acceptAll[id]).toBe(true);
+      ask(id, 1, [reject, allowOnce, allowAlways]);
+      ask(id, 2, [reject, allowOnce]);
+      ask(id, 3, [reject]);
+      expect(called("permission_answer")).toEqual([
+        { session: id, requestId: 1, optionId: "always" },
+        { session: id, requestId: 2, optionId: "once" },
+      ]);
+      expect(rt.snapshot().permissions[id]?.rpcId).toBe(3);
+    });
+
+    it("answers a request that is already waiting, and not when off", async () => {
+      const rt = await onePrompt();
+      const id = active(rt).id;
+      ask(id, 1, [allowOnce]);
+      expect(called("permission_answer")).toEqual([]);
+      rt.setAcceptAll(id, true);
+      expect(called("permission_answer")).toEqual([{ session: id, requestId: 1, optionId: "once" }]);
+      rt.setAcceptAll(id, false);
+      ask(id, 2, [allowOnce]);
+      expect(called("permission_answer")).toHaveLength(1);
+    });
+
+    it("switches to a bypass mode and restores the previous one, only if still set", async () => {
+      const rt = await onePrompt();
+      const id = active(rt).id;
+      publish(id, "session.update", { type: "config", options: mode("ask") });
+      rt.setAcceptAll(id, true);
+      expect(configs()).toEqual([{ session: id, configId: "mode", value: "bypass" }]);
+      publish(id, "session.update", { type: "config", options: mode("bypass") });
+      rt.setAcceptAll(id, false);
+      expect(configs().at(-1)).toEqual({ session: id, configId: "mode", value: "ask" });
+
+      rt.setAcceptAll(id, true);
+      publish(id, "session.update", { type: "config", options: mode("ask") }); // changed by hand meanwhile
+      const before = configs().length;
+      rt.setAcceptAll(id, false);
+      expect(configs()).toHaveLength(before);
+    });
+
+    it("is per session, off for new sessions, and cleared by a restart or the end", async () => {
+      const rt = await onePrompt();
+      const first = active(rt).id;
+      rt.setAcceptAll(first, true);
+      await rt.newSession();
+      const second = active(rt).id;
+      await rt.sendPrompt(second, "hello");
+      await settle();
+      expect(rt.snapshot().acceptAll[second]).toBeUndefined();
+      ask(second, 1, [allowOnce]);
+      expect(called("permission_answer")).toEqual([]);
+
+      row(first).procId = "proc-new";
+      state(first, "starting");
+      state(first, "ready");
+      expect(rt.snapshot().acceptAll[first]).toBeUndefined();
+      rt.setAcceptAll(first, true);
+      row(first).procId = null;
+      state(first, "ended", { reason: "exit" });
+      expect(rt.snapshot().acceptAll[first]).toBeUndefined();
+      rt.setAcceptAll(first, true); // no live agent: stays off
+      expect(rt.snapshot().acceptAll[first]).toBeUndefined();
+    });
+  });
+
   it("shows and clears permission requests, and drops one with its process", async () => {
     const rt = await onePrompt();
     const id = active(rt).id;
