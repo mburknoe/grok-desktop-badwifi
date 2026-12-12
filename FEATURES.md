@@ -611,11 +611,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-068 Palette: Grok Bots and Projects
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f068
 - **Desc**: Ctrl+K also finds Grok Bots and Projects, from the sidebar data already in memory (no extra loading), and opens them exactly as a sidebar click does.
 - **Human**: Mike, 2026-12-11: bots and projects are missing from Ctrl+K search.
 - **Architect**: Task: `tasks/F-068.md` (branch `f068-palette-bots-projects`, Devboard #70). Pre-alpha.6.
+- **Worker**: Bots and Projects groups in `paletteBuiltins.ts` (`grokLinkCommands`); tests in `paletteGrok.test.ts`. UI not spot-checked in the app.
 - **Updated**: 2026-12-11
 
 ## F-069 Terminal: Accept all button

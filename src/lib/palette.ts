@@ -47,7 +47,7 @@ export interface Section {
 
 export const RECENT = "Recent";
 /** Groups always appear in this order. Others follow in the order they turn up. */
-export const PALETTE_GROUPS = ["Sessions", "Chats", "Agent", "This session", "Go to", "Settings", "Actions"] as const;
+export const PALETTE_GROUPS = ["Sessions", "Chats", "Bots", "Projects", "Agent", "This session", "Go to", "Settings", "Actions"] as const;
 
 const IDLE_PER_GROUP = 5;
 const QUERY_PER_GROUP = 20;
