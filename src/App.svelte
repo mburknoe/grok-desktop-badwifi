@@ -32,6 +32,7 @@
   import { focusSidebar, sidebarCommand, sidebarHasFocus } from "./lib/sidebarBridge";
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
+  import { cancelChatFocus, claimChatFocus } from "./lib/chatFocus";
   import { fromChatPane, initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { fetchAccountUsage } from "./lib/usage/account";
@@ -216,6 +217,10 @@
 
   // F-061: the command palette. It remembers where focus was, to put it back.
   let paletteOpen = $state(false);
+  // F-073: a prompt that is still loading must not pull focus from another view.
+  $effect(() => {
+    if (view !== "chat" || paletteOpen) cancelChatFocus();
+  });
   let paletteReturn: HTMLElement | null = null;
 
   async function openPalette() {
@@ -282,7 +287,7 @@
       void run(id);
     });
     void initShortcuts();
-    const stopPalette = registerBuiltinCommands({ run, activate, openSettings: openSettingsAt });
+    const stopPalette = registerBuiltinCommands({ run: (id) => run(id, true), activate, openSettings: openSettingsAt });
     const stopSession = registerSessionCommands({
       showChanges: async () => {
         view = "terminal";
@@ -371,14 +376,7 @@
   async function activate(target: Target, focus: boolean) {
     if (target.type === "chat") {
       view = "chat";
-      if (focus) {
-        await tick();
-        try {
-          await invoke("chat_focus_composer");
-        } catch {
-          // The prompt is still shown; focus stays where the webview left it.
-        }
-      }
+      if (focus) await claimChatFocus()();
       return;
     }
     if (target.type === "terminal") {
@@ -404,15 +402,9 @@
     }
     if (target.type === "chat-item") {
       view = "chat";
+      const land = focus ? claimChatFocus() : null;
       await openChat(target.url);
-      if (focus) {
-        await tick();
-        try {
-          await invoke("chat_focus_composer");
-        } catch {
-          // The prompt is still shown; focus stays where the webview left it.
-        }
-      }
+      await land?.();
       return;
     }
     if (target.type === "search") {
@@ -422,22 +414,27 @@
     }
     if (target.type === "grok-url") {
       view = "chat";
+      const land = focus ? claimChatFocus() : null;
       try {
         await invoke("history_open", { url: target.url });
       } catch {
         // The row stays. Show grok.com sidebar is still in the footer.
       }
+      await land?.();
       return;
     }
     if (target.type === "grok-click") {
       view = "chat";
+      const land = focus ? claimChatFocus() : null;
       try {
         if (target.bot) await openBot(target.bot);
         else await invoke("history_click", { index: target.index });
       } catch {
         const current = loadChatLayout();
         commitChatLayout({ ...current, hideSidebar: false });
+        return;
       }
+      await land?.();
       return;
     }
     if (target.type === "show-grok") {
@@ -457,14 +454,14 @@
     await focusUi();
   }
 
-  async function stepChats(dir: -1 | 1) {
+  async function stepChats(dir: -1 | 1, focus: boolean) {
     const rows = buildRows(composeSidebar(orgSnapshot(), historySnapshot(), ""), {
       ...defaultFlags(),
       chatsMore: true,
       historyClosed: [],
     });
     const target = stepChat(rows, view === "chat" ? activeChatUrl() : "", dir);
-    if (target) await activate(target, false);
+    if (target) await activate(target, focus);
     else flash(dir > 0 ? "Already at the last chat in the sidebar" : "Already at the first chat in the sidebar");
   }
 
@@ -501,7 +498,7 @@
     }
   }
 
-  async function run(id: string) {
+  async function run(id: string, fromPalette = false) {
     // Read before any await. Esc from the grok.com pane always goes to the sidebar,
     // even though a row is still this document's active element.
     const leaving = id === "sidebar.focus" && !fromChatPane() && sidebarHasFocus() && !document.querySelector(".sidebar [role='menu']");
@@ -509,6 +506,7 @@
       await (paletteOpen ? closePalette() : openPalette());
       return;
     }
+    cancelChatFocus();
     // A shortcut pressed over the palette closes it and does its job.
     if (paletteOpen) await closePalette();
     if (id === "help.shortcuts") {
@@ -517,7 +515,7 @@
     }
     if (id === "chat.prev" || id === "chat.next") {
       // Sidebar order: previous is the chat above, next the one below.
-      await stepChats(id === "chat.next" ? 1 : -1);
+      await stepChats(id === "chat.next" ? 1 : -1, fromPalette);
       return;
     }
     if (id === "chat.focusInput") {
@@ -565,11 +563,12 @@
     if (id === "chat.new") {
       // Same as the sidebar's New chat: it opens in the existing chat pane, never a new window.
       const target = linkTarget(fixedLinks(historySnapshot().entries).newChat);
-      if (target) await activate(target, false);
+      if (target) await activate(target, true);
       return;
     }
     if (id === "view.chat") {
       view = "chat";
+      if (fromPalette) await claimChatFocus()();
       return;
     }
     if (id === "view.terminal") {
@@ -647,7 +646,7 @@
     const extra = pluginCommand(id);
     if (!extra) return;
     if (extra.kind === "registry") {
-      if (extra.actionId && extra.actionId !== id) await run(extra.actionId);
+      if (extra.actionId && extra.actionId !== id) await run(extra.actionId, fromPalette);
       return;
     }
     view = "terminal";

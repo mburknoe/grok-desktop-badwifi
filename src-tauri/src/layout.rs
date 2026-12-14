@@ -287,15 +287,22 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-const FOCUS_COMPOSER: &str = r#"(function(){try{if(window.top!==window)return;}catch(e){return;}var nodes=document.querySelectorAll('textarea,[contenteditable="true"],[role="textbox"]');for(var i=nodes.length-1;i>=0;i--){var el=nodes[i];if(el.disabled)continue;var r=el.getBoundingClientRect();if(r.width<2||r.height<2)continue;var s=window.getComputedStyle(el);if(s.visibility==="hidden"||s.display==="none")continue;try{el.focus();}catch(err){}return;}})();"#;
+const FOCUS_COMPOSER: &str = include_str!("focus_composer.js");
+
+fn focus_script(keep: bool) -> String {
+    format!("{}({keep});", FOCUS_COMPOSER.trim_end())
+}
 
 /// Focus the chat webview, then the lowest visible prompt. No page text comes back.
-pub fn focus_chat_composer(app: &AppHandle) -> Result<(), String> {
+/// `keep` is a retry: it runs in the page only and never moves focus between webviews.
+pub fn focus_chat_composer(app: &AppHandle, keep: bool) -> Result<(), String> {
     let Some(chat) = app.get_webview(CHAT) else {
         return Ok(());
     };
-    let _ = chat.set_focus();
-    let _ = chat.eval(FOCUS_COMPOSER);
+    if !keep {
+        let _ = chat.set_focus();
+    }
+    let _ = chat.eval(&focus_script(keep));
     Ok(())
 }
 
@@ -366,6 +373,12 @@ pub fn set_chat_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn focus_script_calls_the_function_with_the_retry_flag() {
+        assert!(focus_script(false).ends_with("})(false);"));
+        assert!(focus_script(true).ends_with("})(true);"));
+    }
 
     #[test]
     fn clamp_keeps_chat_inside_the_window() {
