@@ -645,8 +645,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-14
 
 ## F-072 Bundle the code (mono) font
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f072
 - **Desc**: Ship IBM Plex Mono, the first font in the code font stack, inside the app so code, diffs and paths look the same on every machine. Remove Geist Mono from the stack. No other visual changes.
 - **Architect**: Task: `tasks/F-072.md` (branch `f072-mono-font`, Devboard #74).
+- **Architect**: Reviewed and merged Dec 14 (branch CI run 49353315728, Linux+Windows green). IBM Plex Mono latin 400 and 600 (about 30 KB) plus its OFL license; font-display swap, not preloaded, and the mono files are not fetched at startup. Geist Mono removed from the stack. No other visual changes.
 - **Updated**: 2026-12-14
