@@ -636,9 +636,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Reviewed and merged Dec 14 (branch CI run 49344262028, Linux+Windows green). Collapsed Projects rows now file under Projects; known projects are dropped from Bots; sidebar cache is stamped with a schema number and app version, so older caches are discarded while theme, zoom and pins stay; "Reload and clear app cache" is in Settings > About > Troubleshooting and Ctrl+K, and leaves cookies and sign-in alone. Spot-checked in a signed-out Linux release build. Limits: a linkless bot with a project's exact name is hidden, and truncated labels are matched only by the cache version and the reload action.
 
 ## F-071 Bundle Inter font and local assets audit
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f071
 - **Desc**: Ship the Inter font inside the app so Windows no longer falls back to Segoe UI, and check that nothing else the UI needs is loaded remotely or depends on installed fonts. Current font weights, sizes and bold headers stay the same.
 - **Human**: Mike, 2026-12-14: keep the weights and bolding; the font family feels generic, so bundle the correct font in the app, and look for anything else that should be bundled. Performance is a feature.
 - **Architect**: Task: `tasks/F-071.md` (branch `f071-bundle-fonts`, Devboard #73). Inter bundled (+136 KB); mono and italic left for Mike/Archi. Not tried on Windows.
+- **Architect**: Reviewed and merged Dec 14 (CI on the branch run 49344277103 and on the rebase onto F-070 run 49346175317, Linux+Windows green). Inter variable latin (47 KB, preloaded) and latin-ext (83 KB, loaded only when needed) with font-display swap and the OFL license. Weights, sizes, colors and headers unchanged. Only the latin file loads at startup, and no remote requests. Audit: no CDN, Google Fonts or remote images; the mono font (IBM Plex Mono / Geist Mono) is not bundled, which is left for Mike.
 - **Updated**: 2026-12-14
