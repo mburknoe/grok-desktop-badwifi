@@ -651,3 +651,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-072.md` (branch `f072-mono-font`, Devboard #74).
 - **Architect**: Reviewed and merged Dec 14 (branch CI run 49353315728, Linux+Windows green). IBM Plex Mono latin 400 and 600 (about 30 KB) plus its OFL license; font-display swap, not preloaded, and the mono files are not fetched at startup. Geist Mono removed from the stack. No other visual changes.
 - **Updated**: 2026-12-14
+
+## F-073 Focus the chat box after opening from Ctrl+K
+- **Status**: todo
+- **Owner**: claude-f073
+- **Desc**: After opening a chat, bot, project or new chat from Ctrl+K, the cursor goes straight into the grok.com message box so you can type right away. Sidebar Tab ("Open and focus input") does the same.
+- **Human**: Mike, 2026-12-14: opened Archi from Ctrl+K and the cursor was not put in the chat window.
+- **Architect**: Task: `tasks/F-073.md` (branch `f073-palette-focus`, Devboard #75).
+- **Updated**: 2026-12-14
