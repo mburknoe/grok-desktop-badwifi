@@ -643,3 +643,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Task: `tasks/F-071.md` (branch `f071-bundle-fonts`, Devboard #73). Inter bundled (+136 KB); mono and italic left for Mike/Archi. Not tried on Windows.
 - **Architect**: Reviewed and merged Dec 14 (CI on the branch run 49344277103 and on the rebase onto F-070 run 49346175317, Linux+Windows green). Inter variable latin (47 KB, preloaded) and latin-ext (83 KB, loaded only when needed) with font-display swap and the OFL license. Weights, sizes, colors and headers unchanged. Only the latin file loads at startup, and no remote requests. Audit: no CDN, Google Fonts or remote images; the mono font (IBM Plex Mono / Geist Mono) is not bundled, which is left for Mike.
 - **Updated**: 2026-12-14
+
+## F-072 Bundle the code (mono) font
+- **Status**: in progress
+- **Owner**: claude-f072
+- **Desc**: Ship IBM Plex Mono, the first font in the code font stack, inside the app so code, diffs and paths look the same on every machine. Remove Geist Mono from the stack. No other visual changes.
+- **Architect**: Task: `tasks/F-072.md` (branch `f072-mono-font`, Devboard #74).
+- **Updated**: 2026-12-14
