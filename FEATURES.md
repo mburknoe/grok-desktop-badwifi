@@ -632,5 +632,5 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: Projects no longer show under Bots, and the sidebar cache is versioned so upgrades drop stale data. A new "Reload and clear app cache" action in Settings and Ctrl+K refreshes the app without signing out.
 - **Human**: Mike, 2026-12-14: after upgrading on Windows, old cached items show in the sidebar and there is no app-wide refresh; projects also appear under Bots.
 - **Architect**: Task: `tasks/F-070.md` (branch `f070-sidebar-cache`, Devboard #72).
-- **Notes**: Built on `f070-sidebar-cache`; tests green. Not tried signed in or on Windows.
+- **Notes**: Built on `f070-sidebar-cache`; tests green. Not tried signed in or on Windows. Devboard #72 is still in Inbox, so it could not be submitted.
 - **Updated**: 2026-12-14
