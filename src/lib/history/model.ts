@@ -236,6 +236,23 @@ function dedupeBots(entries: InventoryEntry[]): InventoryEntry[] {
 const BOT_FORGET_MS = 150_000;
 const BOT_FORGET_READS = 3;
 
+const PROJECT_HREF = /^(?:https:\/\/(?:www\.)?grok\.com)?\/project\//;
+const BOT_HREF = /^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//;
+
+/**
+ * F-070: a project is never a bot. Drops bot entries that link to a project, or
+ * that have no bot link and carry a known project's name (rows an older read
+ * filed wrongly while grok.com's Projects section was collapsed).
+ */
+export function dropProjectBots(entries: InventoryEntry[], projects: ProjectItem[]): InventoryEntry[] {
+  const names = new Set(projects.map((project) => botKey(project.name || "Untitled Project")));
+  for (const entry of entries) if (entry.section === "projects") names.add(botKey(entry.label));
+  const kept = entries.filter(
+    (entry) => entry.section !== "bots" || (!PROJECT_HREF.test(entry.href) && (BOT_HREF.test(entry.href) || !names.has(botKey(entry.label)))),
+  );
+  return kept.length === entries.length ? entries : kept;
+}
+
 /**
  * Bots stay until a page shows a new set: grok.com only renders them on some
  * pages, and a settling page can show just a few (F-046). A read with no bots
@@ -245,8 +262,10 @@ const BOT_FORGET_READS = 3;
  */
 export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], now = Date.now()): InventoryEntry[] {
   if (fresh.length === 0) return prev;
-  const kept = dedupeBots(prev.filter((entry) => entry.section === "bots"));
   const page = dedupeBots(fresh);
+  // A row this read files under Projects stops being a bot at once (F-070).
+  const filed = [...prev.filter((entry) => entry.section === "bots"), ...page.filter((entry) => entry.section === "projects")];
+  const kept = dedupeBots(dropProjectBots(filed, []).filter((entry) => entry.section === "bots"));
   const freshBots = page.filter((entry) => entry.section === "bots");
   if (freshBots.length === 0) return [...page, ...kept];
   const unused = new Set(freshBots);
@@ -580,7 +599,7 @@ export function fixedLinks(entries: InventoryEntry[]): { newChat: SideLink; imag
 function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, HistoryItem>, query: string): SideLink[] {
   const links: SideLink[] = [];
   const api = [...byId.values()].filter((item) => item.kind === "bot");
-  const roster = dedupeBots(history.entries.filter((entry) => entry.section === "bots"));
+  const roster = dedupeBots(dropProjectBots(history.entries, history.projects ?? []).filter((entry) => entry.section === "bots"));
   const push = (key: string, label: string, link: Omit<SideLink, "id" | "label" | "avatar">) => {
     if (!matches(label, query)) return;
     // Not the page index, which shifts between pages and would rebuild the row.

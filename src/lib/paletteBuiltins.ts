@@ -4,7 +4,7 @@ import { agentName, refreshAgents } from "./agents";
 import { pluginFolder } from "./ext";
 import { targets } from "./handoff";
 import { composeSidebar } from "./history/model";
-import { historySnapshot } from "./history/runtime";
+import { clearAppCache, historySnapshot } from "./history/runtime";
 import { transcriptMatcher } from "./localSearch";
 import { applyTerminal, orgSnapshot, renameOrgItem } from "./org/runtime";
 import { registerCommands, type Command } from "./palette";
@@ -180,6 +180,17 @@ function actionCommands(host: PaletteHost): Command[] {
     }));
 }
 
+function cacheCommands(): Command[] {
+  return [{
+    id: "app:clear-cache",
+    group: "Actions",
+    icon: "download",
+    title: "Reload and clear app cache",
+    keywords: "refresh sidebar reset stale troubleshooting",
+    run: () => clearAppCache(),
+  }];
+}
+
 export function registerBuiltinCommands(host: PaletteHost): () => void {
   const stops = [
     registerCommands("sessions", () => sessionCommands(host)),
@@ -189,6 +200,7 @@ export function registerBuiltinCommands(host: PaletteHost): () => void {
     registerCommands("current-session", () => currentCommands(host)),
     registerCommands("settings", () => settingsCommands(host)),
     registerCommands("actions", () => actionCommands(host)),
+    registerCommands("app-cache", () => cacheCommands()),
   ];
   return () => stops.forEach((stop) => stop());
 }

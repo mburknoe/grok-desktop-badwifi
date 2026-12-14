@@ -9,6 +9,7 @@
   import AgentsSettings from "../components/AgentsSettings.svelte";
   import AppIconPicker from "../components/AppIconPicker.svelte";
   import ChatSettings from "../components/ChatSettings.svelte";
+  import ClearCache from "../components/ClearCache.svelte";
   import HistoryDiagnostics from "../components/HistoryDiagnostics.svelte";
   import Icon from "../components/Icon.svelte";
   import MessagingSettings from "../components/MessagingSettings.svelte";
@@ -149,7 +150,7 @@
   async function keep(entry: Entry) {
     query = "";
     page = entry.page;
-    if (entry.id === "about.history") troubleOpen = true;
+    if (entry.id === "about.history" || entry.id === "about.reload") troubleOpen = true;
     await tick();
     const el = target(entry);
     if (!el) {
@@ -398,6 +399,7 @@
               <AboutCard />
               <details class="trouble" data-setting="about.history" data-frame="outside" bind:open={troubleOpen}>
                 <summary data-title="about.history">Troubleshooting</summary>
+                <ClearCache />
                 {#if troubleOpen}<HistoryDiagnostics />{/if}
               </details>
             {/if}

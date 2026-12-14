@@ -139,6 +139,7 @@ pub fn run() {
             history::history_open,
             history::history_pinned,
             history::history_projects,
+            history::history_reset,
             schedule::schedules_load,
             schedule::schedules_arm,
             schedule::schedules_save,

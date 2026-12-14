@@ -180,7 +180,7 @@ const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[da
 
 const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
-const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button[data-panel-open]")){var direct=headerText(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button[data-panel-open]");for(var b=buttons.length-1;b>=0;b--){var hit=headerText(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":sectionOf(el);out.push({index:i,label:label,href:href,section:section});}var seen={};for(var s=0;s<out.length;s++){if(out[s].href)seen[out[s].href]=1;}var bots=document.querySelectorAll('a[href^="/bot/"],a[href^="https://grok.com/bot/"]');for(var j=0;j<bots.length&&out.length<cap;j++){var a=bots[j];if(a.closest("main,article")&&!a.closest("nav,aside,[data-sidebar],[data-gd-grok-sidebar]"))continue;var bh=(a.getAttribute("href")||"").slice(0,300);if(!bh||seen[bh])continue;seen[bh]=1;var bm=a.querySelector("[data-sidebar-marquee-text]");var bl=(bm&&bm.getAttribute("data-sidebar-marquee-text"))||a.getAttribute("aria-label")||a.getAttribute("title")||a.textContent||"";bl=bl.replace(/\s+/g," ").trim().slice(0,80);if(!bl)continue;out.push({index:out.length,label:bl,href:bh,section:"Bots"});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function header(btn){if(!btn.hasAttribute("data-panel-open")&&!btn.hasAttribute("aria-expanded")&&(btn.closest("[data-sidebar-item-label]")||btn.querySelector("[data-sidebar-item-label]")))return "";return headerText(btn);}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button")){var direct=header(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button");for(var b=buttons.length-1;b>=0;b--){var hit=header(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":/^(?:https:\/\/(?:www\.)?grok\.com)?\/project\//.test(href)?"Projects":sectionOf(el);out.push({index:i,label:label,href:href,section:section});}var seen={};for(var s=0;s<out.length;s++){if(out[s].href)seen[out[s].href]=1;}var bots=document.querySelectorAll('a[href^="/bot/"],a[href^="https://grok.com/bot/"]');for(var j=0;j<bots.length&&out.length<cap;j++){var a=bots[j];if(a.closest("main,article")&&!a.closest("nav,aside,[data-sidebar],[data-gd-grok-sidebar]"))continue;var bh=(a.getAttribute("href")||"").slice(0,300);if(!bh||seen[bh])continue;seen[bh]=1;var bm=a.querySelector("[data-sidebar-marquee-text]");var bl=(bm&&bm.getAttribute("data-sidebar-marquee-text"))||a.getAttribute("aria-label")||a.getAttribute("title")||a.textContent||"";bl=bl.replace(/\s+/g," ").trim().slice(0,80);if(!bl)continue;out.push({index:out.length,label:bl,href:bh,section:"Bots"});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
 
 const CLICK_HEAD: &str = r#"(function(n){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var el=nodes[n];if(!el||typeof el.click!=="function")return "missing";el.click();return "ok";}catch(e){return "error";}})("#;
 
@@ -2377,6 +2377,32 @@ fn history_list_inner(app: AppHandle, search: String, page_token: String) -> Res
     }
 }
 
+/// "Reload and clear app cache" (F-070): forget the pulled lists and reload
+/// grok.com. Returns when the page is back, so the old one is not read again.
+/// Cookies and the sign-in are untouched.
+#[tauri::command]
+pub async fn history_reset(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        {
+            // Wait out a running pull, so it cannot refill what is cleared.
+            let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+            reset_cache(&mut cache());
+        }
+        crate::chat_load::reload_and_wait(&app, Duration::from_secs(20))
+    })
+    .await
+    .unwrap_or_else(|_| Err("history reset failed".into()))
+}
+
+fn reset_cache(slot: &mut Cache) {
+    slot.list.clear();
+    slot.list_next.clear();
+    slot.list_kind.clear();
+    slot.search_key.clear();
+    slot.search.clear();
+    slot.search_next.clear();
+}
+
 #[tauri::command]
 pub async fn history_probe(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || history_probe_blocking(app))
@@ -2714,6 +2740,26 @@ fn history_projects_blocking(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn reset_forgets_every_pulled_list() {
+        let row = items_from_rows(&[json!({"conversationId": "conv00001", "title": "Talk"})]);
+        assert_eq!(row.len(), 1);
+        let mut slot = Cache {
+            list: row.clone(),
+            list_next: "next".into(),
+            list_kind: "api".into(),
+            search_key: "talk".into(),
+            search: row,
+            search_next: "more".into(),
+            last_phase: String::new(),
+            last_http: 0,
+        };
+        reset_cache(&mut slot);
+        assert!(slot.list.is_empty() && slot.search.is_empty());
+        assert!(slot.list_next.is_empty() && slot.list_kind.is_empty());
+        assert!(slot.search_key.is_empty() && slot.search_next.is_empty());
+    }
 
     #[test]
     fn sign_in_url_allows_only_the_x_ai_sign_in_page() {
@@ -3374,6 +3420,8 @@ mod tests {
         assert_eq!(entries[1].href, "https://grok.com/project/ws_12345678");
         assert_eq!(entries[2].section, "chats");
         assert_eq!(entries[3].section, "");
+        // A collapsed section has no data-panel-open, and still heads its rows (F-070).
+        assert!(INVENTORY_SCRIPT.contains(r#"querySelectorAll("button")"#));
         assert!(INVENTORY_SCRIPT.contains("data-panel-open"));
         assert!(INVENTORY_SCRIPT.contains("Bots"));
         // grok.com now leaves the attribute empty and puts the label in the text (F-032).

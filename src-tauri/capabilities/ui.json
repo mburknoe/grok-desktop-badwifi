@@ -82,6 +82,7 @@
     "allow-history-open",
     "allow-history-pinned",
     "allow-history-projects",
+    "allow-history-reset",
     "allow-schedules-load",
     "allow-schedules-arm",
     "allow-schedules-save",

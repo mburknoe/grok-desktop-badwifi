@@ -80,6 +80,7 @@ fn main() {
                 "history_open",
                 "history_pinned",
                 "history_projects",
+                "history_reset",
                 "schedules_load",
                 "schedules_arm",
                 "schedules_save",

@@ -7,8 +7,9 @@
 //! `NavigationCompleted` are both main-frame signals. A navigation we block
 //! ourselves (policy) or cancel is not a failure. Nothing from the page is read.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::layout::{CHAT, UI};
@@ -124,6 +125,7 @@ pub fn started(app: &AppHandle) {
 }
 
 pub fn finished(app: &AppHandle) {
+    FINISHED.fetch_add(1, Ordering::Relaxed);
     handle(app, Event::Finished);
 }
 
@@ -201,6 +203,21 @@ pub fn reload(app: &AppHandle) -> Result<(), String> {
     // reports a start for this navigation.
     handle(app, Event::Started);
     chat.navigate(target).map_err(|e| e.to_string())
+}
+
+/// Page loads finished so far. A healthy reload stays "ready" and announces
+/// nothing, so this is how to tell that it is over (F-070).
+static FINISHED: AtomicU64 = AtomicU64::new(0);
+
+/// `reload`, then block until that load finishes or `limit` passes.
+pub fn reload_and_wait(app: &AppHandle, limit: Duration) -> Result<(), String> {
+    let before = FINISHED.load(Ordering::Relaxed);
+    reload(app)?;
+    let start = Instant::now();
+    while FINISHED.load(Ordering::Relaxed) == before && start.elapsed() < limit {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]

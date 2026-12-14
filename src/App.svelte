@@ -251,6 +251,8 @@
       await new Promise((done) => setTimeout(done, 60));
       const row = document.querySelector<HTMLElement>(`[data-setting="${CSS.escape(setting)}"]`);
       if (!row) continue;
+      // A row under Troubleshooting is hidden until that is open.
+      row.closest("details")?.setAttribute("open", "");
       const usable = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary";
       (row.matches(usable) ? row : row.querySelector<HTMLElement>(usable))?.focus();
       row.scrollIntoView({ block: "nearest" });

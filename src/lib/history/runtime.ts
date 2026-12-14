@@ -5,6 +5,7 @@ import {
   botIndex,
   botKey,
   emptyHistory,
+  dropProjectBots,
   dropUnlistedBots,
   listedBots,
   mergeHistory,
@@ -22,6 +23,9 @@ const listeners = new Set<() => void>();
 // launch and stays steady while grok.com pages load. Titles, ids and times only,
 // the same fields the org store already keeps. A sign-out clears it.
 const CACHE_KEY = "grok-desktop.sidebar-cache";
+// F-070: a cache written by another build or layout is ignored. Raise the first
+// number when the saved fields, or how they are read, change.
+const CACHE_VERSION = `2|${__GD_VERSION__}|${__GD_COMMIT__}`;
 const CACHE_DAYS = 30;
 
 function loadCache(): HistoryView {
@@ -29,17 +33,22 @@ function loadCache(): HistoryView {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return empty;
-    const saved = JSON.parse(raw) as { at?: number; list?: string; pinned?: string; projects?: string; entries?: string };
+    const saved = JSON.parse(raw) as { version?: string; at?: number; list?: string; pinned?: string; projects?: string; entries?: string };
+    if (saved.version !== CACHE_VERSION) {
+      localStorage.removeItem(CACHE_KEY);
+      return empty;
+    }
     if (typeof saved.at !== "number" || Date.now() - saved.at > CACHE_DAYS * 86_400_000) return empty;
     const list = parseHistoryPayload(saved.list ?? "");
     if (list.status !== "ok") return empty;
+    const projects = parseProjects(saved.projects ?? "");
     return {
       ...empty,
       ...list,
       nextPageToken: "",
       pinned: parsePinned(saved.pinned ?? ""),
-      projects: parseProjects(saved.projects ?? ""),
-      entries: parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots"),
+      projects,
+      entries: dropProjectBots(parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots"), projects),
     };
   } catch {
     return empty;
@@ -61,6 +70,7 @@ function saveCache(): void {
     localStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
+        version: CACHE_VERSION,
         at: Date.now(),
         list,
         pinned: JSON.stringify({ status: "ok", conversations: view.pinned }),
@@ -225,8 +235,10 @@ async function pullInventory(fromRetry = false): Promise<void> {
     const fresh = parseInventory(raw);
     const merged = mergeInventory(view.entries, fresh);
     noteDrop(view.entries, merged, botKeys(fresh).length < botKeys(view.entries).length ? "missing from several reads" : "replaced by a new set");
-    const entries = dropUnlistedBots(merged, listed, everListed);
-    noteDrop(merged, entries, "not in the full list");
+    const unlisted = dropUnlistedBots(merged, listed, everListed);
+    noteDrop(merged, unlisted, "not in the full list");
+    const entries = dropProjectBots(unlisted, view.projects);
+    noteDrop(unlisted, entries, "a project, not a bot");
     if (!same(view.entries, entries)) {
       view = { ...view, entries };
       emit();
@@ -247,6 +259,48 @@ function scheduleBotRetry(): void {
     botTimer = null;
     void enqueue(() => pullInventory(true));
   }, wait);
+}
+
+let clearing: Promise<void> | null = null;
+
+/**
+ * F-070: "Reload and clear app cache". Drops our sidebar and list caches, reloads
+ * the grok.com pane and reads the lists again. Cookies, the sign-in and settings
+ * (theme, zoom, pins, folders) are not touched.
+ */
+export function clearAppCache(): Promise<void> {
+  clearing ??= runClear().finally(() => {
+    clearing = null;
+  });
+  return clearing;
+}
+
+async function runClear(): Promise<void> {
+  // Queued behind any running pull, so that pull cannot bring the old lists back.
+  await enqueue(async () => {
+    stopAuthRetry();
+    if (botTimer) clearTimeout(botTimer);
+    botTimer = null;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    authStrikes = 0;
+    authRetries = 0;
+    botTries = 0;
+    listed = null;
+    everListed.clear();
+    lastDrop = null;
+    try {
+      localStorage.removeItem(CACHE_KEY);
+    } catch {
+      // The next save overwrites it.
+    }
+    view = emptyHistory();
+    for (const listener of listeners) listener();
+    // Rust drops its lists, reloads grok.com and answers once the page is back.
+    // With no pane to reload, the lists are still read again.
+    await invoke("history_reset").catch(() => {});
+  });
+  await refreshHistory(search, "", "retry");
 }
 
 /** Clicks a button-only bot where it is now. Throws when this page has no such row. */
@@ -274,7 +328,9 @@ async function pullProjects(): Promise<void> {
     const raw = await invoke<string>("history_projects");
     const projects = raw && parseStatus(raw) === "ok" ? parseProjects(raw) : null;
     if (projects && !same(view.projects, projects)) {
-      view = { ...view, projects };
+      const entries = dropProjectBots(view.entries, projects);
+      noteDrop(view.entries, entries, "a project, not a bot");
+      view = { ...view, projects, entries };
       emit();
     }
   } catch {

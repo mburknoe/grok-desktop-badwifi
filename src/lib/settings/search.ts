@@ -196,6 +196,13 @@ export function buildIndex(sources: IndexSources): Entry[] {
     { id: "updates.channel", page: "updates", section: "", title: "Last checked", options: ["Channel", "stable", "test builds"] },
     { id: "about.app", page: "about", section: "", title: "Grok Desktop", options: ["Version"], desc: "Unofficial desktop client for grok.com and the grok CLI" },
     {
+      id: "about.reload",
+      page: "about",
+      section: "Troubleshooting",
+      title: "Reload and clear app cache",
+      desc: "Reads the sidebar again and reloads grok.com. You stay signed in, and your settings and pins are kept.",
+    },
+    {
       id: "about.history",
       page: "about",
       section: "Troubleshooting",
