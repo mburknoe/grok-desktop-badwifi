@@ -627,9 +627,9 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-071 Bundle Inter font and local assets audit
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f071
 - **Desc**: Ship the Inter font inside the app so Windows no longer falls back to Segoe UI, and check that nothing else the UI needs is loaded remotely or depends on installed fonts. Current font weights, sizes and bold headers stay the same.
 - **Human**: Mike, 2026-12-14: keep the weights and bolding; the font family feels generic, so bundle the correct font in the app, and look for anything else that should be bundled. Performance is a feature.
-- **Architect**: Task: `tasks/F-071.md` (branch `f071-bundle-fonts`, Devboard #73).
+- **Architect**: Task: `tasks/F-071.md` (branch `f071-bundle-fonts`, Devboard #73). Inter bundled (+136 KB); mono and italic left for Mike/Archi. Not tried on Windows.
 - **Updated**: 2026-12-14
