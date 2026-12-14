@@ -653,10 +653,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-14
 
 ## F-073 Focus the chat box after opening from Ctrl+K
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f073
 - **Desc**: After opening a chat, bot, project or new chat from Ctrl+K, the cursor goes straight into the grok.com message box so you can type right away. Sidebar Tab ("Open and focus input") does the same.
 - **Human**: Mike, 2026-12-14: opened Archi from Ctrl+K and the cursor was not put in the chat window.
 - **Architect**: Task: `tasks/F-073.md` (branch `f073-palette-focus`, Devboard #75).
 - **Notes**: Fixed on the branch. Seen working for New chat in the real app (signed out); a real bot or project not tried, nor Windows.
 - **Updated**: 2026-12-14
+- **Architect**: Reviewed and merged Dec 14 (branch CI run 49376403553, Linux+Windows green). Ctrl+K bot, project, chat, New chat, Open Chat and Previous/Next now put the cursor in the grok.com message box, retrying for up to 3 s while the page loads and stopping if you click or type elsewhere. Sidebar Tab does the same; sidebar click and Enter still keep focus in the sidebar. Ctrl+N now focuses the message box too. Seen for New chat in a signed-out Linux release build; a real bot, project or chat not tried, nor Windows.
