@@ -86,7 +86,7 @@ Every shortcut can be changed in Settings → Keyboard shortcuts. They also work
 
 Sixteen themes are built in (Settings › Appearance), and you can add your own. Palette sources and licenses are in [THEME-CREDITS.md](THEME-CREDITS.md).
 
-The UI font is [Inter](https://github.com/rsms/inter), bundled under the SIL Open Font License 1.1 ([license](public/fonts/Inter-OFL.txt)).
+The UI font is [Inter](https://github.com/rsms/inter), bundled under the SIL Open Font License 1.1 ([license](public/fonts/Inter-OFL.txt)). The code font is [IBM Plex Mono](https://github.com/IBM/plex), bundled under the same license ([license](public/fonts/IBMPlexMono-OFL.txt)).
 
 ## Build from source
 

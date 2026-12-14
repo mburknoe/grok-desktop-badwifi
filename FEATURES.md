@@ -645,7 +645,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-14
 
 ## F-072 Bundle the code (mono) font
-- **Status**: in progress
+- **Status**: review
 - **Owner**: claude-f072
 - **Desc**: Ship IBM Plex Mono, the first font in the code font stack, inside the app so code, diffs and paths look the same on every machine. Remove Geist Mono from the stack. No other visual changes.
 - **Architect**: Task: `tasks/F-072.md` (branch `f072-mono-font`, Devboard #74).

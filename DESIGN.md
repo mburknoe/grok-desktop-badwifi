@@ -46,14 +46,14 @@ Map Ayu Dark palette onto the tokens above (or extend as needed). Must be select
 - Additional themes must override the tokens above (full CSS variable set).
 - Never hard-code colors outside the token layer.
 - Accent color can be user-swappable later; default remains the restrained blue.
-- Fallback fonts: `"Inter", ui-sans-serif, system-ui, sans-serif`. Code: `IBM Plex Mono` or `Geist Mono`. `universalSans` is optional if installed.
+- Fallback fonts: `"Inter", ui-sans-serif, system-ui, sans-serif`. Code: `IBM Plex Mono` (bundled). `universalSans` is optional if installed.
 
 ---
 
 ## 2. Typography
 
 Primary UI: geometric grotesque (Inter / Geist / system).  
-Code / data: `IBM Plex Mono` or `Geist Mono`.
+Code / data: `IBM Plex Mono`.
 
 | Role | Size | Weight | Line-height |
 |------|------|--------|-------------|
