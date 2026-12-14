@@ -13,6 +13,16 @@
   let history = $state<HistoryView>(historySnapshot());
   let probe = $state<HistoryProbe>({ status: "error", paths: [], conversations: false });
   let busy = $state(false);
+  let copied = $state("");
+
+  async function copyMarkup() {
+    try {
+      const rows = await invoke<number>("history_bot_markup");
+      copied = rows > 0 ? `Copied ${rows} bot ${rows === 1 ? "row" : "rows"}.` : "No bot rows on this page.";
+    } catch {
+      copied = "Could not copy. Is the chat pane on grok.com?";
+    }
+  }
 
   const listRequest = $derived(listRequestWord(history));
   const httpStatus = $derived(
@@ -59,6 +69,9 @@
   <p class="line"><span class="name">Probe</span> {probeWord}</p>
   <p class="line"><span class="name">Conversations list path</span> {pathSeen}</p>
   <p class="line"><span class="name">Bots</span> {bots}</p>
+  <button type="button" class="act" onclick={() => void copyMarkup()}>Copy bot row markup</button>
+  <p class="hint">Includes bot names and the text in those rows. Tokens, emails and data URLs are removed.</p>
+  <p class="line" role="status">{copied}</p>
   <p class="name paths">Resource paths</p>
   {#if probe.paths.length === 0}
     <p class="line">none</p>

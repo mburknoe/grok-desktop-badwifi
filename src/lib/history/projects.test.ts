@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { composeSidebar, dropProjectBots, emptyHistory, mergeInventory, parseInventory, type InventoryEntry, type ProjectItem } from "./model";
 import { emptyStore } from "../org/model";
 import rust from "../../../src-tauri/src/history.rs?raw";
+import signals from "../../../src-tauri/src/bot/signals.js?raw";
 
 // The script Rust evaluates in the grok.com pane, run against a mock sidebar.
-const script = /const INVENTORY_SCRIPT: &str = r#"([\s\S]*?)"#;/.exec(rust)![1];
+// Rust joins an opening line, bot/signals.js and the body.
+const body = /const INVENTORY_SCRIPT: &str = concat!\([\s\S]*?r#"([\s\S]*?)"#,\s*\);/.exec(rust)![1];
+const script = `(function(){try{${signals}${body}`;
 
 const item = (label: string, href = "") =>
   href ? `<a href="${href}"><span data-sidebar-item-label="${label}">${label}</span></a>` : `<button><span data-sidebar-item-label="${label}">${label}</span></button>`;
@@ -25,6 +28,14 @@ function read(projectsOpen: boolean, headerAttrs = true): [string, string][] {
 afterEach(() => (document.body.innerHTML = ""));
 
 describe("the sidebar read", () => {
+  it("reports a status for bot rows only (F-074)", () => {
+    const busy = `<li><a href="/bot/abc"><span data-grok-state="thinking"></span><span data-sidebar-item-label="James">James</span></a></li>`;
+    const calm = `<li><a href="/bot/def"><span data-sidebar-item-label="CeeBee">CeeBee</span></a></li>`;
+    document.body.innerHTML = `<nav data-sidebar>${item("Imagine", "/imagine")}${section("Bots", true, `<ul>${busy}${calm}</ul>`)}</nav>`;
+    const rows = JSON.parse((0, eval)(script) as string) as { label: string; status: string }[];
+    expect(rows.map((row) => [row.label, row.status])).toEqual([["Imagine", ""], ["James", "working"], ["CeeBee", "unknown"]]);
+  });
+
   it.each([
     ["expanded", true, true],
     ["collapsed", false, true],

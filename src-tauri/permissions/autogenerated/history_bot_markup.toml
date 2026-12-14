@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-bot-markup"
+description = "Enables the history_bot_markup command without any pre-configured scope."
+commands.allow = ["history_bot_markup"]
+
+[[permission]]
+identifier = "deny-history-bot-markup"
+description = "Denies the history_bot_markup command without any pre-configured scope."
+commands.deny = ["history_bot_markup"]

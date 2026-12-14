@@ -35,6 +35,8 @@ export interface SideLink {
   kind?: "search" | "link";
   /** Avatar token slot, 1 through 6. */
   avatar?: number;
+  /** F-074: a bot that is working, needs you or has unread news. */
+  status?: "working" | "attention" | "unread";
 }
 
 export interface TreeModel {
@@ -105,6 +107,7 @@ export interface Row {
   expanded?: boolean;
   starred?: boolean;
   avatar?: number;
+  status?: SideLink["status"];
   /** F-057: a group label drawn above this Terminal row. Not a row of its own. */
   heading?: { group: Group; label: string };
 }
@@ -237,6 +240,7 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
       clickIndex: item.clickIndex,
       bot: item.bot,
       avatar: item.avatar,
+      status: item.status,
     });
   }
   if (items.length > SECTION_LIMIT) {

@@ -28,11 +28,18 @@ export interface HistoryGroupDto {
   ids: string[];
 }
 
+/** F-074: a bot's state as grok.com's sidebar shows it (src-tauri/src/bot/signals.js). */
+export type BotStatus = "working" | "attention" | "unread" | "idle" | "unknown";
+/** Weakest first. */
+const BOT_STATUSES: readonly BotStatus[] = ["unknown", "idle", "unread", "working", "attention"];
+
 export interface InventoryEntry {
   index: number;
   label: string;
   href: string;
   section: "" | "bots" | "projects" | "chats";
+  /** Bots only (F-074). Live: never cached. */
+  status?: BotStatus;
   /** A bot a smaller read left out (F-046): when that began, and how many reads. */
   missedAt?: number;
   misses?: number;
@@ -227,6 +234,9 @@ function dedupeBots(entries: InventoryEntry[]): InventoryEntry[] {
     }
     const first = out[hit];
     out[hit] = { ...first, label: fullerLabel(first.label, label), href: first.href || entry.href };
+    if (entry.status && BOT_STATUSES.indexOf(entry.status) > (first.status ? BOT_STATUSES.indexOf(first.status) : -1)) {
+      out[hit].status = entry.status;
+    }
     at.set(key, hit);
     if (entry.href) at.set(entry.href, hit);
   }
@@ -302,6 +312,24 @@ export function mergeInventory(prev: InventoryEntry[], fresh: InventoryEntry[], 
     bots.push({ ...old, missedAt, misses });
   }
   return [...page.filter((entry) => entry.section !== "bots"), ...bots, ...unused];
+}
+
+/**
+ * F-074: status is only what this read shows. A bot the read leaves out has
+ * none. The roster itself is untouched; an unchanged list is returned as is.
+ */
+export function applyBotStatus(entries: InventoryEntry[], fresh: InventoryEntry[]): InventoryEntry[] {
+  const seen = fresh.filter((entry) => entry.section === "bots");
+  let changed = false;
+  const next = entries.map((entry) => {
+    if (entry.section !== "bots") return entry;
+    const hit = seen.find((other) => !!entry.href && other.href === entry.href) ?? seen.find((other) => sameBot(entry, other));
+    if (hit?.status === entry.status) return entry;
+    changed = true;
+    const { status: _old, ...rest } = entry;
+    return hit?.status ? { ...rest, status: hit.status } : rest;
+  });
+  return changed ? next : entries;
 }
 
 /**
@@ -609,7 +637,8 @@ function botLinks(store: OrgStore, history: HistoryView, byId: Map<string, Histo
     const key = botKey(entry.label);
     // An API bot item's id may not be a bot id, so it never lends its link.
     const url = entry.href || undefined;
-    push(key, entry.label, { url, clickIndex: url ? undefined : entry.index, bot: url ? undefined : entry.label });
+    const status = entry.status === "working" || entry.status === "attention" || entry.status === "unread" ? entry.status : undefined;
+    push(key, entry.label, { url, clickIndex: url ? undefined : entry.index, bot: url ? undefined : entry.label, status });
   }
   if (roster.length > 0) return links;
   const seen = new Set<string>();
@@ -850,7 +879,11 @@ function parseEntry(value: unknown): InventoryEntry | null {
   if (typeof raw.label !== "string" || !raw.label.trim()) return null;
   const href = typeof raw.href === "string" ? raw.href : "";
   const section = raw.section === "bots" || raw.section === "projects" || raw.section === "chats" ? raw.section : "";
-  return { index: raw.index, label: raw.label.slice(0, 80), href, section };
+  const entry: InventoryEntry = { index: raw.index, label: raw.label.slice(0, 80), href, section };
+  if (section === "bots" && typeof raw.status === "string") {
+    entry.status = BOT_STATUSES.find((known) => known === raw.status) ?? "unknown";
+  }
+  return entry;
 }
 
 function workspaceId(id: string): boolean {

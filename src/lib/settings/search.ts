@@ -207,7 +207,7 @@ export function buildIndex(sources: IndexSources): Entry[] {
       page: "about",
       section: "Troubleshooting",
       title: "History diagnostics",
-      options: ["Refresh", "List request", "HTTP status", "Probe", "Conversations list path", "Resource paths"],
+      options: ["Refresh", "List request", "HTTP status", "Probe", "Conversations list path", "Resource paths", "Copy bot row markup"],
       desc: "Labels only. No chat titles and no request bodies.",
     },
   ];

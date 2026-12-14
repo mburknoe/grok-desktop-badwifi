@@ -78,6 +78,7 @@
     "allow-history-list",
     "allow-history-probe",
     "allow-history-inventory",
+    "allow-history-bot-markup",
     "allow-history-click",
     "allow-history-open",
     "allow-history-pinned",

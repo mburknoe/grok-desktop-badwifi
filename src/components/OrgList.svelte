@@ -361,6 +361,9 @@ import { sameMap } from "../lib/sameMap";
     void focusCurrent();
   }
 
+  /** F-074: the avatar's accessible name and tooltip. */
+  const STATUS_NAMES = { working: "Working", attention: "Needs you", unread: "Unread" } as const;
+
   function initial(label: string): string {
     return label.match(/[A-Za-z0-9]/)?.[0].toUpperCase() ?? "";
   }
@@ -708,6 +711,7 @@ import { sameMap } from "../lib/sameMap";
         role="treeitem"
         aria-selected={i === index}
         aria-level={row.depth + 1}
+        aria-label={row.status ? row.label : undefined}
         tabindex={i === index ? 0 : -1}
         data-row={i}
         onclick={() => select(i, false)}
@@ -716,7 +720,16 @@ import { sameMap } from "../lib/sameMap";
         }}
       >
         {#if row.kind === "bot"}
-          <span class="avatar" data-slot={slot(row.avatar)} aria-hidden="true">{initial(row.label)}</span>
+          <span
+            class="avatar"
+            class:working={row.status === "working"}
+            class:dot={row.status === "attention" || row.status === "unread"}
+            data-slot={slot(row.avatar)}
+            role={row.status ? "img" : undefined}
+            aria-label={row.status ? STATUS_NAMES[row.status] : undefined}
+            title={row.status ? STATUS_NAMES[row.status] : undefined}
+            aria-hidden={row.status ? undefined : "true"}
+          >{initial(row.label)}</span>
         {:else}
           <span class="folder" data-slot={slot(row.avatar)} aria-hidden="true"><Icon name="folder" /></span>
         {/if}
@@ -1146,6 +1159,35 @@ import { sameMap } from "../lib/sameMap";
     font-size: 11px;
     line-height: 12px;
     font-weight: 650;
+  }
+  /* F-074: a ring while the bot works, a dot when it needs you or has news.
+     Both sit outside the 20px circle, so the row does not change size. */
+  .avatar.working, .avatar.dot { position: relative; }
+  .avatar.working::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--border-strong);
+    border-top-color: var(--accent);
+    border-right-color: var(--accent);
+    border-radius: 99px;
+    animation: bot-ring 1s linear infinite;
+  }
+  .avatar.dot::after {
+    content: "";
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--canvas);
+    border-radius: 99px;
+    background: var(--accent);
+  }
+  @keyframes bot-ring { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .avatar.working::after { animation: none; border-color: var(--accent); }
   }
   .avatar[data-slot="2"], .folder[data-slot="2"] { background: var(--avatar-2); color: var(--canvas); }
   .avatar[data-slot="3"], .folder[data-slot="3"] { background: var(--avatar-3); color: var(--canvas); }

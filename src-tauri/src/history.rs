@@ -51,6 +51,8 @@ pub struct InventoryEntry {
     pub href: String,
     /// "bots", "projects", "chats", or empty. Taken from the nearest section header.
     pub section: String,
+    /// Bots only (F-074): "working", "attention", "unread", "idle" or "unknown".
+    pub status: String,
 }
 
 struct Cache {
@@ -180,7 +182,22 @@ const DOM_SCROLL: &str = r#"(function(){try{var root=document.querySelector("[da
 
 const PROBE_SCRIPT: &str = r#"(function(){try{var entries=performance.getEntriesByType("resource");var paths=[];var seen={};var conversations=false;var cap=40;for(var i=0;i<entries.length;i++){var name=entries[i]&&entries[i].name?String(entries[i].name):"";var url;try{url=new URL(name,"https://grok.com");}catch(e){continue;}if(url.protocol!=="https:")continue;var host=(url.hostname||"").toLowerCase();if(host!=="grok.com"&&host!=="www.grok.com")continue;var path=url.pathname||"";if(path.indexOf("..")>=0)continue;if(path.slice(0,6)!=="/rest/")continue;if(path==="/rest/app-chat/conversations")conversations=true;if(!seen[path]&&paths.length<cap){seen[path]=1;paths.push(path);}}return JSON.stringify({paths:paths,conversations:conversations});}catch(e){return "{\"paths\":[],\"conversations\":false}";}})()"#;
 
-const INVENTORY_SCRIPT: &str = r#"(function(){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;function headerText(btn){var text=(btn.textContent||"").replace(/\s+/g," ").trim();if(text==="Bots"||text==="Projects"||text==="Chats")return text;return "";}function header(btn){if(!btn.hasAttribute("data-panel-open")&&!btn.hasAttribute("aria-expanded")&&(btn.closest("[data-sidebar-item-label]")||btn.querySelector("[data-sidebar-item-label]")))return "";return headerText(btn);}function sectionOf(el){var node=el;var guard=0;while(node&&guard<40){guard++;var prev=node.previousElementSibling;var hops=0;while(prev&&hops<40){hops++;if(prev.matches&&prev.matches("button")){var direct=header(prev);if(direct)return direct;}if(prev.querySelectorAll){var buttons=prev.querySelectorAll("button");for(var b=buttons.length-1;b>=0;b--){var hit=header(buttons[b]);if(hit)return hit;}}prev=prev.previousElementSibling;}node=node.parentElement;}return "";}for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":/^(?:https:\/\/(?:www\.)?grok\.com)?\/project\//.test(href)?"Projects":sectionOf(el);out.push({index:i,label:label,href:href,section:section});}var seen={};for(var s=0;s<out.length;s++){if(out[s].href)seen[out[s].href]=1;}var bots=document.querySelectorAll('a[href^="/bot/"],a[href^="https://grok.com/bot/"]');for(var j=0;j<bots.length&&out.length<cap;j++){var a=bots[j];if(a.closest("main,article")&&!a.closest("nav,aside,[data-sidebar],[data-gd-grok-sidebar]"))continue;var bh=(a.getAttribute("href")||"").slice(0,300);if(!bh||seen[bh])continue;seen[bh]=1;var bm=a.querySelector("[data-sidebar-marquee-text]");var bl=(bm&&bm.getAttribute("data-sidebar-marquee-text"))||a.getAttribute("aria-label")||a.getAttribute("title")||a.textContent||"";bl=bl.replace(/\s+/g," ").trim().slice(0,80);if(!bl)continue;out.push({index:out.length,label:bl,href:bh,section:"Bots"});}return JSON.stringify(out);}catch(e){return "[]";}})()"#;
+const INVENTORY_SCRIPT: &str = concat!(
+    "(function(){try{",
+    include_str!("bot/signals.js"),
+    r#"var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":/^(?:https:\/\/(?:www\.)?grok\.com)?\/project\//.test(href)?"Projects":sectionOf(el);out.push({index:i,label:label,href:href,section:section,status:section==="Bots"?botStatus(botRowOf(el)):""});}var seen={};for(var s=0;s<out.length;s++){if(out[s].href)seen[out[s].href]=1;}var bots=document.querySelectorAll('a[href^="/bot/"],a[href^="https://grok.com/bot/"]');for(var j=0;j<bots.length&&out.length<cap;j++){var a=bots[j];if(inContent(a))continue;var bh=(a.getAttribute("href")||"").slice(0,300);if(!bh||seen[bh])continue;seen[bh]=1;var bm=a.querySelector("[data-sidebar-marquee-text]");var bl=(bm&&bm.getAttribute("data-sidebar-marquee-text"))||a.getAttribute("aria-label")||a.getAttribute("title")||a.textContent||"";bl=bl.replace(/\s+/g," ").trim().slice(0,80);if(!bl)continue;out.push({index:out.length,label:bl,href:bh,section:"Bots",status:botStatus(botRowOf(a))});}return JSON.stringify(out);}catch(e){return "[]";}})()"#,
+);
+
+/// F-074: the watcher's sample of readyState and the bot rows. See `bot/watch.js`.
+const BOT_WATCH_SCRIPT: &str = concat!("(function(){", include_str!("bot/signals.js"), include_str!("bot/watch.js"), "})()");
+
+/// F-074: sanitized bot row markup for Settings > History diagnostics.
+const BOT_MARKUP_SCRIPT: &str = concat!(
+    "(function(){try{",
+    include_str!("bot/signals.js"),
+    include_str!("bot/markup.js"),
+    r#"var rows=botRows().slice(0,BOT_MARKUP.rows);var out=rows.map(function(r,i){return "<!-- bot row "+(i+1)+" of "+rows.length+", read as "+botStatus(r.row)+" -->\n"+sanitizeRow(r.row);});return JSON.stringify({rows:rows.length,text:out.join("\n\n")});}catch(e){return "";}})()"#,
+);
 
 const CLICK_HEAD: &str = r#"(function(n){try{var nodes=document.querySelectorAll("[data-sidebar-item-label]");var el=nodes[n];if(!el||typeof el.click!=="function")return "missing";el.click();return "ok";}catch(e){return "error";}})("#;
 
@@ -1342,13 +1359,22 @@ pub fn note_focus(app: &AppHandle, focused: bool) {
 }
 
 /// Poll the chat URL and document.readyState. Emits at most one pull, and
-/// only when the retry policy allows it. Nothing is installed in the page.
+/// only when the retry policy allows it. F-074: the same tick samples the bot
+/// rows; `bot/watch.js` leaves an observer and a flag in the page, which cannot
+/// call us.
 pub fn start_watch(app: AppHandle) {
     std::thread::spawn(move || {
+        let mut watching_bots = false;
         loop {
             crate::pace::wait(&app, Duration::from_millis(1500));
             let url = chat_location(&app).unwrap_or_default();
-            let ready = if url.is_empty() { String::new() } else { read_ready(&app) };
+            let sample = if url.is_empty() { String::new() } else { eval_chat(&app, BOT_WATCH_SCRIPT.to_string()) };
+            let (ready, watching, changed) = split_watch(&sample);
+            // F-074: also once when the rows are gone, so no status stays behind.
+            if changed || (watching_bots && !watching) {
+                let _ = app.emit_to(crate::layout::UI, "gd-bot-status", ());
+            }
+            watching_bots = watching;
             let pull = {
                 let mut slot = retry_lock();
                 let (next, pull) = watch_plan(slot.clone(), &url, &ready, now_ms());
@@ -1360,6 +1386,13 @@ pub fn start_watch(app: AppHandle) {
             }
         }
     });
+}
+
+/// The watch sample as (readyState, watching bot rows, rows changed).
+fn split_watch(raw: &str) -> (String, bool, bool) {
+    let (ready, flag) = raw.split_once('|').unwrap_or((raw, ""));
+    let ready = if ready.is_empty() { String::new() } else { normalize_ready(ready) };
+    (ready, flag == "watch" || flag == "bots", flag == "bots")
 }
 
 fn chat_location(app: &AppHandle) -> Option<String> {
@@ -1432,14 +1465,28 @@ pub fn validate_inventory(raw: &str) -> Vec<InventoryEntry> {
             continue;
         }
         let section = clean_section(row.get("section").and_then(|entry| entry.as_str()).unwrap_or(""));
+        let status = if section == "bots" {
+            clean_status(row.get("status").and_then(|entry| entry.as_str()).unwrap_or(""))
+        } else {
+            String::new()
+        };
         items.push(InventoryEntry {
             index: index as u32,
             label,
             href,
             section,
+            status,
         });
     }
     items
+}
+
+/// F-074: the status words are a fixed set. Anything else is "unknown".
+fn clean_status(raw: &str) -> String {
+    match raw {
+        "working" | "attention" | "unread" | "idle" => raw.to_string(),
+        _ => "unknown".to_string(),
+    }
 }
 
 fn clean_section(raw: &str) -> String {
@@ -2422,6 +2469,38 @@ fn history_probe_blocking(app: AppHandle) -> Result<String, String> {
     Ok(validate_probe(&raw))
 }
 
+/// F-074: copy the sanitized markup of the bot rows. Returns how many rows.
+#[tauri::command]
+pub async fn history_bot_markup(app: AppHandle) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || history_bot_markup_blocking(app))
+        .await
+        .unwrap_or_else(|_| Err("copy failed".into()))
+}
+
+fn history_bot_markup_blocking(app: AppHandle) -> Result<u32, String> {
+    if !chat_on_grok(&app) {
+        return Err("chat pane is not on grok.com".into());
+    }
+    let raw = eval_chat(&app, BOT_MARKUP_SCRIPT.to_string());
+    let Some((rows, text)) = parse_bot_markup(&raw) else {
+        return Err("could not read the page".into());
+    };
+    if rows > 0 {
+        crate::chat_tools::set_clipboard(&app, text)?;
+    }
+    Ok(rows)
+}
+
+fn parse_bot_markup(raw: &str) -> Option<(u32, String)> {
+    if raw.len() > MAX_EVAL {
+        return None;
+    }
+    let value: Value = serde_json::from_str(raw).ok()?;
+    let rows = u32::try_from(value.get("rows")?.as_u64()?).ok()?;
+    let text: String = value.get("text")?.as_str()?.chars().filter(|ch| *ch != '\0').collect();
+    Some((rows, text))
+}
+
 #[tauri::command]
 pub async fn history_inventory(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || history_inventory_blocking(app))
@@ -2442,6 +2521,7 @@ fn history_inventory_blocking(app: AppHandle) -> Result<String, String> {
             "label": entry.label,
             "href": entry.href,
             "section": entry.section,
+            "status": entry.status,
         })).collect::<Vec<_>>(),
     })
     .to_string())
@@ -3429,6 +3509,43 @@ mod tests {
         assert!(INVENTORY_SCRIPT.contains("data-sidebar-marquee-text"));
         assert!(!INVENTORY_SCRIPT.contains("addEventListener"));
         // A /bot/ link inside a conversation is not part of the sidebar's bots (F-046).
-        assert!(INVENTORY_SCRIPT.contains(r#"a.closest("main,article")"#));
+        assert!(INVENTORY_SCRIPT.contains(r#"el.closest("main,article")"#) && INVENTORY_SCRIPT.contains("if(inContent(a))continue;"));
+    }
+
+    #[test]
+    fn bot_status_is_a_fixed_set_and_only_bots_carry_it() {
+        let entries = validate_inventory(
+            r#"[
+                {"index":0,"label":"A","section":"Bots","status":"working"},
+                {"index":1,"label":"B","section":"Bots","status":"attention"},
+                {"index":2,"label":"C","section":"Bots","status":"unread"},
+                {"index":3,"label":"D","section":"Bots","status":"idle"},
+                {"index":4,"label":"E","section":"Bots","status":"<img>"},
+                {"index":5,"label":"F","section":"Bots"},
+                {"index":6,"label":"G","section":"Chats","status":"working"}
+            ]"#,
+        );
+        let got: Vec<&str> = entries.iter().map(|entry| entry.status.as_str()).collect();
+        assert_eq!(got, ["working", "attention", "unread", "idle", "unknown", "unknown", ""]);
+    }
+
+    #[test]
+    fn watch_samples_split_into_ready_state_and_bot_flags() {
+        assert_eq!(split_watch("complete"), ("complete".to_string(), false, false));
+        assert_eq!(split_watch("complete|watch"), ("complete".to_string(), true, false));
+        assert_eq!(split_watch("interactive|bots"), ("interactive".to_string(), true, true));
+        assert_eq!(split_watch(""), (String::new(), false, false));
+        assert_eq!(split_watch("junk|nope"), ("missing".to_string(), false, false));
+        assert!(!BOT_WATCH_SCRIPT.contains("setInterval") && !BOT_WATCH_SCRIPT.contains("setTimeout"));
+    }
+
+    #[test]
+    fn bot_markup_reply_is_parsed_strictly() {
+        assert_eq!(parse_bot_markup(r#"{"rows":2,"text":"<a></a>"}"#), Some((2, "<a></a>".to_string())));
+        assert_eq!(parse_bot_markup(""), None);
+        assert_eq!(parse_bot_markup(r#"{"rows":-1,"text":""}"#), None);
+        for word in ["document.cookie", "localStorage", "sessionStorage", "fetch(", "XMLHttpRequest"] {
+            assert!(!BOT_MARKUP_SCRIPT.contains(word), "{word}");
+        }
     }
 }

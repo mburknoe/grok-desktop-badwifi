@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
+  applyBotStatus,
   botIndex,
   botKey,
   emptyHistory,
@@ -48,7 +49,8 @@ function loadCache(): HistoryView {
       nextPageToken: "",
       pinned: parsePinned(saved.pinned ?? ""),
       projects,
-      entries: dropProjectBots(parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots"), projects),
+      // F-074: a cached bot is never "working"; status comes from a live read.
+      entries: applyBotStatus(dropProjectBots(parseInventory(saved.entries ?? "").filter((entry) => entry.section === "bots"), projects), []),
     };
   } catch {
     return empty;
@@ -75,7 +77,7 @@ function saveCache(): void {
         list,
         pinned: JSON.stringify({ status: "ok", conversations: view.pinned }),
         projects: JSON.stringify({ status: "ok", projects: view.projects }),
-        entries: JSON.stringify({ entries: view.entries.filter((entry) => entry.section === "bots") }),
+        entries: JSON.stringify({ entries: applyBotStatus(view.entries.filter((entry) => entry.section === "bots"), []) }),
       }),
     );
   } catch {
@@ -237,16 +239,45 @@ async function pullInventory(fromRetry = false): Promise<void> {
     noteDrop(view.entries, merged, botKeys(fresh).length < botKeys(view.entries).length ? "missing from several reads" : "replaced by a new set");
     const unlisted = dropUnlistedBots(merged, listed, everListed);
     noteDrop(merged, unlisted, "not in the full list");
-    const entries = dropProjectBots(unlisted, view.projects);
-    noteDrop(unlisted, entries, "a project, not a bot");
+    const kept = dropProjectBots(unlisted, view.projects);
+    noteDrop(unlisted, kept, "a project, not a bot");
+    const entries = applyBotStatus(kept, fresh);
     if (!same(view.entries, entries)) {
       view = { ...view, entries };
       emit();
     }
   } catch {
     // Fixed entries still show. A miss falls back to Show grok.com sidebar.
+    showStatus([]);
   }
   scheduleBotRetry();
+}
+
+/** F-074: listeners only. Status is not cached, so there is nothing to save. */
+function showStatus(fresh: HistoryView["entries"]): void {
+  const entries = applyBotStatus(view.entries, fresh);
+  if (entries === view.entries) return;
+  view = { ...view, entries };
+  for (const listener of listeners) listener();
+}
+
+let statusQueued = false;
+
+/** F-074: the page's bot rows changed. Reads their status; the roster stays. */
+export function refreshBotStatus(): Promise<void> {
+  if (statusQueued) return chain;
+  statusQueued = true;
+  return enqueue(async () => {
+    statusQueued = false;
+    try {
+      const fresh = parseInventory(await invoke<string>("history_inventory"));
+      // Bots that only just rendered go through the usual roster merge.
+      if (botKeys(view.entries).length === 0 && botKeys(fresh).length > 0) await pullInventory();
+      else showStatus(fresh);
+    } catch {
+      showStatus([]);
+    }
+  });
 }
 
 function scheduleBotRetry(): void {
@@ -370,6 +401,7 @@ export function listenForHistoryRetry(): void {
   }).catch(() => {
     retryListening = false;
   });
+  void listen("gd-bot-status", () => void refreshBotStatus()).catch(() => {});
 }
 
 function enqueue(task: () => Promise<void>): Promise<void> {

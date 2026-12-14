@@ -134,7 +134,7 @@ pub fn copy_last(app: &AppHandle, kind: CopyKind) -> Result<usize, String> {
     target_os = "netbsd",
     target_os = "openbsd"
 ))]
-fn set_clipboard(app: &AppHandle, text: String) -> Result<(), String> {
+pub(crate) fn set_clipboard(app: &AppHandle, text: String) -> Result<(), String> {
     let (tx, rx) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         let board = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
@@ -147,7 +147,7 @@ fn set_clipboard(app: &AppHandle, text: String) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn set_clipboard(_app: &AppHandle, text: String) -> Result<(), String> {
+pub(crate) fn set_clipboard(_app: &AppHandle, text: String) -> Result<(), String> {
     use std::ffi::c_void;
 
     #[link(name = "user32")]
@@ -217,7 +217,7 @@ fn set_clipboard(_app: &AppHandle, text: String) -> Result<(), String> {
     target_os = "netbsd",
     target_os = "openbsd"
 )))]
-fn set_clipboard(_app: &AppHandle, _text: String) -> Result<(), String> {
+pub(crate) fn set_clipboard(_app: &AppHandle, _text: String) -> Result<(), String> {
     Err("clipboard not supported".into())
 }
 

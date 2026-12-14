@@ -76,6 +76,7 @@ fn main() {
                 "history_list",
                 "history_probe",
                 "history_inventory",
+                "history_bot_markup",
                 "history_click",
                 "history_open",
                 "history_pinned",
