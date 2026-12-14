@@ -625,3 +625,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-11: terminal permissions are a problem; wants an easily accessible accept-all mode button.
 - **Architect**: Task: `tasks/F-069.md` (branch `f069-terminal-accept-all`, Devboard #71). Merged Dec 11 with F-068 (CI run 48933886269, Linux+Windows green). Accept all chip in the composer bar (danger style when on); on a bypass-capable agent it switches mode and restores it on off, otherwise permission prompts are auto-approved (allow_always, else allow_once). Per session, off on new sessions. Not tried live or on Windows.
 - **Updated**: 2026-12-11
+
+## F-071 Bundle Inter font and local assets audit
+- **Status**: in progress
+- **Owner**: claude-f071
+- **Desc**: Ship the Inter font inside the app so Windows no longer falls back to Segoe UI, and check that nothing else the UI needs is loaded remotely or depends on installed fonts. Current font weights, sizes and bold headers stay the same.
+- **Human**: Mike, 2026-12-14: keep the weights and bolding; the font family feels generic, so bundle the correct font in the app, and look for anything else that should be bundled. Performance is a feature.
+- **Architect**: Task: `tasks/F-071.md` (branch `f071-bundle-fonts`, Devboard #73).
+- **Updated**: 2026-12-14
