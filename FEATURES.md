@@ -625,3 +625,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-11: terminal permissions are a problem; wants an easily accessible accept-all mode button.
 - **Architect**: Task: `tasks/F-069.md` (branch `f069-terminal-accept-all`, Devboard #71). Merged Dec 11 with F-068 (CI run 48933886269, Linux+Windows green). Accept all chip in the composer bar (danger style when on); on a bypass-capable agent it switches mode and restores it on off, otherwise permission prompts are auto-approved (allow_always, else allow_once). Per session, off on new sessions. Not tried live or on Windows.
 - **Updated**: 2026-12-11
+
+## F-070 Sidebar cache refresh and projects under Bots
+- **Status**: in progress
+- **Owner**: claude-f070
+- **Desc**: Projects no longer show under Bots, and the sidebar cache is versioned so upgrades drop stale data. A new "Reload and clear app cache" action in Settings and Ctrl+K refreshes the app without signing out.
+- **Human**: Mike, 2026-12-14: after upgrading on Windows, old cached items show in the sidebar and there is no app-wide refresh; projects also appear under Bots.
+- **Architect**: Task: `tasks/F-070.md` (branch `f070-sidebar-cache`, Devboard #72).
+- **Updated**: 2026-12-14
