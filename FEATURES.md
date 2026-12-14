@@ -627,10 +627,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-11
 
 ## F-070 Sidebar cache refresh and projects under Bots
-- **Status**: review
+- **Status**: done
 - **Owner**: claude-f070
 - **Desc**: Projects no longer show under Bots, and the sidebar cache is versioned so upgrades drop stale data. A new "Reload and clear app cache" action in Settings and Ctrl+K refreshes the app without signing out.
 - **Human**: Mike, 2026-12-14: after upgrading on Windows, old cached items show in the sidebar and there is no app-wide refresh; projects also appear under Bots.
 - **Architect**: Task: `tasks/F-070.md` (branch `f070-sidebar-cache`, Devboard #72).
-- **Notes**: Built on `f070-sidebar-cache`; tests green. Not tried signed in or on Windows. Devboard #72 is still in Inbox, so it could not be submitted.
+- **Notes**: Built on `f070-sidebar-cache`; tests green. Not tried signed in or on Windows.
+- **Architect**: Reviewed and merged Dec 14 (branch CI run 49344262028, Linux+Windows green). Collapsed Projects rows now file under Projects; known projects are dropped from Bots; sidebar cache is stamped with a schema number and app version, so older caches are discarded while theme, zoom and pins stay; "Reload and clear app cache" is in Settings > About > Troubleshooting and Ctrl+K, and leaves cookies and sign-in alone. Spot-checked in a signed-out Linux release build. Limits: a linkless bot with a project's exact name is hidden, and truncated labels are matched only by the cache version and the reload action.
 - **Updated**: 2026-12-14
