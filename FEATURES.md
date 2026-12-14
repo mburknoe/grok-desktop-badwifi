@@ -661,3 +661,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Notes**: Fixed on the branch. Seen working for New chat in the real app (signed out); a real bot or project not tried, nor Windows.
 - **Updated**: 2026-12-14
 - **Architect**: Reviewed and merged Dec 14 (branch CI run 49376403553, Linux+Windows green). Ctrl+K bot, project, chat, New chat, Open Chat and Previous/Next now put the cursor in the grok.com message box, retrying for up to 3 s while the page loads and stopping if you click or type elsewhere. Sidebar Tab does the same; sidebar click and Enter still keep focus in the sidebar. Ctrl+N now focuses the message box too. Seen for New chat in a signed-out Linux release build; a real bot, project or chat not tried, nor Windows.
+
+## F-074 Bot status dot and working ring
+- **Status**: in-progress
+- **Owner**: claude-f074
+- **Desc**: In the sidebar Bots section, keep the colored circle with the initial. Add a small status dot (needs you or unread) and a spinning ring around the circle while the bot is working. Status is read from grok.com's own sidebar and never persisted. Settings > About > Troubleshooting gets "Copy bot row markup" to help fix selectors.
+- **Human**: Mike, 2026-12-14: stick with circle and color; add a status indicator and a spinning circle while the bot is working.
+- **Architect**: Task: `tasks/F-074.md` (branch `f074-bot-status`, Devboard #76).
+- **Updated**: 2026-12-14
