@@ -63,6 +63,8 @@ Goal: our sidebar is a superset of grok.com's: its full history and every entry 
 
 **Capabilities.** New commands for history, inventory and click-by-index are listed by name in the `ui` capability. The `chat` webview gets none.
 
+**Bot status (F-074).** Each bot row in the Bots section carries a live status (working, attention, unread, idle, unknown), read from grok.com's sidebar markup. All selectors and labels live in one table, `BOT_SIGNALS` in `src-tauri/src/bot/signals.js`. The URL watcher that already ran every 1.5 s also runs `bot/watch.js`, which leaves a MutationObserver flag in the page (it cannot call the app) and reports only real changes through the `gd-bot-status` event. Status is never cached. Settings > About > Troubleshooting > History diagnostics > "Copy bot row markup" copies sanitized rows for selector fixes.
+
 ## Reference: wolfqing/GrokDesktop (Apache-2.0, macOS Swift)
 Study for ideas only; it is not portable code. It hosts one persistent WKWebView for grok.com with a domain allowlist (grok.com, x.ai, x.com, Google, Apple) and its Build mode drives `grok` over ACP. Its Chat sidebar lists nothing from grok.com. Its usage readout calls the CLI's account endpoint (`cli-chat-proxy.grok.com/v1/billing`) with the CLI's own token from `~/.grok/auth.json`: undocumented, read-only, may change. If we copy any code, keep the Apache-2.0 notice.
 
