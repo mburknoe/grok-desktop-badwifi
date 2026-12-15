@@ -1,11 +1,11 @@
 <script lang="ts">
   // F-064: the header's agent button and its menu. One ACP session is one agent,
   // so the choices are a new session, or a handoff to a new one.
-  import { invoke } from "@tauri-apps/api/core";
   import { onMount, tick } from "svelte";
   import AgentBadge from "./AgentBadge.svelte";
   import Icon from "./Icon.svelte";
   import { agentName, agentsSnapshot, refreshAgents, watchAgents, type AgentInfo } from "../lib/agents";
+  import { copyText, installPrompt } from "../lib/agentInstall";
 
   let {
     agentId,
@@ -15,6 +15,7 @@
     onnew,
     onhandoff,
     onsettings,
+    oninstall = () => {},
   }: {
     agentId: string;
     /** The session has a live agent process. */
@@ -26,12 +27,24 @@
     onnew: (agentId: string) => void;
     onhandoff: (agentId: string) => void;
     onsettings: () => void;
+    /** F-076: send the install prompt for a missing agent to this session's agent, or the default one. */
+    oninstall?: (agentId: string) => void;
   } = $props();
 
   let registry = $state(agentsSnapshot());
   let open = $state(false);
   let menu = $state<HTMLDivElement>();
   let trigger = $state<HTMLButtonElement>();
+  /** The agent whose install prompt was just copied. */
+  let copied = $state("");
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function copyInstall(agent: AgentInfo) {
+    if (!(await copyText(installPrompt(agent)))) return;
+    copied = agent.id;
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => (copied = ""), 1500);
+  }
 
   onMount(() => watchAgents(() => (registry = agentsSnapshot())));
 
@@ -79,12 +92,14 @@
   function onKey(event: KeyboardEvent) {
     // The menu's keys are its own: no app shortcut behind it.
     event.stopPropagation();
-    if (event.key === "Escape" || event.key === "Tab") {
+    if (event.key === "Escape") {
       event.preventDefault();
       close(true);
       return;
     }
-    const step = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : ["ArrowUp", "ArrowLeft"].includes(event.key) ? -1 : 0;
+    // Tab walks the buttons inside the menu, like the arrows; Esc leaves.
+    const step =
+      event.key === "Tab" ? (event.shiftKey ? -1 : 1) : ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : ["ArrowUp", "ArrowLeft"].includes(event.key) ? -1 : 0;
     const all = items();
     if (!step || all.length === 0) return;
     event.preventDefault();
@@ -129,13 +144,12 @@
             <span class="why">Needs your approval in Settings</span>
           {:else if !agent.found}
             <span class="why">
-              Not found ·
-              {#if agent.docs}
-                <button type="button" role="menuitem" class="link" onclick={() => run(() => void invoke("agents_open_docs", { id: agent.id }).catch(() => {}))}>Install</button>
-              {:else}
-                Install
-              {/if}
+              Not found
               <span class="hint">{agent.problem || agent.install || `${agent.command} is not on PATH`}</span>
+            </span>
+            <span class="actions below">
+              <button type="button" role="menuitem" class="act" onclick={() => run(() => oninstall(agent.id))}>Install</button>
+              <button type="button" role="menuitem" class="act" onclick={() => void copyInstall(agent)}>{copied === agent.id ? "Copied" : "Copy install prompt"}</button>
             </span>
           {:else}
             <span class="why">{agent.id === registry.default ? "Found · default" : "Found"}</span>
@@ -193,9 +207,9 @@
   .hint { display: block; user-select: text; }
   .tick { grid-column: 3; grid-row: 1 / 3; color: var(--ink-secondary); }
   .actions { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 8px; }
+  .actions.below { grid-column: 2 / 4; grid-row: 3; margin-top: 4px; }
   .act { padding: 2px 10px; font-size: 12px; line-height: 16px; border: 1px solid var(--border); border-radius: var(--radius-control); }
   .act:not(:disabled):hover { border-color: var(--border-strong); }
-  .link { border: 0; padding: 0; font-size: 12px; text-decoration: underline; color: var(--ink-secondary); }
   .info, .foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); }
   .info { margin: 4px 0 0; padding: 8px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); }
   .foot { width: 100%; padding: 8px; border-width: 1px 0 0; font-size: 14px; line-height: 20px; text-align: left; color: var(--ink-secondary); }
