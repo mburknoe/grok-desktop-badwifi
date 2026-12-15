@@ -495,6 +495,11 @@ import { sameMap } from "../lib/sameMap";
       closeMenu(true);
       return;
     }
+    // WebKitGTK would open its own Back/Reload menu on top of ours.
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      return;
+    }
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const swatches = [...(menuEl?.querySelectorAll<HTMLElement>("[data-swatch]") ?? [])];
     if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && active && swatches.includes(active)) {
@@ -973,6 +978,11 @@ import { sameMap } from "../lib/sameMap";
       }}
       onkeydown={(event) => {
         if (event.key === "Enter") event.preventDefault();
+        // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
+        if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) openItemActions(row, event.currentTarget);
+        }
       }}
     >
       {#if editingId === item.id}
@@ -1038,6 +1048,11 @@ import { sameMap } from "../lib/sameMap";
       }}
       onkeydown={(event) => {
         if (event.key === "Enter") event.preventDefault();
+        // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
+        if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) openItemActions(row, event.currentTarget);
+        }
       }}
     >
       <span class="title">{row.label}</span>
@@ -1076,6 +1091,11 @@ import { sameMap } from "../lib/sameMap";
       onclick={() => select(i, false)}
       onkeydown={(event) => {
         if (event.key === "Enter") event.preventDefault();
+        // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
+        if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) placeMenu("folder", folder.id, event.currentTarget);
+        }
       }}
     >
       {#if renamingFolderId === folder.id}

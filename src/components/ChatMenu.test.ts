@@ -69,6 +69,19 @@ describe("chat menu", () => {
     expect(document.activeElement?.textContent).toContain("Pin");
   });
 
+  it("opens from the Menu key and Shift+F10 without the webview's own menu", async () => {
+    render(Sidebar, { collapsed: false, view: "chat" });
+    const row = (await screen.findByText("Trip planning")).closest('[role="treeitem"]') as HTMLElement;
+    // False: the key was taken, so WebKit's Back/Reload menu does not open.
+    expect(await fireEvent.keyDown(row, { key: "ContextMenu" })).toBe(false);
+    const menu = await screen.findByRole("menu", { name: "Chat actions" });
+    // Inside the menu the key is taken too, so the webview's menu does not open over it.
+    expect(await fireEvent.keyDown(menu, { key: "ContextMenu" })).toBe(false);
+    await fireEvent.keyDown(menu, { key: "Escape" });
+    expect(await fireEvent.keyDown(row, { key: "F10", shiftKey: true })).toBe(false);
+    expect(await screen.findByRole("menu", { name: "Chat actions" })).toBeTruthy();
+  });
+
   it("closes on Escape and gives focus back to the row", async () => {
     const { menu, row } = await openMenu("Rust lifetimes question");
     await fireEvent.keyDown(menu, { key: "Escape" });
