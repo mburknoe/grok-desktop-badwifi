@@ -681,9 +681,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-15
 
 ## F-076 Install a missing agent by prompt
-- **Status**: review
+- **Status**: done
 - **Owner**: archi
 - **Desc**: In the header agent menu, an agent that is not found gets two buttons instead of a docs link: "Install" sends a ready-made install prompt to this session's agent (or to the default agent in a new session when this one can't take it), and "Copy install prompt" puts the same prompt on the clipboard. The install command still shows underneath. The agent asks for approval as usual; nothing is auto-approved. Reopening the menu re-detects the agent.
 - **Human**: Mike, 2026-12-15: send the install prompt to the grok terminal or default agent, and add a second button to copy it.
 - **Architect**: Branch `f076-install-prompt`, Devboard #98. Tab now walks the menu's buttons (Esc closes). No new assets or timers beyond a 1.5 s "Copied" label.
+- **Architect**: Reviewed and merged Dec 15 after the alpha.6 tag (branch CI run 49663245964, Linux+Windows green). Checked in a Linux release build with a stub agent: both buttons per missing agent, focus rings, Copied label, Install put the prompt into the open session, and with that session ended it started a new default-agent session. Windows not run.
 - **Updated**: 2026-12-15
