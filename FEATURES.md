@@ -690,9 +690,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-15
 
 ## F-077 Chat menu and stronger chat colors
-- **Status**: in progress
+- **Status**: done
 - **Owner**: archi
 - **Desc**: The right-click menu on chats and folders is one flat list with icons: Pin, Rename, a row of filled color swatches (check on the current one, None), the folders to move to, New folder, and a red Forget. No submenus, no gray button blocks, and the arrow keys, Home, End and Esc work with a visible focus. A colored chat or folder shows as a tinted block with a thin outline and a dot, stronger on hover and when selected; Slate is lightened in each theme so it can be seen.
 - **Human**: Mike, 2026-12-15: the menu was ugly and the color tag too subtle. Picked Menu B and Color C from the mockups.
-- **Architect**: Branch `f077-chat-menu`, Devboard #99. Pure CSS on the existing label tokens; no new assets. Fill strength is a theme token, lowered in themes where text would fall under AA.
+- **Architect**: Branch `f077-chat-menu-3`, Devboard #99. Pure CSS on the existing label tokens; no new assets. Fill strength is a theme token, lowered in themes where text would fall under AA.
+- **Architect**: Reviewed and merged Dec 15 (branch CI run 49666793016, Linux+Windows green; vitest 467, svelte-check, cargo test). Release build in a throwaway Linux profile: the menu opens from the Menu key, Shift+F10 or the row button, with arrow keys, Home, End and Esc and a visible focus; colors, tinted rows and the folder menu checked in Grok Dark and Grok Light. Also fixed: the Menu key on a chat row opened WebKit's Back/Reload menu. Windows not tried by hand.
 - **Updated**: 2026-12-15
