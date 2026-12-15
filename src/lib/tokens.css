@@ -24,7 +24,7 @@
   --label-green: #00c972;
   --label-amber: #ff9800;
   --label-red: #ff263c;
-  --label-slate: #5f5e59;
+  --label-slate: #6c6b6a;
   --label-sand: #e6e5e3;
   /* Usage bar segments (F-016). */
   --usage-build: #1a8cff;
@@ -59,9 +59,9 @@
   --warn: #d97f00;
   --label-blue: #1084fe;
   --label-green: #00985a;
-  --label-amber: #d97f00;
+  --label-amber: #cd7903;
   --label-red: #e0132b;
-  --label-slate: #b9b8b3;
+  --label-slate: #8c8c8b;
   --label-sand: #2c2c2b;
   /* Usage bar segments (F-016). */
   --usage-build: #1084fe;
@@ -97,7 +97,7 @@
   --label-green: #7fd962;
   --label-amber: #ffb454;
   --label-red: #d95757;
-  --label-slate: #3e4b59;
+  --label-slate: #616262;
   --label-sand: #bfbdb6;
   /* Usage bar segments (F-016). */
   --usage-build: #59c2ff;
@@ -137,7 +137,7 @@
   --label-green: #50fa7b;
   --label-amber: #f1fa8c;
   --label-red: #ff5555;
-  --label-slate: #6272a4;
+  --label-slate: #75767c;
   --label-sand: #f8f8f2;
   --usage-build: #bd93f9;
   --usage-chat: #50fa7b;
@@ -173,7 +173,7 @@
   --label-green: #a3be8c;
   --label-amber: #ebcb8b;
   --label-red: #bf616a;
-  --label-slate: #4c566a;
+  --label-slate: #7c818a;
   --label-sand: #d8dee9;
   --usage-build: #81a1c1;
   --usage-chat: #a3be8c;
@@ -209,7 +209,7 @@
   --label-green: #a6e3a1;
   --label-amber: #f9e2af;
   --label-red: #f38ba8;
-  --label-slate: #585b70;
+  --label-slate: #686b81;
   --label-sand: #f5e0dc;
   --usage-build: #89b4fa;
   --usage-chat: #a6e3a1;
@@ -245,7 +245,7 @@
   --label-green: #9ece6a;
   --label-amber: #e0af68;
   --label-red: #f7768e;
-  --label-slate: #414868;
+  --label-slate: #636881;
   --label-sand: #cfc9c2;
   --usage-build: #7aa2f7;
   --usage-chat: #9ece6a;
@@ -281,7 +281,7 @@
   --label-green: #b8bb26;
   --label-amber: #fabd2f;
   --label-red: #fb4934;
-  --label-slate: #7c6f64;
+  --label-slate: #7a7362;
   --label-sand: #ebdbb2;
   --usage-build: #83a598;
   --usage-chat: #b8bb26;
@@ -318,7 +318,7 @@
   --label-green: #98c379;
   --label-amber: #e5c07b;
   --label-red: #e06c75;
-  --label-slate: #5c6370;
+  --label-slate: #717782;
   --label-sand: #abb2bf;
   --usage-build: #61afef;
   --usage-chat: #98c379;
@@ -354,7 +354,7 @@
   --label-green: #859900;
   --label-amber: #b58900;
   --label-red: #dc322f;
-  --label-slate: #586e75;
+  --label-slate: #5e777a;
   --label-sand: #eee8d5;
   --usage-build: #268bd2;
   --usage-chat: #859900;
@@ -426,7 +426,7 @@
   --label-green: #9ccfd8;
   --label-amber: #f6c177;
   --label-red: #eb6f92;
-  --label-slate: #524f67;
+  --label-slate: #696777;
   --label-sand: #e0def4;
   --usage-build: #c4a7e7;
   --usage-chat: #9ccfd8;
@@ -459,11 +459,11 @@
   --success: #40a02b;
   --warn: #df8e1d;
   --label-blue: #1e66f5;
-  --label-green: #40a02b;
-  --label-amber: #df8e1d;
+  --label-green: #419b2f;
+  --label-amber: #b67c32;
   --label-red: #d20f39;
-  --label-slate: #acb0be;
-  --label-sand: #dc8a78;
+  --label-slate: #85889a;
+  --label-sand: #b47974;
   --usage-build: #1e66f5;
   --usage-chat: #40a02b;
   --usage-imagine: #fe640b;
@@ -495,10 +495,10 @@
   --success: #859900;
   --warn: #b58900;
   --label-blue: #268bd2;
-  --label-green: #859900;
-  --label-amber: #b58900;
+  --label-green: #819609;
+  --label-amber: #ae8709;
   --label-red: #dc322f;
-  --label-slate: #93a1a1;
+  --label-slate: #808f8f;
   --label-sand: #073642;
   --usage-build: #268bd2;
   --usage-chat: #859900;
@@ -561,4 +561,16 @@
   --sidebar-width-collapsed: 52px;
   --usage-bar-height: 28px;
   --title-strip-height: 36px;
+  /* F-077: fill strength of a colored sidebar row at rest, on hover and when selected, and the menu shadow.
+     Themes below weaken them where text color would fall under AA contrast. */
+  --label-wash: 15%;
+  --label-wash-hover: 22%;
+  --label-wash-on: 30%;
+  --menu-shadow: rgba(0, 0, 0, 0.38);
 }
+
+[data-theme="one-dark"] { --label-wash-hover: 16%; --label-wash-on: 16%; }
+[data-theme="solarized-dark"] { --label-wash: 8%; --label-wash-hover: 8%; --label-wash-on: 8%; }
+[data-theme="catppuccin-latte"] { --label-wash-on: 26%; }
+[data-theme="solarized-light"] { --label-wash: 5%; --label-wash-hover: 5%; --label-wash-on: 5%; }
+[data-theme="light"], [data-theme="catppuccin-latte"], [data-theme="solarized-light"], [data-theme="github-light"] { --menu-shadow: rgba(0, 0, 0, 0.14); }
