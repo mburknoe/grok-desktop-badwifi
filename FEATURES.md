@@ -672,9 +672,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Reviewed and merged Dec 14 (branch CI run 49383239879, Linux+Windows green; an earlier run hit an unrelated flaky Windows hub test that passed on rerun). Working ring (about 1 s CSS rotation, static under reduced motion) and an accent dot for Needs you or Unread; no JS animation loop. Status comes from grok.com's own sidebar markup (data-grok-state and the Working / Needs you / Unread labels), refreshed by a MutationObserver flag on the existing 1.5 s watcher, never cached. "Copy bot row markup" added under History diagnostics. Selectors are inferred from grok.com's code and need a signed-in check by Mike.
 - **Updated**: 2026-12-14
 ## F-075 Agent brand icons for terminal sessions
-- **Status**: review
+- **Status**: done
 - **Owner**: archi
 - **Desc**: Terminal sessions show the agent's own mark (Grok, Claude Code, Codex, Gemini, Copilot, Cursor, OpenCode, goose, Qwen, Kimi) instead of a plain letter, in the sidebar, session header, agent switcher, send-to-session list, toasts and Settings. Marks are monochrome and follow the theme's text color. Unknown agents keep the lettered badge.
 - **Human**: Mike, 2026-12-15: yes to LobeHub icons.
 - **Architect**: Branch `f075-agent-icons`, Devboard #77. Marks are inlined path data (about 8 KB source, no library or font) from LobeHub Icons, MIT; credit in `ICON-CREDITS.md` and README.
+- **Architect**: Reviewed and merged Dec 15 (branch CI run 49574088529, Linux+Windows green). Release build in a throwaway Linux profile with ten stub agents: marks crisp and aligned at 16 px in the sidebar, agent menu and session header, in Grok Dark and Grok Light. Added about 8 KB of source, 4 KB gzipped in the main JS bundle, no new files loaded at startup. Fallback letter badge covered by a unit test; Windows not run.
 - **Updated**: 2026-12-15
