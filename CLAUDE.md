@@ -24,10 +24,12 @@ cd ~/repos/devboard
 python3 board.py list --project grok-desktop                       # find your card number (title F-0xx)
 python3 board.py update <card> "what I did / what is next"          # progress note: post when you start, at milestones, and when blocked
 python3 board.py ask <card> "question for Mike or Archi"            # blocked: moves the card to Waiting on Reply
-python3 board.py submit <card> "what was done (20+ chars)" --verified "tests and checks run" --not-verified none -r <branch-or-commit>   # finished: moves to Review
+python3 board.py submit <card> "what was done (20+ chars)" --verified "tests and checks run" --not-verified none --reviewer-note "<where Mike checks it + what to do and look for>" -r <branch-or-commit>   # finished: moves to Review
 ```
 
 Use `update` for progress. Use `submit` only when the feature is complete (branch pushed, report written, FEATURES.md status set to review).
+
+**Always add a reviewer note when a card goes to Review** (`--reviewer-note`, 1-2 sentences): the build or version where Mike will see the change (usually the next alpha, installed via the in-app updater) and exactly what to do and look for, e.g. "Update the app to alpha.7, right-click a chat: flat menu, colors fill the row". It is the first thing he reads in the Devboard "Needs your review" tab; cards without one are flagged. Fix or add it later with `python3 board.py reviewer-note <card> "..."`.
 
 Use `DEVBOARD_ACTOR=claude-f0xx` for your own feature. A new feature added to `FEATURES.md` needs a Devboard card too: `python3 board.py add "F-0xx <name>" --project grok-desktop`. After merging, Archi approves the card into Done. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
 
