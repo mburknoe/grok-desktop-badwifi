@@ -110,14 +110,10 @@ jobs:
           releaseBody: |
             Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
 
-            What's new since alpha 5:
-            - Sidebar: new section layout with dividers, stronger headers with icons and counts, and Chats capped at 6 with Show more and no date labels (F-055). Bots show a status dot and a working ring while they run (F-074). Switching chats is instant and reopened chats show a cached copy (F-053, F-054).
-            - Terminal sessions: mode, model and effort chips from the agent (F-056), session status marks and attention sorting (F-057), agent notifications (F-058), a new approval card with a diff view and one-click Accept all (F-059, F-069), a changes review pane with revert, hunk revert and line comments (F-060), a plan panel and split view (F-065), an agent switcher with handoff to another agent (F-064), and agent brand icons (F-075).
-            - Composer: slash commands and @-file mentions (F-062), plus a context meter with Compact (F-063).
-            - Ctrl+K command palette, now with session actions, Grok Bots and Projects, and the chat box focused after you open something (F-061, F-067, F-068, F-073). Up and Down keep working in the sidebar after Esc (F-066).
-            - Sidebar cache is versioned, projects stay out of Bots, and Settings has Reload and clear app cache (F-070).
-            - Bundled Inter and IBM Plex Mono fonts, so the look is the same on every machine (F-071, F-072).
-            - Shortcuts: the per-row Reset button now works.
+            What's new since alpha 6:
+            - Chat menu: the right-click menu on chats and folders is now one flat list with icons: Pin, Rename, a row of color swatches, the folders to move to, New folder and a red Forget. The arrow keys, Home, End and Esc work, and the Menu key or Shift+F10 opens it without WebKit's own menu (F-077).
+            - Stronger chat colors: a colored chat or folder shows as a tinted block with a thin outline and a dot, stronger on hover and when selected, and Slate is lighter so it can be seen (F-077).
+            - Install a missing agent: in the agent menu, an agent that isn't found gets Install, which sends a ready-made install prompt to the session's agent, and Copy install prompt. Nothing is auto-approved (F-076).
 
             Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so the in-app updater cannot verify updates yet: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
           releaseDraft: false
