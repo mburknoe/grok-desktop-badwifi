@@ -46,6 +46,7 @@
     oncontinue = () => {},
     onresume = () => {},
     onagentsettings = () => {},
+    oninstall = () => {},
     onsendchat,
     onconfig = () => {},
     acceptAll = false,
@@ -71,6 +72,8 @@
     onnew: (agentId?: string, cwd?: string) => void;
     onhandoff?: (agentId: string) => void;
     onagentsettings?: () => void;
+    /** F-076: ask an agent to install the missing one. */
+    oninstall?: (agentId: string) => void;
     oncontinue?: () => void;
     onresume?: () => void;
     /** "Send to Chat": only ever from a click on a message or a selection. */
@@ -250,6 +253,7 @@
         onnew={(agent) => onnew(agent, session.cwd)}
         {onhandoff}
         onsettings={onagentsettings}
+        {oninstall}
       />
       <SessionStatus id={session.id} />
       {#if session.phase === "draft" || session.phase === "error"}
@@ -271,7 +275,7 @@
         <button type="button" class="ghost close" onclick={onclosepane} aria-label="Close pane" title="Close pane"><Icon name="close" size={14} /></button>
       {/if}
     </header>
-    <div class="scroll" bind:this={scroller}>
+    <div class="scroll" bind:this={scroller} id={focused ? "gd-terminal-transcript" : undefined} tabindex="-1">
       <div class="col" class:empty>
         {#if empty}
           <span class="brand"><AppMark size={72} /></span>
@@ -480,6 +484,7 @@
   .split .main { border-radius: var(--radius-control) 0 0 var(--radius-control); }
   .split .arrow { display: grid; place-items: center; padding: 6px 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
   .scroll { flex: 1; min-height: 0; overflow: auto; }
+  .scroll:focus { outline: none; }
   .col { width: min(800px, 100%); margin: 0 auto; padding: 28px 20px 16px; }
   .col.empty { display: flex; flex-direction: column; justify-content: center; min-height: 100%; }
   .brand { margin: 0 0 12px; }

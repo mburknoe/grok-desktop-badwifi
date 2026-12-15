@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function open(patch: Record<string, unknown> = {}) {
-  const props = { agentId: "claude", canHandoff: true, onnew: vi.fn(), onhandoff: vi.fn(), onsettings: vi.fn(), ...patch };
+  const props = { agentId: "claude", canHandoff: true, onnew: vi.fn(), onhandoff: vi.fn(), onsettings: vi.fn(), oninstall: vi.fn(), ...patch };
   render(AgentSwitcher, props);
   await fireEvent.click(screen.getByRole("button", { name: /^Agent:/ }));
   for (let i = 0; i < 8; i++) await tick();
@@ -67,9 +67,46 @@ describe("agent switcher", () => {
     const gemini = row("Gemini CLI");
     expect(gemini.queryByRole("menuitem", { name: /New session|Hand off/ })).toBeNull();
     expect(screen.getByRole("group", { name: "Gemini CLI" }).textContent).toContain("install gemini");
-    await fireEvent.click(gemini.getByRole("menuitem", { name: "Install" }));
-    expect(shell.calls).toContainEqual(["agents_open_docs", { id: "gemini" }]);
     expect(props.onnew).not.toHaveBeenCalled();
+  });
+
+  it("F-076: Install sends the install prompt request and closes the menu", async () => {
+    const props = await open({ oninstall: vi.fn() });
+    await fireEvent.click(row("Gemini CLI").getByRole("menuitem", { name: "Install" }));
+    expect(props.oninstall).toHaveBeenCalledWith("gemini");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(shell.calls.some(([name]) => name === "agents_open_docs")).toBe(false);
+  });
+
+  it("F-076: Copy install prompt copies the prompt and says so, keeping the menu open", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await open({ oninstall: vi.fn() });
+    const button = row("Gemini CLI").getByRole("menuitem", { name: "Copy install prompt" });
+    await fireEvent.click(button);
+    for (let i = 0; i < 4; i++) await tick();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const text = (writeText.mock.calls[0] as unknown as [string])[0];
+    expect(text).toContain("Gemini CLI");
+    expect(text).toContain("install gemini");
+    expect(button.textContent).toBe("Copied");
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("F-076: both buttons are reached with Tab", async () => {
+    await open({ oninstall: vi.fn() });
+    const names = ["New session", "Hand off", "Install", "Copy install prompt"];
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      seen.push((document.activeElement as HTMLElement).textContent ?? "");
+      await fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    }
+    expect(seen).toEqual(names);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    // One more Tab reaches the footer; Shift+Tab comes back to the last button.
+    expect((document.activeElement as HTMLElement).textContent).toContain("Agent settings");
+    await fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect((document.activeElement as HTMLElement).textContent).toBe("Copy install prompt");
   });
 
   it("holds handoff while a turn runs, and hides it with nothing to hand over", async () => {

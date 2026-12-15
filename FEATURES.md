@@ -679,3 +679,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Branch `f075-agent-icons`, Devboard #77. Marks are inlined path data (about 8 KB source, no library or font) from LobeHub Icons, MIT; credit in `ICON-CREDITS.md` and README.
 - **Architect**: Reviewed and merged Dec 15 (branch CI run 49574088529, Linux+Windows green). Release build in a throwaway Linux profile with ten stub agents: marks crisp and aligned at 16 px in the sidebar, agent menu and session header, in Grok Dark and Grok Light. Added about 8 KB of source, 4 KB gzipped in the main JS bundle, no new files loaded at startup. Fallback letter badge covered by a unit test; Windows not run.
 - **Updated**: 2026-12-15
+
+## F-076 Install a missing agent by prompt
+- **Status**: review
+- **Owner**: archi
+- **Desc**: In the header agent menu, an agent that is not found gets two buttons instead of a docs link: "Install" sends a ready-made install prompt to this session's agent (or to the default agent in a new session when this one can't take it), and "Copy install prompt" puts the same prompt on the clipboard. The install command still shows underneath. The agent asks for approval as usual; nothing is auto-approved. Reopening the menu re-detects the agent.
+- **Human**: Mike, 2026-12-15: send the install prompt to the grok terminal or default agent, and add a second button to copy it.
+- **Architect**: Branch `f076-install-prompt`, Devboard #98. Tab now walks the menu's buttons (Esc closes). No new assets or timers beyond a 1.5 s "Copied" label.
+- **Updated**: 2026-12-15

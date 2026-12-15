@@ -38,6 +38,8 @@
   import { fetchAccountUsage } from "./lib/usage/account";
   import { loadUsageMode, onUsageMode, toggleUsage, usageVariant } from "./lib/usage/prefs";
   import { startUpdates } from "./lib/updates";
+  import { refreshAgents } from "./lib/agents";
+  import { sendInstall } from "./lib/agentInstall";
   import {
     answerPermission,
     continueSession,
@@ -190,6 +192,21 @@
   async function handToAgent(id: string, agent: string) {
     if (await handoffTo(id, agent)) await focusComposer();
     else flash("Couldn't start the new session. This one is unchanged.", 8000);
+  }
+
+  // F-076: the install prompt goes to this session's agent, else to a new session with the default one.
+  async function installAgent(agentId: string, from: Session | null) {
+    const agents = await refreshAgents();
+    const target = agents.agents.find((agent) => agent.id === agentId);
+    if (!target) return;
+    const result = await sendInstall(target, { session: from, agents, newSession, sendPrompt });
+    if (!result.ok) {
+      flash(`Couldn't send the install prompt: ${result.why} Use Copy install prompt instead.`, 8000);
+      return;
+    }
+    if (result.started) view = "terminal";
+    await tick();
+    document.getElementById("gd-terminal-transcript")?.focus();
   }
 
   // F-067: the palette can ask for these from Chat or Settings.
@@ -688,6 +705,7 @@
       onnew={(agent, folder) => { void newSession({ agent, folder }); }}
       onhandoff={(agent) => { if (shown) void handToAgent(shown.id, agent); }}
       onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
+      oninstall={(agent) => { void installAgent(agent, shown); }}
       oncontinue={() => shown && void continueSession(shown.id)}
       onresume={() => shown && openSession(shown.id)}
     />
