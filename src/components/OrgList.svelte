@@ -77,6 +77,8 @@ import { sameMap } from "../lib/sameMap";
   let chatUrl = $state("");
   let menu = $state<{ kind: "item" | "folder"; id: string; x: number; y: number } | null>(null);
   let menuEl = $state<HTMLDivElement | null>(null);
+  // The control that opened the menu, so Esc can give focus back to it.
+  let menuOpener: HTMLElement | null = null;
   /** Terminal item whose Delete was clicked once. A second click removes it. */
   let confirmDelete = $state<string | null>(null);
   let editingId = $state<string | null>(null);
@@ -443,20 +445,78 @@ import { sameMap } from "../lib/sameMap";
     dropTerminalItem(id);
   }
 
-  function placeMenu(kind: "item" | "folder", id: string, anchor: HTMLElement) {
+  const MENU_WIDTH = 232;
+
+  async function placeMenu(kind: "item" | "folder", id: string, anchor: HTMLElement) {
     confirmDelete = null;
+    menuOpener = anchor;
     const sidebar = anchor.closest(".sidebar");
     const bounds = sidebar?.getBoundingClientRect();
     const rect = anchor.getBoundingClientRect();
-    const width = 220;
     const left = bounds?.left ?? 0;
     const right = bounds?.right ?? left + 260;
-    let x = rect.right - width;
+    let x = rect.right - MENU_WIDTH;
     if (x < left + 4) x = left + 4;
-    if (x + width > right - 4) x = Math.max(left + 4, right - width - 4);
-    let y = rect.bottom + 4;
-    if (y > window.innerHeight - 160) y = Math.max(8, rect.top - 4);
-    menu = { kind, id, x, y };
+    if (x + MENU_WIDTH > right - 4) x = Math.max(left + 4, right - MENU_WIDTH - 4);
+    menu = { kind, id, x, y: rect.bottom + 4 };
+    await tick();
+    // The menu is tall. Open it above the row when it does not fit below, else pin it to the window.
+    if (menuEl && menu) {
+      const height = menuEl.scrollHeight + 2;
+      let y = rect.bottom + 4;
+      if (y + height > window.innerHeight - 8) {
+        y = rect.top - 4 - height >= 8 ? rect.top - 4 - height : Math.max(8, window.innerHeight - 8 - height);
+        menu = { ...menu, y };
+        await tick();
+      }
+    }
+    menuStops()[0]?.focus();
+  }
+
+  function menuStops(): HTMLElement[] {
+    return [...(menuEl?.querySelectorAll<HTMLElement>("[data-stop]") ?? [])];
+  }
+
+  function closeMenu(refocus: boolean) {
+    menu = null;
+    const opener = menuOpener;
+    menuOpener = null;
+    if (!refocus) return;
+    if (opener?.isConnected) opener.focus();
+    else void focusCurrent();
+  }
+
+  // The menu's keys are its own: no app shortcut or sidebar move behind it. Up and Down walk the
+  // rows (the swatch row is one stop); Left and Right move inside the swatches.
+  function onMenuKey(event: KeyboardEvent) {
+    event.stopPropagation();
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      closeMenu(true);
+      return;
+    }
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const swatches = [...(menuEl?.querySelectorAll<HTMLElement>("[data-swatch]") ?? [])];
+    if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && active && swatches.includes(active)) {
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      swatches[(swatches.indexOf(active) + step + swatches.length) % swatches.length].focus();
+      return;
+    }
+    const stops = menuStops();
+    if (stops.length === 0) return;
+    let target: HTMLElement | undefined;
+    if (event.key === "Home") target = stops[0];
+    else if (event.key === "End") target = stops[stops.length - 1];
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const current = active && swatches.includes(active) ? stops.find((stop) => swatches.includes(stop)) : active;
+      const at = current ? stops.indexOf(current) : -1;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      target = stops[at < 0 ? (step > 0 ? 0 : stops.length - 1) : (at + step + stops.length) % stops.length];
+    }
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
   }
 
   async function startRename(item: OrgItem) {
@@ -817,49 +877,77 @@ import { sameMap } from "../lib/sameMap";
 {/if}
 
 {#if menu && (menuItem || menuFolder)}
+  <!-- F-077: every action in one list; colors and folders are inline, no submenus. -->
   <div
     class="menu"
     bind:this={menuEl}
     role="menu"
+    tabindex="-1"
+    aria-label={menuItem ? "Chat actions" : "Folder actions"}
     style:left="{menu.x}px"
     style:top="{menu.y}px"
     style:max-height={"calc(100vh - " + menu.y + "px - 8px)"}
+    onkeydown={onMenuKey}
   >
     {#if menuItem}
-      <button type="button" role="menuitem" onclick={() => { pinItem(menuItem.id, !menuItem.pinned); menu = null; }}>
-        {menuItem.pinned ? "Unpin" : "Pin"}
+      <button type="button" class="mi" role="menuitem" data-stop onclick={() => { pinItem(menuItem.id, !menuItem.pinned); menu = null; }}>
+        <Icon name="pin" size={16} /><span class="t">{menuItem.pinned ? "Unpin" : "Pin"}</span>
       </button>
-      <button type="button" role="menuitem" onclick={() => startRename(menuItem)}>Rename</button>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={() => startRename(menuItem)}>
+        <Icon name="rename" size={16} /><span class="t">Rename</span>
+      </button>
       {#if menuItem.kind === "terminal" && !(view === "terminal" && activeId === menuItem.id)}
-        <button type="button" role="menuitem" onclick={() => { requestBeside(menuItem.id); menu = null; }}>Open beside</button>
+        <button type="button" class="mi" role="menuitem" data-stop onclick={() => { requestBeside(menuItem.id); menu = null; }}>
+          <Icon name="sidebar" size={16} /><span class="t">Open beside</span>
+        </button>
       {/if}
+      <div class="sep"></div>
       {@render colors(menuItem.color, (color) => colorItem(menuItem.id, color))}
-      <p class="label">Move to folder</p>
+      <div class="sep"></div>
+      <p class="lab">Move to folder</p>
       {#each store.folders as folder (folder.id)}
-        <button type="button" role="menuitem" onclick={() => { moveItem(menuItem.id, folder.id); menu = null; }}>
-          {folder.name}
+        <button type="button" class="mi" role="menuitem" data-stop onclick={() => { moveItem(menuItem.id, folder.id); menu = null; }}>
+          <Icon name="folder" size={16} /><span class="t">{folder.name}</span>
+          {#if menuItem.folderId === folder.id}<span class="r"><Icon name="check" size={14} /></span>{/if}
         </button>
       {/each}
       {#if menuItem.folderId}
-        <button type="button" role="menuitem" onclick={() => { moveItem(menuItem.id, null); menu = null; }}>No folder</button>
+        <button type="button" class="mi" role="menuitem" data-stop onclick={() => { moveItem(menuItem.id, null); menu = null; }}>
+          <Icon name="close" size={16} /><span class="t">No folder</span>
+        </button>
       {/if}
-      <button type="button" role="menuitem" onclick={startNewFolder}>New folder</button>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={startNewFolder}>
+        <Icon name="plus" size={16} /><span class="t">New folder…</span>
+      </button>
       {#if menuItem.kind === "terminal" && talk.revocable.includes(menuItem.id)}
-        <button type="button" role="menuitem" onclick={() => { void revoke(menuItem.id); menu = null; }}>Revoke message permissions</button>
+        <button type="button" class="mi" role="menuitem" data-stop onclick={() => { void revoke(menuItem.id); menu = null; }}>
+          <Icon name="bellOff" size={16} /><span class="t">Revoke message permissions</span>
+        </button>
       {/if}
+      <div class="sep"></div>
       {#if menuItem.kind === "terminal"}
-        <button type="button" role="menuitem" class="danger" onclick={() => removeSession(menuItem.id)}>
-          {confirmDelete === menuItem.id ? "Delete transcript?" : "Delete"}
+        <button type="button" class="mi danger" role="menuitem" data-stop onclick={() => removeSession(menuItem.id)}>
+          <Icon name="trash" size={16} /><span class="t">{confirmDelete === menuItem.id ? "Delete transcript?" : "Delete"}</span>
         </button>
       {:else}
-        <button type="button" role="menuitem" onclick={() => { forgetOrgItem(menuItem.id); menu = null; }}>Forget</button>
+        <button type="button" class="mi danger" role="menuitem" data-stop onclick={() => { forgetOrgItem(menuItem.id); menu = null; }}>
+          <Icon name="trash" size={16} /><span class="t">Forget</span>
+        </button>
       {/if}
     {:else if menuFolder}
-      <button type="button" role="menuitem" onclick={() => startFolderRename(menuFolder)}>Rename</button>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={() => startFolderRename(menuFolder)}>
+        <Icon name="rename" size={16} /><span class="t">Rename</span>
+      </button>
+      <div class="sep"></div>
       {@render colors(menuFolder.color, (color) => colorFolder(menuFolder.id, color))}
-      <button type="button" role="menuitem" onclick={startNewFolder}>New folder</button>
-      <button type="button" role="menuitem" onclick={() => { removeFolder(menuFolder.id); menu = null; }}>Delete folder</button>
-      <p class="note">Items stay in the list. They move to Recent.</p>
+      <div class="sep"></div>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={startNewFolder}>
+        <Icon name="plus" size={16} /><span class="t">New folder…</span>
+      </button>
+      <button type="button" class="mi danger" role="menuitem" data-stop onclick={() => { removeFolder(menuFolder.id); menu = null; }}>
+        <Icon name="trash" size={16} /><span class="t">Delete folder</span>
+      </button>
+      <p class="foot">Items stay in the list. They move to Recent.</p>
     {/if}
   </div>
 {/if}
@@ -869,6 +957,9 @@ import { sameMap } from "../lib/sameMap";
   {#if item}
     <div
       class="row hitrow"
+      class:colored={!!item.color}
+      class:open={menu?.id === item.id}
+      style:--c={item.color ? labelVar(item.color) : undefined}
       class:on={rowActive(item)}
       role="treeitem"
       aria-selected={i === index}
@@ -884,7 +975,6 @@ import { sameMap } from "../lib/sameMap";
         if (event.key === "Enter") event.preventDefault();
       }}
     >
-      {#if item.color}<span class="bar" style:background={labelVar(item.color)}></span>{/if}
       {#if editingId === item.id}
         <input
           class="rename"
@@ -913,6 +1003,7 @@ import { sameMap } from "../lib/sameMap";
         {#if marks[item.id] === "waiting"}<span class="kind">waiting for approval</span>
         {:else if marks[item.id] === "scheduled"}<span class="kind">Scheduled</span>{/if}
         {#if item.kind === "terminal"}<StatusMark status={statuses[item.id] ?? "idle"} />{/if}
+        {#if item.color}<span class="dot" aria-hidden="true"></span>{/if}
       {/if}
       <button
         type="button"
@@ -928,8 +1019,12 @@ import { sameMap } from "../lib/sameMap";
       </button>
     </div>
   {:else if (row.group === "history" || row.group === "pinned") && row.itemId}
+    {@const label = itemById(row.itemId)?.color}
     <div
       class="row hitrow"
+      class:colored={!!label}
+      class:open={menu?.id === row.itemId}
+      style:--c={label ? labelVar(label) : undefined}
       class:on={view === "chat" && !!row.url && row.url === chatUrl}
       role="treeitem"
       aria-selected={i === index}
@@ -947,6 +1042,7 @@ import { sameMap } from "../lib/sameMap";
     >
       <span class="title">{row.label}</span>
       {#if row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
+      {#if label}<span class="dot" aria-hidden="true"></span>{/if}
       <button
         type="button"
         class="more"
@@ -968,6 +1064,9 @@ import { sameMap } from "../lib/sameMap";
   {#if folder}
     <div
       class="row hitrow child"
+      class:colored={!!folder.color}
+      class:open={menu?.kind === "folder" && menu.id === folder.id}
+      style:--c={folder.color ? labelVar(folder.color) : undefined}
       role="treeitem"
       aria-selected={i === index}
       aria-expanded={!folder.collapsed}
@@ -979,7 +1078,6 @@ import { sameMap } from "../lib/sameMap";
         if (event.key === "Enter") event.preventDefault();
       }}
     >
-      {#if folder.color}<span class="bar" style:background={labelVar(folder.color)}></span>{/if}
       {#if renamingFolderId === folder.id}
         <input
           class="rename"
@@ -1002,6 +1100,7 @@ import { sameMap } from "../lib/sameMap";
           {folder.name}
         </span>
       {/if}
+      {#if folder.color}<span class="dot" aria-hidden="true"></span>{/if}
       <button
         type="button"
         class="more"
@@ -1019,20 +1118,35 @@ import { sameMap } from "../lib/sameMap";
 {/snippet}
 
 {#snippet colors(current: string | undefined, pick: (color: LabelColor | null) => void)}
-  <div class="swatches" role="group" aria-label="Color">
+  <p class="lab"><span>Color</span><span class="hint">This device only</span></p>
+  <div class="swrow" role="group" aria-label="Color">
     {#each LABEL_COLORS as color (color.id)}
       <button
         type="button"
-        class="swatch"
-        style:border-color={labelVar(color.id)}
+        class="sw"
+        class:slate={color.id === "slate"}
+        role="menuitemradio"
+        aria-checked={current === color.id}
         aria-label={color.name}
-        aria-pressed={current === color.id}
+        title={color.name}
+        data-swatch
+        data-stop={current === color.id ? "" : undefined}
+        style:--c={labelVar(color.id)}
         onclick={() => pick(color.id)}
-      ></button>
+      >{#if current === color.id}<Icon name="check" size={14} />{/if}</button>
     {/each}
-    <button type="button" class="texty" onclick={() => pick(null)}>None</button>
+    <button
+      type="button"
+      class="sw none"
+      role="menuitemradio"
+      aria-checked={!current}
+      aria-label="None"
+      title="None"
+      data-swatch
+      data-stop={!current ? "" : undefined}
+      onclick={() => pick(null)}
+    ><Icon name="slash" size={14} /></button>
   </div>
-  <p class="note">Colors stay on this device. They will not show on grok.com or other computers.</p>
 {/snippet}
 
 {#snippet chevron(open: boolean, closed: "side" | "up" = "side")}
@@ -1220,16 +1334,12 @@ import { sameMap } from "../lib/sameMap";
     outline: 1px solid var(--accent);
     outline-offset: -1px;
   }
-  .folder-draft { margin: 8px 0 4px; }
-  .menu p.label {
-    margin: 0;
-    padding: 8px 8px 2px;
-    font-size: 13px;
-    line-height: 16px;
-    font-weight: 650;
-    color: var(--ink-secondary);
+  .tree.keys .row.colored[aria-selected="true"] {
+    background: color-mix(in srgb, var(--c) var(--label-wash-on), transparent);
+    box-shadow: none;
   }
-  .empty, .note {
+  .folder-draft { margin: 8px 0 4px; }
+  .empty {
     margin: 0;
     font-size: 12px;
     line-height: 16px;
@@ -1251,7 +1361,6 @@ import { sameMap } from "../lib/sameMap";
   .history-note .retry { margin: 0; }
   .retry:hover { color: var(--ink); }
   .retry:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
-  .note { padding: 4px 8px 8px; }
   .row {
     display: flex;
     align-items: center;
@@ -1265,17 +1374,33 @@ import { sameMap } from "../lib/sameMap";
     color: var(--ink-secondary);
     cursor: pointer;
   }
-  .row:hover { background: var(--row-hover); }
+  .row:hover, .row.open { background: var(--row-hover); }
   .row.on { background: var(--row-active); }
+  /* F-077: a colored row is a tinted block with a 1px outline and a trailing dot. The fills come from
+     --label-wash* in tokens.css, which are lowered in themes whose text color needs it for AA contrast.
+     Titles stay in the ink color. */
+  .row.colored {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--c) var(--label-wash), transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent);
+  }
+  .row.colored .folder-name { color: var(--ink); }
+  .row.colored:hover, .row.colored.open {
+    background: color-mix(in srgb, var(--c) var(--label-wash-hover), transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 52%, transparent);
+  }
+  .row.colored.on {
+    background: color-mix(in srgb, var(--c) var(--label-wash-on), transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 75%, transparent);
+  }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 99px; background: var(--c); }
   .pin {
     flex: none;
     display: grid;
     place-items: center;
     color: var(--ink-tertiary);
   }
-  /* The color label sits in the gutter, so titles line up with the section headers. */
-  .bar { position: absolute; left: 4px; width: 2px; height: 14px; }
-  .folder-name, .add, .more, .texty {
+  .folder-name, .add, .more {
     background: none;
     border: 0;
     padding: 0;
@@ -1325,15 +1450,15 @@ import { sameMap } from "../lib/sameMap";
     color: var(--ink-tertiary);
     opacity: 0;
   }
-  .row:hover .more, .more:focus-visible { opacity: 1; }
+  .row:hover .more, .row.open .more, .more:focus-visible { opacity: 1; }
   .newrow { display: flex; align-items: center; justify-content: space-between; }
   .pickagent {
     flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; padding: 0;
     background: none; border: 0; border-left: 1px solid var(--border); cursor: pointer; color: var(--ink-tertiary);
   }
   .pickagent:hover, .pickagent[aria-expanded="true"] { background: var(--pane); color: var(--ink); }
-  .row:hover .pin, .row:hover .kind, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind { visibility: hidden; }
-  .row:hover .title { padding-right: 14px; }
+  .row:hover .pin, .row:hover .kind, .row:hover .dot, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind, .row:has(.more:focus-visible) .dot, .row.open .pin, .row.open .kind, .row.open .dot { visibility: hidden; }
+  .row:hover .title, .row.open .title { padding-right: 14px; }
   /* F-057: the status mark gives way to the actions button, like pins and tags. */
   .row:hover :global(.status-mark), .row:has(.more:focus-visible) :global(.status-mark) { visibility: hidden; }
   .group-label { margin: 8px 0 2px; padding: 0 12px; font-size: 12px; line-height: 16px; font-weight: 650; color: var(--ink-tertiary); }
@@ -1396,37 +1521,81 @@ import { sameMap } from "../lib/sameMap";
   .searchmode:hover { color: var(--ink); background: var(--pane); }
   .searchmode:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
   .sentinel { height: 1px; }
+  /* F-077 menu: flat rows with icons, inline swatches, a red destructive row. Tokens only. */
   .menu {
     position: fixed;
     z-index: 5;
-    width: 220px;
+    width: 232px;
     overflow: auto;
-    padding: 4px;
+    padding: 6px;
     background: var(--elevated);
     border: 1px solid var(--border);
-    border-radius: var(--radius-control);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px var(--menu-shadow);
   }
-  .menu > button, .texty {
-    display: block;
+  .menu:focus { outline: none; }
+  .mi {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     width: 100%;
-    padding: 6px 8px;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
     font-size: 13px;
     line-height: 16px;
     font-weight: 425;
-    color: var(--ink);
-  }
-  .menu > button:hover, .texty:hover { background: var(--pane); }
-  .swatches { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
-  .swatch {
-    width: 14px;
-    height: 14px;
-    padding: 0;
-    border-radius: 99px;
-    border: 2px solid var(--border);
-    background: none;
+    text-align: left;
     cursor: pointer;
+    transition: background-color 80ms;
   }
-  .swatch[aria-pressed="true"] { outline: 1px solid var(--border-strong); outline-offset: 2px; }
-  .texty { width: auto; }
-  .menu button.danger { color: var(--danger); }
+  .mi :global(svg) { color: var(--ink-secondary); }
+  .mi .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mi .r { display: grid; color: var(--ink-tertiary); }
+  .mi:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .mi:hover :global(svg), .mi:focus-visible :global(svg) { color: var(--ink); }
+  .mi:focus-visible { background: color-mix(in srgb, var(--ink) 11%, transparent); outline: 1px solid var(--accent); outline-offset: -1px; }
+  .mi.danger, .mi.danger :global(svg) { color: var(--danger); }
+  .mi.danger:hover, .mi.danger:focus-visible { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+  .sep { height: 1px; margin: 6px 4px; background: var(--border); }
+  .menu .lab {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0;
+    padding: 6px 10px 4px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 650;
+    color: var(--ink-tertiary);
+  }
+  .menu .lab .hint { font-weight: 425; }
+  .menu .foot { margin: 0; padding: 6px 10px 4px; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+  .swrow { display: flex; align-items: center; gap: 7px; padding: 6px 10px 8px; }
+  .sw {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 99px;
+    background: var(--c);
+    color: var(--canvas);
+    cursor: pointer;
+    transition: transform 80ms;
+  }
+  .sw.slate { color: var(--ink); }
+  .sw:hover { transform: scale(1.1); }
+  .sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--elevated), 0 0 0 3.5px var(--ink); }
+  .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sw.none { background: none; border: 1.5px solid var(--border-strong); color: var(--ink-secondary); }
 </style>

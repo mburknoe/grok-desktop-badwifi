@@ -679,3 +679,11 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Branch `f075-agent-icons`, Devboard #77. Marks are inlined path data (about 8 KB source, no library or font) from LobeHub Icons, MIT; credit in `ICON-CREDITS.md` and README.
 - **Architect**: Reviewed and merged Dec 15 (branch CI run 49574088529, Linux+Windows green). Release build in a throwaway Linux profile with ten stub agents: marks crisp and aligned at 16 px in the sidebar, agent menu and session header, in Grok Dark and Grok Light. Added about 8 KB of source, 4 KB gzipped in the main JS bundle, no new files loaded at startup. Fallback letter badge covered by a unit test; Windows not run.
 - **Updated**: 2026-12-15
+
+## F-077 Chat menu and stronger chat colors
+- **Status**: in progress
+- **Owner**: archi
+- **Desc**: The right-click menu on chats and folders is one flat list with icons: Pin, Rename, a row of filled color swatches (check on the current one, None), the folders to move to, New folder, and a red Forget. No submenus, no gray button blocks, and the arrow keys, Home, End and Esc work with a visible focus. A colored chat or folder shows as a tinted block with a thin outline and a dot, stronger on hover and when selected; Slate is lightened in each theme so it can be seen.
+- **Human**: Mike, 2026-12-15: the menu was ugly and the color tag too subtle. Picked Menu B and Color C from the mockups.
+- **Architect**: Branch `f077-chat-menu`, Devboard #99. Pure CSS on the existing label tokens; no new assets. Fill strength is a theme token, lowered in themes where text would fall under AA.
+- **Updated**: 2026-12-15
