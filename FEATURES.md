@@ -501,8 +501,8 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Owner**: Archi
 - **Desc**: The sidebar's Chats list shows at most 6 chats, pinned ones included, with Show more / Show less underneath, and remembers Show more between restarts. The date labels inside Chats (Today, Yesterday, Previous 7 days, ...) are gone; chats stay in date order. This leaves more room for Terminal at the bottom. Bots, Projects, Chats and Terminal are now clearly separated, using Mike's chosen mockup E: a divider and extra space above each section, and a slightly larger, brighter header with an icon and item count, with no added color. "New folder" moved into the Terminal header.
 - **Human**: Mike, 2026-12-10: limit Chats so Terminal is less squeezed at the bottom, and remove the dates on chats. Mockups for section separation.
-- **Architect**: Mike picked variant E on 2026-12-10. Merged to main. Mockups: box `/workspace/sidebar-mockups/`.
-- **Updated**: 2026-12-10
+- **Architect**: Mike picked variant E on 2026-12-10. Built and merged to main (d2c5768, CI green on Linux and Windows); awaiting Mike's sign-off. Mockups: box `/workspace/sidebar-mockups/`.
+- **Updated**: 2026-12-15
 
 ## F-056 Session controls: mode, model and effort
 - **Status**: done
