@@ -88,6 +88,8 @@ Sixteen themes are built in (Settings › Appearance), and you can add your own.
 
 The UI font is [Inter](https://github.com/rsms/inter), bundled under the SIL Open Font License 1.1 ([license](public/fonts/Inter-OFL.txt)). The code font is [IBM Plex Mono](https://github.com/IBM/plex), bundled under the same license ([license](public/fonts/IBMPlexMono-OFL.txt)).
 
+The agent marks beside terminal sessions are the monochrome glyphs from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT), inlined as path data. See [ICON-CREDITS.md](ICON-CREDITS.md).
+
 ## Build from source
 
 Linux prerequisites: Rust stable, Node 20+, and WebKitGTK 4.1 plus the usual desktop build packages (`libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev build-essential` on Debian/Ubuntu; `webkit2gtk-4.1 base-devel rust nodejs npm` on Arch/CachyOS).
