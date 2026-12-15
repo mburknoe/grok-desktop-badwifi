@@ -4,10 +4,18 @@ name: build
 # ubuntu-latest; Windows is a native windows-latest job (more reliable than
 # cross-compiling, and no billed-minutes concern). No self-hosted runners, so
 # pull requests cannot execute on gpu1.
+#
+# Test channel: a push to main that passes both builds publishes signed Windows (NSIS) and Linux
+# (AppImage) installers to the rolling "updates-test" release (job "publish"). Installed copies with
+# Settings > Updates > "Include test builds" on get them through Check for updates, so a reviewer
+# never installs by hand. Only the newest build is kept. This never creates a versioned release and
+# never touches the public "latest" release feed. Public releases: release.yml.
 
 on:
   push:
     branches: [main]
+    # Docs-only pushes make no new test build.
+    paths-ignore: ["**.md", "tasks/**", "docs/**"]
   pull_request:
   workflow_dispatch:
 
@@ -16,16 +24,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # F-052: the dev version counts from the release tags.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One version for every job of this run, e.g. 1.0.0-alpha.8-dev.230 (alpha.7 < it < alpha.8).
+      - name: Dev version
+        id: ver
+        run: |
+          v="$(node scripts/dev-version.mjs "$GITHUB_RUN_NUMBER")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Dev version: $v (${GITHUB_SHA::7})"
+
   linux:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       CARGO_BUILD_JOBS: "8"
     steps:
       - uses: actions/checkout@v4
-        with:
-          # F-052: the dev version counts from the release tags.
-          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -65,17 +91,19 @@ jobs:
 
       # Linux: deb + AppImage. rpm is not built (no rpmbuild, not what we hand to testers).
       # tauri.conf.json turns updater packages on; they need the signing key, so skip them here.
-      # F-052: test builds say which run they are, e.g. 1.0.0-alpha.5-dev.222 (abc1234).
-      - name: Dev version
-        id: ver
-        run: |
-          v="$(node scripts/dev-version.mjs "$GITHUB_RUN_NUMBER")"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "Dev version: $v (${GITHUB_SHA::7})"
+      # F-052: test builds say which run they are, e.g. 1.0.0-alpha.8-dev.222 (abc1234).
+      # On main with the signing key, the same build also makes the signed updater package for
+      # the test channel (job "publish"). Pull requests never see the key.
       - name: Build app
         env:
           GD_COMMIT: ${{ github.sha }}
-        run: npm run tauri build -- --bundles deb,appimage --config '{"version":"${{ steps.ver.outputs.version }}","bundle":{"createUpdaterArtifacts":false}}'
+          GD_VERSION: ${{ needs.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          upd=false
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && upd=true
+          npm run tauri build -- --bundles deb,appimage --config "{\"version\":\"$GD_VERSION\",\"bundle\":{\"createUpdaterArtifacts\":$upd}}"
       - name: Show artifact names
         run: ls -1 src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage
 
@@ -87,15 +115,14 @@ jobs:
           path: |
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
 
   windows:
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          # F-052: the dev version counts from the release tags.
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -111,18 +138,17 @@ jobs:
         working-directory: src-tauri
         run: cargo test
       # NSIS only. MSI needs WiX, which windows-latest does not ship.
-      - name: Dev version
-        id: ver
-        shell: bash
-        run: |
-          v="$(node scripts/dev-version.mjs "$GITHUB_RUN_NUMBER")"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "Dev version: $v (${GITHUB_SHA::7})"
       - name: Build app
         shell: bash
         env:
           GD_COMMIT: ${{ github.sha }}
-        run: npm run tauri build -- --bundles nsis --config '{"version":"${{ steps.ver.outputs.version }}","bundle":{"createUpdaterArtifacts":false}}'
+          GD_VERSION: ${{ needs.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          upd=false
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && upd=true
+          npm run tauri build -- --bundles nsis --config "{\"version\":\"$GD_VERSION\",\"bundle\":{\"createUpdaterArtifacts\":$upd}}"
       - name: Show artifact names
         shell: bash
         run: ls -1 src-tauri/target/release/bundle/nsis/*.exe
@@ -136,4 +162,69 @@ jobs:
           name: grok-desktop-windows
           if-no-files-found: error
           retention-days: 7
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
+
+  # Test channel: signed installers to the rolling "updates-test" release. Only the newest build is
+  # kept. Never creates a versioned release and never marks anything "latest" (the stable feed).
+  publish:
+    needs: [version, linux, windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One publisher at a time; a later run skips itself if the feed is already newer.
+    concurrency:
+      group: test-feed
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/test-feed.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the feed
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$HAS_KEY" != "true" ]; then echo "No signing key: no test build is published."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          mkdir -p cur
+          gh release download updates-test --pattern latest.json --dir cur 2>/dev/null || true
+          if node scripts/test-feed.mjs newer "$VERSION" cur/latest.json; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.go == 'true'
+        with:
+          path: artifacts
+      - name: Publish to updates-test
+        if: steps.gate.outputs.go == 'true'
+        shell: bash
+        env:
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          sha7="${GITHUB_SHA::7}"
+          subject="$(printf '%s' "$SUBJECT" | head -n 1)"
+          notes="Test build $VERSION ($sha7) from main. Latest change: ${subject:-n/a}"
+          node scripts/test-feed.mjs manifest "$VERSION" artifacts out "$GITHUB_REPOSITORY" "$notes"
+          gh release view updates-test >/dev/null 2>&1 || gh release create updates-test \
+            --prerelease --latest=false --target "$GITHUB_SHA" --title "Test-build update feed" \
+            --notes "Rolling feed for in-app updates (Include test builds). Holds only the newest test build. Public releases are the versioned ones."
+          # Keep this release a prerelease and never the "latest" one.
+          gh release edit updates-test --prerelease --latest=false
+          # New files first, the feed last, so the feed never points at a missing file.
+          gh release upload updates-test out/Grok.Desktop_* --clobber
+          gh release upload updates-test out/latest.json --clobber
+          # Drop everything older, so only the newest build stays.
+          gh release view updates-test --json assets --jq '.assets[].name' | while read -r name; do
+            case "$name" in latest.json|Grok.Desktop_"$VERSION"_*) ;; *) gh release delete-asset updates-test "$name" --yes;; esac
+          done
+          echo "Test feed is now $VERSION ($sha7)" | tee -a "$GITHUB_STEP_SUMMARY"

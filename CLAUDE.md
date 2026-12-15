@@ -33,17 +33,14 @@ Use `update` for progress. Use `submit` only when the feature is complete (branc
 
 Use `DEVBOARD_ACTOR=claude-f0xx` for your own feature. A new feature added to `FEATURES.md` needs a Devboard card too: `python3 board.py add "F-0xx <name>" --project grok-desktop`. After merging, Archi approves the card into Done. Only Archi or Mike approve into Done (do not try). If a command fails with exit 8 or 9, skip it, keep working, and mention it in `FEATURES.md`.
 
-## Releases
+## Releases and the test channel
 
-Current version is `1.0.0-alpha.7`. A tag like `v1.0.0-alpha.N` triggers `.github/workflows/release.yml` (`on: push: tags: v*`). You can also run the **release** workflow by hand and pass that tag name (it is created on the branch head if missing).
+Current version is `1.0.0-alpha.7`. Two channels, both built by GitHub Actions on GitHub-hosted runners:
 
-How alpha.2 was cut, and how the next one should work:
-
-1. Bump `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` to the same version, update the release-notes blurb in `release.yml` if needed, and commit to `main`.
-2. Push the tag (`git tag v1.0.0-alpha.N` then `git push origin v1.0.0-alpha.N`). A hyphen in the tag (`-alpha`, `-beta`, `-rc`) publishes a GitHub **prerelease** named `Grok Desktop v…`.
-3. The workflow’s `meta` job validates the tag and checks for the `TAURI_SIGNING_PRIVATE_KEY` repo secret. Builds then run **one at a time**: Linux AppImage + deb on `ubuntu-latest`, then Windows NSIS on `windows-latest`, with `CARGO_BUILD_JOBS=8`, via `tauri-apps/tauri-action`.
-4. If the signing secret is set, the build also publishes signed updater packages and `latest.json`, and a `feed` job copies that file to the rolling `updates-test` release (the “Include test builds” feed). Without the secret, installers still publish unsigned and there is no updater feed; Windows SmartScreen may warn. Optional companion secret: `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-5. Never print or commit the signing key (`~/.tauri/grok-desktop.key` on gpu1 only). Do not tag a signed release until Mike has added the secret.
+- **Test channel (automatic).** Every push to `main` that passes CI (`build.yml`; docs-only pushes are skipped) also builds signed Windows (NSIS) and Linux (AppImage) installers, versioned like `1.0.0-alpha.8-dev.230` (above the last release, below the next), and publishes only those to the rolling `updates-test` release (job `publish`). It holds just the newest build, is never marked latest, and creates no versioned release. Mike turns on Settings > Updates > "Include test builds", presses Check for updates, and reviews the cards in Devboard Review against that build. Reviewer notes should say "update to the latest test build" (or the next alpha once it is released).
+- **Public release (manual, gated on Mike).** Never tag or promote without Mike's explicit OK. Only Archi runs it: Actions > **release** > Run workflow with `tag` (for example `v1.0.0-alpha.8`), optionally `ref` (the tested commit, default head of main, needs a green build.yml run) and `notes`. Or `gh workflow run release.yml -f tag=v1.0.0-alpha.8 -f notes='...'`. It builds that commit with the tag's version stamped in (no bump commit needed), publishes the GitHub Release (a hyphen in the tag, such as `-alpha`, makes it a prerelease), and copies `latest.json` to `updates-test`. Pushing a `v*` tag by hand still triggers the same workflow. Keep the version in the repo files at the last release (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock`, `tauri.conf.json`) so dev versions count from it (`scripts/dev-version.mjs`).
+- Without the `TAURI_SIGNING_PRIVATE_KEY` secret, installers build unsigned and nothing is published to the feed. Optional companion secret: `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Never print or commit the signing key (`~/.tauri/grok-desktop.key` on gpu1 only).
 
 ## Safety
 

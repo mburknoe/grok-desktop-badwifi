@@ -697,3 +697,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Architect**: Branch `f077-chat-menu-3`, Devboard #99. Pure CSS on the existing label tokens; no new assets. Fill strength is a theme token, lowered in themes where text would fall under AA.
 - **Architect**: Reviewed and merged Dec 15 (branch CI run 49666793016, Linux+Windows green; vitest 467, svelte-check, cargo test). Release build in a throwaway Linux profile: the menu opens from the Menu key, Shift+F10 or the row button, with arrow keys, Home, End and Esc and a visible focus; colors, tinted rows and the folder menu checked in Grok Dark and Grok Light. Also fixed: the Menu key on a chat row opened WebKit's Back/Reload menu. Windows not tried by hand.
 - **Updated**: 2026-12-15
+
+
+## F-078 Test builds through the in-app updater
+- **Status**: review
+- **Owner**: Archi
+- **Desc**: Every change merged to main (after CI passes) becomes a signed Windows and Linux test build on the update channel automatically. With Settings > Updates > "Include test builds" on, Mike updates with Check for updates, reviews the Devboard cards in Review, and approves. A public release is a separate manual step that promotes the tested commit, and only after Mike's OK.
+- **Human**: Mike, 2026-12-15: wants to review through the in-app updater instead of downloading installers by hand, then approve for public release.
+- **Architect**: Workflows only (build.yml publish job, release.yml promote inputs), no app code. See ARCHITECTURE.md, Release channels.
+- **Updated**: 2026-12-15

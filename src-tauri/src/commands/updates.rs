@@ -1055,6 +1055,14 @@ mod tests {
         assert!(update_is_newer("1.0.0-alpha.5-dev.222", "1.0.0-alpha.5"));
         assert!(!update_is_newer("1.0.0-alpha.5", "1.0.0-alpha.5-dev.222"));
         assert!(version_is_newer("1.0.0", "1.0.0-alpha.5-dev.1"));
+        // Test channel (build.yml publish): release -> next test build -> next release,
+        // and test build -> test build with run numbers over 9.
+        assert!(update_is_newer("1.0.0-alpha.7", "1.0.0-alpha.8-dev.230"));
+        assert!(update_is_newer("1.0.0-alpha.8-dev.230", "1.0.0-alpha.8"));
+        assert!(update_is_newer("1.0.0-alpha.8-dev.9", "1.0.0-alpha.8-dev.10"));
+        assert!(!update_is_newer("1.0.0-alpha.8-dev.10", "1.0.0-alpha.8-dev.9"));
+        assert!(!update_is_newer("1.0.0-alpha.8", "1.0.0-alpha.8-dev.230"));
+        assert!(update_is_newer("1.0.0-alpha.8", "1.0.0-alpha.9-dev.1"));
     }
 
     #[test]

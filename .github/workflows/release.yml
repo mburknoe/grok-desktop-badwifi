@@ -1,7 +1,14 @@
 name: release
 
-# Milestone test builds. Push a tag like v1.0.0-alpha.2 (or run this by hand with a tag name)
-# to build Windows (NSIS) and Linux (AppImage + deb) and publish a GitHub Release.
+# Public releases. Day-to-day test builds are NOT made here: every push to main that passes CI is
+# published to the "updates-test" channel by build.yml (job "publish").
+#
+# PROMOTE TO RELEASE: run this workflow by hand (Actions > release > Run workflow) with a tag such
+# as v1.0.0-alpha.8, optionally the commit to promote (default: head of main) and release notes.
+# That commit must already have a green build.yml run. It builds Windows (NSIS) and Linux
+# (AppImage + deb) from that exact commit, stamped with the tag's version, and publishes a GitHub
+# Release. Only Archi runs this, and only after Mike's explicit OK for the release.
+# Pushing a v* tag by hand still works the same way.
 # A tag with a suffix (-alpha, -beta, -rc) is published as a prerelease.
 #
 # Linux runs on ubuntu-latest; Windows is a native windows-latest job. No self-hosted runners.
@@ -17,8 +24,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish, for example v1.0.0-alpha.2 (created on this branch's head if missing)"
+        description: "Release tag to publish, for example v1.0.0-alpha.8 (must not exist yet)"
         required: true
+        type: string
+      ref:
+        description: "Commit to promote (a sha or branch). Empty = head of main. It needs a green build.yml run."
+        required: false
+        type: string
+      notes:
+        description: "Release notes (what's new). Empty = the default text in this workflow."
+        required: false
         type: string
 
 concurrency:
@@ -32,17 +47,35 @@ jobs:
       tag: ${{ steps.m.outputs.tag }}
       prerelease: ${{ steps.m.outputs.prerelease }}
       signed: ${{ steps.m.outputs.signed }}
+      sha: ${{ steps.m.outputs.sha }}
+      body: ${{ steps.m.outputs.body }}
     steps:
       - id: m
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_REF: ${{ github.event.inputs.ref }}
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
           REF_NAME: ${{ github.ref_name }}
           SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           tag="${INPUT_TAG:-$REF_NAME}"
           case "$tag" in v[0-9]*) ;; *) echo "Tag '$tag' must look like v1.2.3 or v1.2.3-alpha.1"; exit 1;; esac
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # The commit to build: the pushed tag's commit, or for a manual promote the chosen commit.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            sha="$(gh api "repos/$GH_REPO/commits/${INPUT_REF:-main}" --jq .sha)"
+            if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then echo "Tag $tag already exists; promote a new tag."; exit 1; fi
+            ok="$(gh run list --workflow build.yml --commit "$sha" --status success --json conclusion --jq length)"
+            if [ "$ok" = "0" ]; then echo "Commit $sha has no green build.yml run. Promote a tested commit."; exit 1; fi
+          else
+            sha="$GITHUB_SHA"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Building $tag from $sha"
           case "$tag" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
           if [ -n "$SIGNING_KEY" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -51,6 +84,26 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set. Building unsigned installers with no updater feed."
           fi
+          # Release notes: the promote input, else the default text below.
+          {
+            echo "body<<GD_BODY_EOF"
+            if [ -n "$INPUT_NOTES" ]; then
+              printf '%s\n' "$INPUT_NOTES"
+            else
+              cat <<'GD_NOTES_EOF'
+          Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
+
+          Changes since the last release are listed in the Devboard review notes and the commit history.
+          GD_NOTES_EOF
+            fi
+            echo
+            if [ -n "$SIGNING_KEY" ]; then
+              echo "Heads-up: this is a test build. Installed copies check GitHub for newer builds and update themselves (Settings, Updates)."
+            else
+              echo "Heads-up: this is a test build. It is not update-signed yet, so the in-app updater cannot verify updates yet: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway)."
+            fi
+            echo "GD_BODY_EOF"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     needs: meta
@@ -74,6 +127,8 @@ jobs:
       CARGO_BUILD_JOBS: "8"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -98,6 +153,26 @@ jobs:
       # postinstall generates src-tauri/icons from assets/icons/default/icon.png
       - run: npm ci
 
+      # The tag is the version: stamp it into the build, so promoting a tested commit needs no
+      # version-bump commit. A normal tagged release already carries the same version (no change).
+      - name: Stamp version from the tag
+        shell: bash
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const v = process.env.TAG.replace(/^v/, "");
+            for (const f of ["package.json", "src-tauri/tauri.conf.json"]) {
+              const j = JSON.parse(fs.readFileSync(f, "utf8"));
+              j.version = v;
+              fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+            }
+            const c = fs.readFileSync("src-tauri/Cargo.toml", "utf8").replace(/^version = ".*"$/m, "version = \"" + v + "\"");
+            fs.writeFileSync("src-tauri/Cargo.toml", c);
+            console.log("Version stamped: " + v);
+          '
+
       - name: Build and publish
         uses: tauri-apps/tauri-action@v0
         env:
@@ -107,15 +182,8 @@ jobs:
         with:
           tagName: ${{ needs.meta.outputs.tag }}
           releaseName: Grok Desktop ${{ needs.meta.outputs.tag }}
-          releaseBody: |
-            Test build of Grok Desktop by Michael Burk. Windows: download the `x64-setup.exe` installer. Linux: the `.AppImage` or the `.deb`.
-
-            What's new since alpha 6:
-            - Chat menu: the right-click menu on chats and folders is now one flat list with icons: Pin, Rename, a row of color swatches, the folders to move to, New folder and a red Forget. The arrow keys, Home, End and Esc work, and the Menu key or Shift+F10 opens it without WebKit's own menu (F-077).
-            - Stronger chat colors: a colored chat or folder shows as a tinted block with a thin outline and a dot, stronger on hover and when selected, and Slate is lighter so it can be seen (F-077).
-            - Install a missing agent: in the agent menu, an agent that isn't found gets Install, which sends a ready-made install prompt to the session's agent, and Copy install prompt. Nothing is auto-approved (F-076).
-
-            Heads-up: this is a test build. ${{ needs.meta.outputs.signed == 'true' && 'Installed copies check GitHub for newer builds and update themselves (Settings, Updates).' || 'It is not update-signed yet, so the in-app updater cannot verify updates yet: install new builds by hand. The installer is unsigned, so Windows SmartScreen may warn (More info, Run anyway).' }}
+          releaseBody: ${{ needs.meta.outputs.body }}
+          commitish: ${{ needs.meta.outputs.sha }}
           releaseDraft: false
           prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
           # tauri.conf.json turns updater packages on. They need the signing key,

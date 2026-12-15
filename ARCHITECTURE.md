@@ -23,6 +23,11 @@ DESIGN.md governs native chrome, sidebar, Terminal, Settings, the usage bar, and
 - Plugin + theme system.
 - Auto-updates from GitHub Releases (F-012, F-015): checks on launch and every few hours, downloads quietly, shows a small prompt in the bar, installs on restart or next launch. Settings has "Check for updates" and an "Include test builds" toggle. Signed with the Tauri updater key; the public key is in `tauri.conf.json`.
 - Test builds (F-015): the `release` workflow builds Windows (NSIS) and Linux (AppImage, deb) on a pushed `v*` tag and publishes a GitHub Release (prerelease when the tag has a suffix). CI and release builds run on GitHub-hosted runners (`ubuntu-latest` and native `windows-latest`). Prereleases are not "latest" on GitHub, so `latest.json` is also copied to the rolling `updates-test` release, which the test-builds toggle reads.
+
+### Release channels (F-078)
+- **Test channel**: `build.yml` on every push to main that passes CI (docs-only pushes skipped) builds signed NSIS and AppImage packages stamped `<next alpha>-dev.<run>`, and job `publish` puts them and `latest.json` on the rolling `updates-test` pre-release, deleting older assets. The feed is only replaced by a newer version (`scripts/test-feed.mjs`), so a late run cannot roll it back. It is never "latest" and never makes a versioned release. Apps with "Include test builds" read it.
+- **Public releases**: `release.yml`, run by hand (promote: tag, optional commit and notes) or by a pushed `v*` tag, builds the chosen commit with the tag's version, publishes the GitHub Release and copies its `latest.json` to the test feed. Only Archi runs it, after Mike's OK. The stable endpoint `releases/latest/download/latest.json` only serves a non-prerelease release (none exists yet, all alphas are prereleases).
+- **Ordering**: the updater uses a custom comparator (F-052, `updates.rs`): alpha.7 < alpha.8-dev.N < alpha.8, and dev.9 < dev.10. A test build updates to the next public release, and a public release to later test builds.
 - Scheduled tasks are done (F-008). Multi-agent Terminal, session messaging and remote terminal control are designed in the Agent hub section below.
 
 ## Agent hub (multi-agent Terminal, messaging, remote control)
