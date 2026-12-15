@@ -38,6 +38,11 @@
     return bindingChips(id);
   }
 
+  function isDefault(id: string, def: string): boolean {
+    rev;
+    return getEffective()[id] === def;
+  }
+
   function groups(): string[] {
     rev;
     return allActions().some((action) => action.group === "Plugins") ? [...GROUPS, "Plugins"] : [...GROUPS];
@@ -90,7 +95,7 @@
           <button
             type="button"
             class="text"
-            disabled={getEffective()[action.id] === action.def}
+            disabled={isDefault(action.id, action.def)}
             onclick={() => { message = ""; void resetAction(action.id).then(() => rev++); }}
           >Reset</button>
         </li>
