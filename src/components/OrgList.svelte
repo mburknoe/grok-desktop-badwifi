@@ -623,6 +623,12 @@ import { sameMap } from "../lib/sameMap";
   aria-label="Sidebar"
   onpointerdown={() => (byKeys = false)}
   onfocusout={onFocusOut}
+  oncontextmenu={(event) => {
+    // Rows with their own menu prevent default themselves. Everything else in the list (headings,
+    // Show more, empty space) must not fall through to WebKitGTK's Back/Reload menu. Text fields keep theirs.
+    if (event.target instanceof Element && event.target.closest("input, textarea")) return;
+    event.preventDefault();
+  }}
 >
   {#each rows as row, i (row.key)}
     {#if row.kind === "terminal" && namingFolder}
@@ -1089,6 +1095,10 @@ import { sameMap } from "../lib/sameMap";
       tabindex={i === index ? 0 : -1}
       data-row={i}
       onclick={() => select(i, false)}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) placeMenu("folder", folder.id, event.currentTarget);
+      }}
       onkeydown={(event) => {
         if (event.key === "Enter") event.preventDefault();
         // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
