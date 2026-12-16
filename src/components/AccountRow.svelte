@@ -139,7 +139,10 @@
     font: inherit; font-size: 14px; line-height: 20px; text-align: left; color: var(--ink);
     background: none; border: 0; border-radius: var(--radius-control); padding: 6px 10px; cursor: pointer;
   }
-  .menu button:hover, .menu button:focus-visible { background: var(--pane); outline: none; }
+  /* #135: same as the agent menu; script focus is not :focus-visible in WebKitGTK. */
+  .menu button:hover, .menu button:focus, .menu button:focus-visible { background: var(--pane); outline: none; }
+  /* While the pointer is on another item, only the hovered item is lit. */
+  .menu:hover button:focus:not(:hover) { background: none; }
   .face {
     width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%;
     background: var(--pane); border: 1px solid var(--border-strong); font-size: 11px; font-weight: 650;

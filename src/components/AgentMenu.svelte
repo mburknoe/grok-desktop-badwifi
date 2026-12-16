@@ -116,7 +116,10 @@
     width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer;
     color: var(--ink); font-size: 14px; line-height: 20px; text-align: left;
   }
-  button:hover, button:focus-visible { background: var(--pane); outline: none; }
+  /* #135: the menu focuses items from script, which WebKitGTK does not mark :focus-visible. */
+  button:hover, button:focus, button:focus-visible { background: var(--pane); outline: none; }
+  /* While the pointer is on another item, only the hovered item is lit. */
+  .agentmenu:hover button:focus:not(:hover) { background: none; }
   button[aria-disabled="true"] { color: var(--ink-tertiary); cursor: default; }
   .state { font-size: 12px; color: var(--ink-tertiary); }
   .why {
