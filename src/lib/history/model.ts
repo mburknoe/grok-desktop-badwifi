@@ -334,12 +334,11 @@ export function applyBotStatus(entries: InventoryEntry[], fresh: InventoryEntry[
 
 /**
  * F-049: the bots a complete, signed-in list pull names, or null when it proves
- * nothing. The pull must be the first page with no more pages, from the API, with
- * no search. It must also list at least one bot, which shows the API lists bots
+ * nothing. The pull must be the first page with no more pages, from the API. It must also list at least one bot, which shows the API lists bots
  * at all; an empty set could just mean it does not.
  */
-export function listedBots(parsed: Pick<HistoryView, "status" | "source" | "nextPageToken" | "items">, pageToken: string, search: string): Set<string> | null {
-  if (parsed.status !== "ok" || parsed.source !== "api" || parsed.nextPageToken || pageToken || search) return null;
+export function listedBots(parsed: Pick<HistoryView, "status" | "source" | "nextPageToken" | "items">, pageToken: string): Set<string> | null {
+  if (parsed.status !== "ok" || parsed.source !== "api" || parsed.nextPageToken || pageToken) return null;
   const ids = parsed.items.filter((item) => item.kind === "bot").map((item) => item.id);
   return ids.length > 0 ? new Set(ids) : null;
 }
@@ -512,14 +511,12 @@ export function projectSlot(color: string, name: string): number {
 }
 
 export interface ComposeOptions {
-  /** Ctrl+K: filter every title on this machine, even when the list came from grok.com's API. */
+  /** The command palette: every title on this machine, even when the list came from grok.com's API. */
   local?: boolean;
-  /** Local search: true when an org item's own text (a Terminal transcript) matches the query. */
-  textHit?: (itemId: string) => boolean;
 }
 
 export function composeSidebar(store: OrgStore, history: HistoryView, query: string, opts: ComposeOptions = {}): TreeModel {
-  // grok.com's own search already filtered an API list; local search filters it here.
+  // `local` filters an API list here as well, on this machine.
   const source: HistoryView["source"] = opts.local ? "dom" : history.source;
   const hidden = new Set(store.hiddenChats ?? []);
   const pinnedExtra = (history.pinned ?? []).filter((item) => historyId(item.id) && !hidden.has(item.id));
@@ -530,7 +527,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
   );
   const folderIds = new Set(store.folders.map((folder) => folder.id));
   const grouped = groupItems(store);
-  const keep = (item: OrgItem) => keepOrg(item, byId, hidden, folderIds, query, opts.textHit);
+  const keep = (item: OrgItem) => keepOrg(item, byId, hidden, folderIds, query);
   const pinnedSeen = new Set<string>();
   const pinned: TreeItem[] = [];
   const pushPin = (id: string, title: string, url: string | undefined, kind: "terminal" | "chat") => {
@@ -580,7 +577,7 @@ export function composeSidebar(store: OrgStore, history: HistoryView, query: str
       items: entry.items.filter(keep).map((item) => toTree(item, byId)),
     })),
     recent: grouped.recent.filter(keep).map((item) => toTree(item, byId)),
-    top: [fixed.newChat, { id: "search", label: "Search", kind: "search" }],
+    top: [fixed.newChat],
     imagine: fixed.imagine,
     library: fixed.library,
     bots,
@@ -723,7 +720,6 @@ function keepOrg(
   hidden: Set<string>,
   folderIds: Set<string>,
   query: string,
-  textHit?: (itemId: string) => boolean,
 ): boolean {
   if (item.kind === "chat") {
     const id = item.url ? conversationIdFromUrl(item.url) : historyId(item.id) ? item.id : null;
@@ -732,8 +728,7 @@ function keepOrg(
     const parked = item.pinned || (!!item.folderId && folderIds.has(item.folderId));
     if (ownedByHistory && !parked) return false;
   }
-  if (matches(displayTitle(item), query)) return true;
-  return !!query.trim() && !!textHit?.(item.id);
+  return matches(displayTitle(item), query);
 }
 
 /** grok.com names an untitled chat after its start date ("Chat on 12/6/2026"); so do we. */

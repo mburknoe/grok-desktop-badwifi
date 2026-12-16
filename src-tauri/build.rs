@@ -78,6 +78,7 @@ fn main() {
                 "history_inventory",
                 "history_bot_markup",
                 "history_click",
+                "history_native_search",
                 "history_open",
                 "history_pinned",
                 "history_projects",

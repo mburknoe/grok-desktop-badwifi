@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import AccountRow from "./AccountRow.svelte";
   import AppMark from "./AppMark.svelte";
   import Icon from "./Icon.svelte";
@@ -8,8 +8,7 @@
   import type { UsageVariant } from "../lib/usage/prefs";
   import { bindingText, subscribe } from "../lib/shortcutStore";
   import { linkTarget, type SideLink, type Target } from "../lib/sidebarNav";
-  import { sidebarCommand } from "../lib/sidebarBridge";
-  import { accountLinks, fixedLinks, USAGE_URL } from "../lib/history/model";
+    import { accountLinks, fixedLinks, USAGE_URL } from "../lib/history/model";
   import { historySnapshot, watchHistory } from "../lib/history/runtime";
   import { loadIdentity, NO_IDENTITY, type AccountIdentity } from "../lib/usage/identity";
 
@@ -21,6 +20,7 @@
     onusagetip = () => {},
     ontogglesettings = () => {},
     onactivate = () => {},
+    onsearch = () => {},
   }: {
     collapsed: boolean;
     view: "chat" | "settings" | "terminal";
@@ -29,6 +29,8 @@
     onusagetip?: (text: string) => void;
     ontogglesettings?: () => void;
     onactivate?: (target: Target, focus: boolean) => void;
+    /** Opens the command palette, which searches chats, bots and the rest on this computer. */
+    onsearch?: () => void;
   } = $props();
 
   let identity = $state<AccountIdentity>({ ...NO_IDENTITY });
@@ -64,12 +66,6 @@
     lastSession = session;
   });
 
-  async function focusSearch() {
-    if (collapsed) collapsed = false;
-    await tick();
-    sidebarCommand("sidebar.search");
-  }
-
   function open(link: SideLink) {
     const target = linkTarget(link);
     if (target) onactivate(target, false);
@@ -79,6 +75,10 @@
   let toggleTitle = $derived.by(() => {
     keys;
     return `Toggle sidebar (${bindingText("sidebar.toggle")})`;
+  });
+  let searchTitle = $derived.by(() => {
+    keys;
+    return `Search (${bindingText("palette.open")})`;
   });
   let settingsTitle = $derived.by(() => {
     keys;
@@ -90,7 +90,7 @@
   <div class="head">
     {#if !collapsed}
       <AppMark size={24} />
-      <button class="icon tool first" type="button" onclick={() => void focusSearch()} aria-label="Search chats" title="Search chats">
+      <button class="icon tool first" type="button" onclick={() => onsearch()} aria-label="Search chats" title={searchTitle}>
         <Icon name="search" size={17} />
       </button>
     {/if}
@@ -111,7 +111,7 @@
       <button type="button" class="icon tool new" onclick={() => open(links.newChat)} aria-label="New chat" title="New chat">
         <Icon name="plus" />
       </button>
-      <button type="button" class="icon tool" onclick={() => void focusSearch()} aria-label="Search chats" title="Search chats">
+      <button type="button" class="icon tool" onclick={() => onsearch()} aria-label="Search chats" title={searchTitle}>
         <Icon name="search" />
       </button>
       <button type="button" class="icon tool" onclick={() => open(links.imagine)} aria-label="Imagine" title="Imagine">

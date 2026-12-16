@@ -10,7 +10,7 @@ import {
   RECENT,
   type Command,
 } from "./palette";
-import { ACTIONS, defaultsConflictFree, nativeCapture, resolve } from "./shortcuts";
+import { ACTIONS, defaultsConflictFree, migrateOverrides, nativeCapture, resolve } from "./shortcuts";
 
 const cmd = (id: string, group: string, title: string, extra: Partial<Command> = {}): Command => ({ id, group, title, ...extra });
 const ids = (sections: ReturnType<typeof rankCommands>) => sections.map((s) => [s.group, s.hits.map((h) => h.command.id)]);
@@ -43,6 +43,37 @@ describe("matcher", () => {
       { text: "Sw", hit: true },
       { text: "itch", hit: false },
     ]);
+  });
+});
+
+describe("bots above chats (F-079)", () => {
+  const list = [
+    cmd("chat:a", "Chats", "Spock review"),
+    cmd("chat:b", "Chats", "Archi"),
+    cmd("bot:a", "Bots", "Archi Assistant"),
+    cmd("bot:b", "Bots", "Spock"),
+    cmd("session:1", "Sessions", "Switch to “Spock”"),
+  ];
+
+  it("lists the Bots section before Chats, with and without a query", () => {
+    expect(rankCommands(list, "").map((s) => s.group)).toEqual(["Sessions", "Bots", "Chats"]);
+    expect(rankCommands(list, "spock").map((s) => s.group)).toEqual(["Sessions", "Bots", "Chats"]);
+  });
+
+  it("keeps a weak bot match above a strong chat match", () => {
+    const weak = [cmd("chat:x", "Chats", "Nova launch plan"), cmd("bot:x", "Bots", "Casino Nova")];
+    expect(rankCommands(weak, "nova").map((s) => s.group)).toEqual(["Bots", "Chats"]);
+  });
+
+  it("puts an exact chat title first only when no bot has that exact name", () => {
+    expect(rankCommands(list, "archi").map((s) => s.group)).toEqual(["Chats", "Bots"]);
+    const both = [cmd("chat:s", "Chats", "Spock"), cmd("bot:s", "Bots", "Spock")];
+    expect(rankCommands(both, "Spock").map((s) => s.group)).toEqual(["Bots", "Chats"]);
+  });
+
+  it("still orders hits inside each section by score", () => {
+    const hits = rankCommands([cmd("bot:1", "Bots", "The Spock"), cmd("bot:2", "Bots", "Spock Prime")], "spock");
+    expect(hits[0].hits.map((h) => h.command.id)).toEqual(["bot:2", "bot:1"]);
   });
 });
 
@@ -90,21 +121,55 @@ describe("registry", () => {
 });
 
 describe("shortcut defaults", () => {
-  it("gives Ctrl+K to the palette, not to chat search", () => {
+  it("gives Ctrl+K to the palette and Ctrl+Shift+K to grok.com's own search", () => {
     const { effective } = resolve(null);
     expect(effective["palette.open"]).toBe("Ctrl+K");
-    expect(effective["chat.search"]).toBe("");
-    expect(nativeCapture(effective)).toContain("Ctrl+K");
-    expect(ACTIONS.some((a) => a.id === "chat.search")).toBe(true);
+    expect(effective["chat.searchGrok"]).toBe("Ctrl+Shift+K");
+    expect(nativeCapture(effective)).toEqual(expect.arrayContaining(["Ctrl+K", "Ctrl+Shift+K"]));
+    expect(ACTIONS.some((a) => a.id === "chat.search")).toBe(false);
     expect(defaultsConflictFree()).toBe(true);
     const defaults = ACTIONS.map((a) => a.def).filter(Boolean);
     expect(new Set(defaults).size).toBe(defaults.length);
   });
 
   it("keeps bindings the user saved earlier", () => {
-    expect(resolve({ "chat.search": "Ctrl+Shift+F" }).effective["chat.search"]).toBe("Ctrl+Shift+F");
-    const taken = resolve({ "theme.cycle": "Ctrl+K", "chat.search": "Ctrl+Shift+F" }).effective;
+    expect(resolve({ "chat.searchGrok": "Ctrl+Shift+F" }).effective["chat.searchGrok"]).toBe("Ctrl+Shift+F");
+    const taken = resolve({ "theme.cycle": "Ctrl+K", "chat.searchGrok": "Ctrl+Shift+F" }).effective;
     expect(taken["theme.cycle"]).toBe("Ctrl+K");
     expect(taken["palette.open"]).toBe("");
+  });
+});
+
+describe("shortcut migration (F-079)", () => {
+  const old = (saved: Record<string, string>) => migrateOverrides(saved);
+
+  it("drops a key saved for the removed local search, and nothing else", () => {
+    const { overrides, changed } = old({ "chat.search": "Ctrl+Shift+F", "theme.cycle": "Ctrl+Shift+Y", "chat.searchGrok": "Ctrl+Alt+K" });
+    expect(changed).toBe(true);
+    expect(overrides).toEqual({ "theme.cycle": "Ctrl+Shift+Y", "chat.searchGrok": "Ctrl+Alt+K" });
+    expect(old({ "theme.cycle": "Ctrl+Shift+Y" }).changed).toBe(false);
+    expect(old({}).changed).toBe(false);
+  });
+
+  it("leaves no conflict when the removed action held the key native search wants", () => {
+    const { overrides } = old({ "chat.search": "Ctrl+Shift+K" });
+    const { effective, saved } = resolve(overrides);
+    expect(saved).toEqual({});
+    expect(effective["chat.searchGrok"]).toBe("Ctrl+Shift+K");
+    expect("chat.search" in effective).toBe(false);
+  });
+
+  it("keeps a custom key for the native search, which still has the old id", () => {
+    const { overrides } = old({ "chat.searchGrok": "Ctrl+Alt+J" });
+    const { effective } = resolve(overrides);
+    expect(effective["chat.searchGrok"]).toBe("Ctrl+Alt+J");
+    expect(Object.values(effective).filter((chord) => chord === "Ctrl+Shift+K")).toEqual([]);
+  });
+
+  it("keeps the choice of a user who moved Ctrl+Shift+K to another action", () => {
+    const { overrides } = old({ "chat.searchGrok": "Ctrl+Alt+J", "theme.cycle": "Ctrl+Shift+K" });
+    const { effective } = resolve(overrides);
+    expect(effective["theme.cycle"]).toBe("Ctrl+Shift+K");
+    expect(effective["chat.searchGrok"]).toBe("Ctrl+Alt+J");
   });
 });

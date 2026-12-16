@@ -98,7 +98,6 @@ let authRetries = 0;
 let authTimer: ReturnType<typeof setTimeout> | null = null;
 let lastDrop: { reason: string; at: number } | null = null;
 let chain: Promise<void> = Promise.resolve();
-let search = "";
 
 export function watchHistory(listener: () => void): () => void {
   listeners.add(listener);
@@ -111,13 +110,11 @@ export function historySnapshot(): HistoryView {
 
 export type { HistoryView };
 
-export function refreshHistory(nextSearch: string, pageToken = "", reason = "startup"): Promise<void> {
-  search = nextSearch;
+export function refreshHistory(reason = "startup", pageToken = ""): Promise<void> {
   return enqueue(async () => {
     try {
-      const raw = await invoke<string>("history_list", { search: nextSearch, pageToken, reason });
+      const raw = await invoke<string>("history_list", { search: "", pageToken, reason });
       if (!raw) return;
-      if (nextSearch !== search) return;
       const parsed = parseHistoryPayload(raw);
       // With a list in hand Rust answers "ok", its cached items and the 401. A
       // list read from the page itself ("dom") shows we are still signed in.
@@ -131,8 +128,8 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       else retryAuth();
       view = mergeHistory(view, parsed, pageToken);
       // F-049: a complete pull is the one thing that drops a deleted bot at once.
-      if (parsed.status === "ok" && !pageToken && !nextSearch) {
-        listed = listedBots(parsed, pageToken, nextSearch);
+      if (parsed.status === "ok" && !pageToken) {
+        listed = listedBots(parsed, pageToken);
         listed?.forEach((id) => everListed.add(id));
       }
       const entries = dropUnlistedBots(view.entries, listed, everListed);
@@ -142,12 +139,11 @@ export function refreshHistory(nextSearch: string, pageToken = "", reason = "sta
       if (reason === "startup" || reason === "route" || (parsed.status === "ok" && reason !== "page")) {
         await pullInventory();
       }
-      if (parsed.status === "ok" && reason !== "page" && reason !== "search") {
+      if (parsed.status === "ok" && reason !== "page") {
         await pullPinned();
         await pullProjects();
       }
     } catch {
-      if (nextSearch !== search) return;
       retryAuth();
       view = mergeHistory(
         view,
@@ -192,7 +188,7 @@ function retryAuth(): void {
   authRetries++;
   authTimer = setTimeout(() => {
     authTimer = null;
-    void refreshHistory(search, "", "retry");
+    void refreshHistory("retry");
   }, AUTH_RETRY_MS);
 }
 
@@ -331,7 +327,7 @@ async function runClear(): Promise<void> {
     // With no pane to reload, the lists are still read again.
     await invoke("history_reset").catch(() => {});
   });
-  await refreshHistory(search, "", "retry");
+  await refreshHistory("retry");
 }
 
 /** Clicks a button-only bot where it is now. Throws when this page has no such row. */
@@ -382,11 +378,11 @@ function parseStatus(raw: string): string {
 
 export function loadMoreHistory(): Promise<void> {
   if (!view.nextPageToken) return Promise.resolve();
-  return refreshHistory(search, view.nextPageToken, "page");
+  return refreshHistory("page", view.nextPageToken);
 }
 
 export function reloadHistory(): Promise<void> {
-  return refreshHistory(search, "", "retry");
+  return refreshHistory("retry");
 }
 
 let retryListening = false;
@@ -397,7 +393,7 @@ export function listenForHistoryRetry(): void {
   retryListening = true;
   void listen("gd-history-retry", (event) => {
     const reason = typeof event.payload === "string" ? event.payload : "ready";
-    void refreshHistory(search, "", reason);
+    void refreshHistory(reason);
   }).catch(() => {
     retryListening = false;
   });
@@ -422,8 +418,6 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function emit(): void {
   for (const listener of listeners) listener();
-  // A search result is not the sidebar; only the plain list is kept.
-  if (search) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(saveCache, 1000);
 }

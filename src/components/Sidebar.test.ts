@@ -45,19 +45,16 @@ describe("sidebar", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
-  it("shows the search box only after the search button", async () => {
-    render(Sidebar, { collapsed: false, view: "chat" });
-    expect(screen.queryByRole("searchbox")).toBeNull();
+  it("opens the command palette from the header and the collapsed rail, with no search box of its own", async () => {
+    const onsearch = vi.fn();
+    const first = render(Sidebar, { collapsed: false, view: "chat", onsearch });
     await fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
-    const box = await screen.findByRole("searchbox");
-    await fireEvent.keyDown(box, { key: "Escape" });
+    expect(onsearch).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("searchbox")).toBeNull();
-  });
-
-  it("opens search from the collapsed rail", async () => {
-    render(Sidebar, { collapsed: true, view: "chat" });
+    first.unmount();
+    render(Sidebar, { collapsed: true, view: "chat", onsearch });
     await fireEvent.click(screen.getByRole("button", { name: "Search chats" }));
-    expect(await screen.findByRole("searchbox")).toBeTruthy();
+    expect(onsearch).toHaveBeenCalledTimes(2);
   });
 
   it("offers the rail actions when collapsed", async () => {

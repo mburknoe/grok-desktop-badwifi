@@ -137,6 +137,7 @@ pub fn run() {
             history::history_inventory,
             history::history_bot_markup,
             history::history_click,
+            history::history_native_search,
             history::history_open,
             history::history_pinned,
             history::history_projects,

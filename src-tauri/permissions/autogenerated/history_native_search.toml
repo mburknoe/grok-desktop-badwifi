@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-native-search"
+description = "Enables the history_native_search command without any pre-configured scope."
+commands.allow = ["history_native_search"]
+
+[[permission]]
+identifier = "deny-history-native-search"
+description = "Denies the history_native_search command without any pre-configured scope."
+commands.deny = ["history_native_search"]

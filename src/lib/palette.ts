@@ -46,8 +46,11 @@ export interface Section {
 }
 
 export const RECENT = "Recent";
-/** Groups always appear in this order. Others follow in the order they turn up. */
-export const PALETTE_GROUPS = ["Sessions", "Chats", "Bots", "Projects", "Agent", "This session", "Go to", "Settings", "Actions"] as const;
+/**
+ * Groups always appear in this order, with one exception (see `rankCommands`). Others follow in the
+ * order they turn up. Bots come before Chats: a bot is a destination you named, a chat is history.
+ */
+export const PALETTE_GROUPS = ["Sessions", "Bots", "Chats", "Projects", "Agent", "This session", "Go to", "Settings", "Actions"] as const;
 
 const IDLE_PER_GROUP = 5;
 const QUERY_PER_GROUP = 20;
@@ -209,7 +212,25 @@ export function rankCommands(commands: readonly Command[], query: string, recent
       .map(({ command, marks }) => ({ command, marks }));
     if (hits.length) sections.push({ group, hits });
   }
-  return sections;
+  return chatFirstWhenExact(sections, wanted);
+}
+
+const sameTitle = (hit: Hit | undefined, wanted: string) => !!hit && fold(hit.command.title.trim()) === fold(wanted);
+
+/**
+ * Bots rank above Chats, predictably, except in one case: the query is exactly a chat's title and
+ * no bot is named exactly that. Then the Chats section moves up above Bots.
+ */
+function chatFirstWhenExact(sections: Section[], wanted: string): Section[] {
+  const bots = sections.findIndex((section) => section.group === "Bots");
+  const chats = sections.findIndex((section) => section.group === "Chats");
+  if (bots < 0 || chats < 0 || chats < bots) return sections;
+  if (sections[bots].hits.some((hit) => sameTitle(hit, wanted)) || !sections[chats].hits.some((hit) => sameTitle(hit, wanted))) {
+    return sections;
+  }
+  const next = [...sections];
+  [next[bots], next[chats]] = [next[chats], next[bots]];
+  return next;
 }
 
 export function titleParts(title: string, marks: readonly number[]): { text: string; hit: boolean }[] {

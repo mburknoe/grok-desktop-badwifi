@@ -188,6 +188,36 @@ const INVENTORY_SCRIPT: &str = concat!(
     r#"var nodes=document.querySelectorAll("[data-sidebar-item-label]");var out=[];var cap=80;for(var i=0;i<nodes.length&&i<cap;i++){var el=nodes[i];var label=el.getAttribute("data-sidebar-item-label")||"";if(!label){var mq=el.querySelector("[data-sidebar-marquee-text]");label=(mq&&mq.getAttribute("data-sidebar-marquee-text"))||el.textContent||"";}label=label.replace(/\s+/g," ").trim().slice(0,80);var href="";var link=el.closest("a[href]")||el.querySelector("a[href]");if(link)href=(link.getAttribute("href")||"").slice(0,300);var section=/^(?:https:\/\/(?:www\.)?grok\.com)?\/bots?\//.test(href)?"Bots":/^(?:https:\/\/(?:www\.)?grok\.com)?\/project\//.test(href)?"Projects":sectionOf(el);out.push({index:i,label:label,href:href,section:section,status:section==="Bots"?botStatus(botRowOf(el)):""});}var seen={};for(var s=0;s<out.length;s++){if(out[s].href)seen[out[s].href]=1;}var bots=document.querySelectorAll('a[href^="/bot/"],a[href^="https://grok.com/bot/"]');for(var j=0;j<bots.length&&out.length<cap;j++){var a=bots[j];if(inContent(a))continue;var bh=(a.getAttribute("href")||"").slice(0,300);if(!bh||seen[bh])continue;seen[bh]=1;var bm=a.querySelector("[data-sidebar-marquee-text]");var bl=(bm&&bm.getAttribute("data-sidebar-marquee-text"))||a.getAttribute("aria-label")||a.getAttribute("title")||a.textContent||"";bl=bl.replace(/\s+/g," ").trim().slice(0,80);if(!bl)continue;out.push({index:out.length,label:bl,href:bh,section:"Bots",status:botStatus(botRowOf(a))});}return JSON.stringify(out);}catch(e){return "[]";}})()"#,
 );
 
+/// F-079: presses "Show more" under Bots in the hidden stock sidebar. See `bot/expand.js`.
+const BOT_EXPAND_SCRIPT: &str = concat!(
+    "(function(){try{",
+    include_str!("bot/signals.js"),
+    include_str!("bot/expand.js"),
+    "}catch(e){return \"0\";}})()"
+);
+
+/// How many "Show more" buttons the expand script pressed. Anything else is zero.
+fn parse_expanded(raw: &str) -> u32 {
+    raw.trim().parse::<u32>().map(|n| n.min(3)).unwrap_or(0)
+}
+
+/// F-079: opens grok.com's own search. See `native_search.js`.
+const NATIVE_SEARCH_SCRIPT: &str = concat!(
+    "(function(){try{",
+    include_str!("bot/signals.js"),
+    include_str!("native_search.js"),
+    "}catch(e){return \"missing\";}})()"
+);
+
+/// The only replies the native search script may give back; anything else is "missing".
+fn native_search_outcome(raw: &str) -> &'static str {
+    match raw.trim() {
+        "click" => "click",
+        "key" => "key",
+        _ => "missing",
+    }
+}
+
 /// F-074: the watcher's sample of readyState and the bot rows. See `bot/watch.js`.
 const BOT_WATCH_SCRIPT: &str = concat!("(function(){", include_str!("bot/signals.js"), include_str!("bot/watch.js"), "})()");
 
@@ -2513,6 +2543,14 @@ fn history_inventory_blocking(app: AppHandle) -> Result<String, String> {
     if !chat_on_grok(&app) {
         return Ok(json!({"status":"off_host","entries":[]}).to_string());
     }
+    // F-079: bots behind grok.com's "Show more" are not in the page until it is pressed. Two rounds
+    // at most, once per read, and only while our layout hides the stock sidebar.
+    for _ in 0..2 {
+        if parse_expanded(&eval_chat(&app, BOT_EXPAND_SCRIPT.to_string())) == 0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(350));
+    }
     let entries = validate_inventory(&eval_chat(&app, INVENTORY_SCRIPT.to_string()));
     Ok(json!({
         "status": "ok",
@@ -2548,6 +2586,20 @@ fn history_click_blocking(app: AppHandle, index: u32) -> Result<(), String> {
     } else {
         Err("missing sidebar entry".into())
     }
+}
+
+/// F-079: open grok.com's own search in the chat pane. Returns "click", "key" or "missing".
+#[tauri::command]
+pub async fn history_native_search(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = PULL.lock().unwrap_or_else(|err| err.into_inner());
+        if !chat_on_grok(&app) {
+            return "missing".to_string();
+        }
+        native_search_outcome(&eval_chat(&app, NATIVE_SEARCH_SCRIPT.to_string())).to_string()
+    })
+    .await
+    .map_err(|_| "history pull failed".to_string())
 }
 
 #[tauri::command]
@@ -3510,6 +3562,29 @@ mod tests {
         assert!(!INVENTORY_SCRIPT.contains("addEventListener"));
         // A /bot/ link inside a conversation is not part of the sidebar's bots (F-046).
         assert!(INVENTORY_SCRIPT.contains(r#"el.closest("main,article")"#) && INVENTORY_SCRIPT.contains("if(inContent(a))continue;"));
+    }
+
+    #[test]
+    fn bot_expand_script_is_fixed_and_its_reply_is_a_small_count() {
+        assert_eq!(parse_expanded("2"), 2);
+        assert_eq!(parse_expanded("99"), 3);
+        assert_eq!(parse_expanded("visible"), 0);
+        assert_eq!(parse_expanded(""), 0);
+        assert!(BOT_EXPAND_SCRIPT.contains("data-gd-hide-sidebar"));
+        for word in ["document.cookie", "localStorage", "sessionStorage", "fetch(", "XMLHttpRequest", "addEventListener", "setInterval", "setTimeout"] {
+            assert!(!BOT_EXPAND_SCRIPT.contains(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn native_search_script_is_fixed_and_its_reply_is_one_of_three_words() {
+        assert_eq!(native_search_outcome("click"), "click");
+        assert_eq!(native_search_outcome(" key\n"), "key");
+        assert_eq!(native_search_outcome("<script>"), "missing");
+        assert_eq!(native_search_outcome(""), "missing");
+        for word in ["document.cookie", "localStorage", "sessionStorage", "fetch(", "XMLHttpRequest", "addEventListener", "setInterval", "setTimeout", "textContent=", "innerHTML"] {
+            assert!(!NATIVE_SEARCH_SCRIPT.contains(word), "{word}");
+        }
     }
 
     #[test]

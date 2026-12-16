@@ -27,8 +27,9 @@ export const ACTIONS: readonly Action[] = [
   { id: "help.shortcuts", label: "Show keyboard shortcuts", group: "Navigation", scope: "global", def: "Ctrl+/" },
   { id: "palette.open", label: "Open command palette", group: "Navigation", scope: "global", def: "Ctrl+K", yields: true },
   { id: "chat.new", label: "New chat", group: "Chat", scope: "global", def: "Ctrl+N" },
-  { id: "chat.search", label: "Search chats on this computer", group: "Chat", scope: "global", def: "" },
-  { id: "chat.searchGrok", label: "Search chats on grok.com", group: "Chat", scope: "global", def: "Ctrl+Shift+K" },
+  // F-079: opens grok.com's own search in the chat pane. The id is the old "search on grok.com" one,
+  // so a key the user saved for it carries over. Local search is the command palette (Ctrl+K).
+  { id: "chat.searchGrok", label: "Search with grok.com", group: "Chat", scope: "global", def: "Ctrl+Shift+K" },
   { id: "chat.prev", label: "Previous chat", group: "Chat", scope: "global", def: "Alt+ArrowUp" },
   { id: "chat.next", label: "Next chat", group: "Chat", scope: "global", def: "Alt+ArrowDown" },
   { id: "chat.focusInput", label: "Focus message box", group: "Chat", scope: "global", def: "Shift+Escape" },
@@ -57,6 +58,15 @@ export const ACTIONS: readonly Action[] = [
   { id: "view.zoomOut", label: "Zoom out", group: "View", scope: "global", def: "Ctrl+-" },
   { id: "view.zoomReset", label: "Reset zoom", group: "View", scope: "global", def: "Ctrl+0" },
 ];
+
+/** Actions that no longer exist. A key saved for one is dropped, not kept on disk (F-079). */
+export const REMOVED_ACTIONS: readonly string[] = ["chat.search"];
+
+/** Saved bindings without the removed actions, and whether anything was dropped. */
+export function migrateOverrides(overrides: Record<string, string>): { overrides: Record<string, string>; changed: boolean } {
+  const kept = Object.fromEntries(Object.entries(overrides).filter(([id]) => !REMOVED_ACTIONS.includes(id)));
+  return { overrides: kept, changed: Object.keys(kept).length !== Object.keys(overrides).length };
+}
 
 let pluginActions: Action[] = [];
 

@@ -80,6 +80,7 @@
     "allow-history-inventory",
     "allow-history-bot-markup",
     "allow-history-click",
+    "allow-history-native-search",
     "allow-history-open",
     "allow-history-pinned",
     "allow-history-projects",

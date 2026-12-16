@@ -61,7 +61,7 @@ Every shortcut can be changed in Settings → Keyboard shortcuts. They also work
 | --- | --- |
 | Ctrl+N | New chat |
 | Ctrl+K | Command palette: sessions, chats (titles and Terminal transcripts), new session, settings and actions |
-| Ctrl+Shift+K | Search your chats with grok.com's own search (matches message text) |
+| Ctrl+Shift+K | Open grok.com's own search (matches message text) |
 | Alt+Up / Alt+Down | Previous / next chat in the sidebar |
 | Shift+Esc | Focus the message box |
 | Ctrl+F | Find in page |

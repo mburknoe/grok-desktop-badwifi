@@ -23,7 +23,6 @@
   import { deleteSession, snapshot, watch } from "../lib/terminal/runtime";
   import { terminalRefs } from "../lib/terminal/session";
 import { sameMap } from "../lib/sameMap";
-  import { transcriptMatcher } from "../lib/localSearch";
   import { composeSidebar, historyHint, historyMessage, signInLink } from "../lib/history/model";
   import {
     historySnapshot,
@@ -91,14 +90,7 @@ import { sameMap } from "../lib/sameMap";
   let newFolderText = $state("");
   let newFolderEl = $state<HTMLInputElement | null>(null);
   let history = $state<HistoryView>(historySnapshot());
-  let query = $state("");
-  // The box stays out of the way until the header or rail search button asks for it.
-  let searchOpen = $state(false);
-  // Ctrl+K: local titles and Terminal transcripts, instant and offline.
-  // Ctrl+Shift+K: grok.com's own history search, which also matches message text.
-  let searchMode = $state<"local" | "grok">("local");
   let sentinel = $state<HTMLElement | null>(null);
-  let liveQuery = "";
 
   let flags = $state<Flags>({ ...defaultFlags(), ...loadSections() });
   let index = $state(0);
@@ -125,13 +117,7 @@ import { sameMap } from "../lib/sameMap";
   let picker = $state<{ x: number; y: number } | null>(null);
 
   let tree = $derived.by<TreeModel>(() => {
-    const local = searchOpen && searchMode === "local";
-    const full = composeSidebar(store, history, query, {
-      local,
-      textHit: local ? transcriptMatcher(snapshot().sessions, query) : undefined,
-    });
-    const shown = searchOpen ? full : { ...full, top: full.top?.filter((link) => link.kind !== "search") };
-    return { ...shown, sessionStatus: order };
+    return { ...composeSidebar(store, history, ""), sessionStatus: order };
   });
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
@@ -152,8 +138,6 @@ import { sameMap } from "../lib/sameMap";
   let wantsMore = $derived(
     flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
   );
-  let searchTimer: ReturnType<typeof setTimeout> | null = null;
-
   $effect(() => saveSections(flags));
 
   $effect(() => {
@@ -230,7 +214,7 @@ import { sameMap } from "../lib/sameMap";
       history = historySnapshot();
     });
     listenForHistoryRetry();
-    void refreshHistory("", "", "startup");
+    void refreshHistory("startup");
     const unregister = registerSidebar({
       focusCurrent: () => {
         byKeys = true;
@@ -244,7 +228,6 @@ import { sameMap } from "../lib/sameMap";
       stopTerm();
       stopAgents();
       stopHistory();
-      if (searchTimer) clearTimeout(searchTimer);
       window.removeEventListener("mousedown", onDown);
     };
   });
@@ -263,51 +246,10 @@ import { sameMap } from "../lib/sameMap";
     return () => observer.disconnect();
   });
 
-  function scheduleSearch(event: Event) {
-    const value = event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : query;
-    if (searchTimer) clearTimeout(searchTimer);
-    if (searchMode === "local") return;
-    liveQuery = value.trim();
-    searchTimer = setTimeout(() => {
-      void refreshHistory(liveQuery, "", "search");
-    }, 300);
-  }
-
-  async function openSearch(mode: "local" | "grok") {
-    const was = searchMode;
-    searchMode = mode;
-    searchOpen = true;
-    if (was !== mode) {
-      if (mode === "grok" && query.trim()) {
-        liveQuery = query.trim();
-        void refreshHistory(liveQuery, "", "search");
-      } else if (mode === "local" && liveQuery) {
-        // Back to the full list from grok.com's search results.
-        liveQuery = "";
-        void refreshHistory("", "", "search");
-      }
-    }
-    await tick();
-    const box = document.getElementById("gd-history-search");
-    if (box instanceof HTMLInputElement) {
-      box.focus();
-      box.select();
-    }
-  }
-
-  function closeSearch() {
-    searchOpen = false;
-    if (searchTimer) clearTimeout(searchTimer);
-    const searched = liveQuery !== "";
-    query = "";
-    liveQuery = "";
-    if (searched) void refreshHistory("", "", "search");
-  }
-
   function retryHistory(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    void refreshHistory(liveQuery, "", "retry");
+    void refreshHistory("", "retry");
   }
 
   function onKey(event: KeyboardEvent) {
@@ -398,14 +340,12 @@ import { sameMap } from "../lib/sameMap";
     const target = targetOf(row);
     if (!target) return;
     onactivate(target, focus);
-    if (!focus && target.type !== "search") void focusCurrent();
+    if (!focus) void focusCurrent();
   }
 
   function command(id: string) {
-    if (!id.startsWith("sidebar.search")) byKeys = true;
-    if (id === "sidebar.search") void openSearch("local");
-    else if (id === "sidebar.searchGrok") void openSearch("grok");
-    else if (id === "sidebar.up") go("up");
+    byKeys = true;
+    if (id === "sidebar.up") go("up");
     else if (id === "sidebar.down") go("down");
     else if (id === "sidebar.left") go("left");
     else if (id === "sidebar.right") go("right");
@@ -699,51 +639,6 @@ import { sameMap } from "../lib/sameMap";
       {/if}
     {:else if row.kind === "folder"}
       {@render orgFolder(row, i)}
-    {:else if row.kind === "search"}
-      <div
-        class="navrow tall"
-        role="treeitem"
-        aria-selected={i === index}
-        aria-level={row.depth + 1}
-        tabindex={i === index ? 0 : -1}
-        data-row={i}
-        onclick={() => select(i, false)}
-        onkeydown={(event) => {
-          if (event.key === "Enter") event.preventDefault();
-        }}
-      >
-        <input
-          id="gd-history-search"
-          class="searchbox"
-          type="search"
-          placeholder={searchMode === "local" ? "Search chat titles" : "Search grok.com"}
-          aria-label={searchMode === "local" ? "Search chat titles and Terminal on this computer" : "Search chats on grok.com"}
-          title={searchMode === "local" ? "Titles and Terminal transcripts on this computer. Ctrl+Shift+K searches grok.com." : "grok.com's search, including message text. Ctrl+K searches this computer."}
-          bind:value={query}
-          onclick={(event) => event.stopPropagation()}
-          oninput={scheduleSearch}
-          onkeydown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            closeSearch();
-          }}
-          onblur={(event) => {
-            if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".searchmode")) return;
-            if (!query.trim()) closeSearch();
-          }}
-        />
-        <button
-          type="button"
-          class="searchmode"
-          aria-pressed={searchMode === "grok"}
-          title={searchMode === "local" ? "Search grok.com instead (Ctrl+Shift+K)" : "Search this computer instead (Ctrl+K)"}
-          onclick={(event) => {
-            event.stopPropagation();
-            void openSearch(searchMode === "local" ? "grok" : "local");
-          }}
-        >{searchMode === "local" ? "Local" : "grok.com"}</button>
-      </div>
     {:else if row.key === "link:new-chat"}
       <div
         class="navrow tall cta"
@@ -1520,36 +1415,7 @@ import { sameMap } from "../lib/sameMap";
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
   }
-  .rename::placeholder, .searchbox::placeholder { color: var(--ink-tertiary); }
-  .searchbox {
-    width: 100%;
-    margin: 0;
-    padding: 4px 6px;
-    font: inherit;
-    font-size: 13px;
-    line-height: 16px;
-    color: var(--ink);
-    background: var(--pane);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-  }
-  .searchbox:focus { border-color: var(--border-strong); outline: none; }
-  .searchmode {
-    flex: none;
-    margin-left: 6px;
-    padding: 3px 7px;
-    font: inherit;
-    font-size: 11px;
-    line-height: 14px;
-    color: var(--ink-secondary);
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .searchmode:hover { color: var(--ink); background: var(--pane); }
-  .searchmode:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 1px; }
+  .rename::placeholder { color: var(--ink-tertiary); }
   .sentinel { height: 1px; }
   /* F-077 menu: flat rows with icons, inline swatches, a red destructive row. Tokens only. */
   .menu {

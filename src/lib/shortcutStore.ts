@@ -9,6 +9,7 @@ import {
   conflictLabel,
   hasCommandMod,
   nativeCapture,
+  migrateOverrides,
   parseChord,
   resolve,
   setPluginActions,
@@ -91,8 +92,11 @@ function applyRaw(raw: string): void {
   } catch {
     overrides = {};
   }
-  rawOverrides = { ...overrides };
+  const migrated = migrateOverrides(overrides);
+  rawOverrides = migrated.overrides;
   recompute();
+  // Write the file again without the dropped keys, so they do not stay on disk.
+  if (migrated.changed) void persist();
 }
 
 export function syncPluginActions(actions: readonly Action[]): void {

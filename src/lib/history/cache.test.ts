@@ -30,7 +30,7 @@ const labels = (runtime: typeof import("./runtime")) => runtime.historySnapshot(
 /** A cache saved by this build, returned as the parsed object. */
 async function savedCache(): Promise<Record<string, unknown>> {
   const runtime = await import("./runtime");
-  await runtime.refreshHistory("", "", "startup");
+  await runtime.refreshHistory("startup");
   await vi.advanceTimersByTimeAsync(1_000);
   vi.resetModules();
   return JSON.parse(localStorage.getItem(KEY)!);
@@ -60,7 +60,7 @@ describe("the cache version", () => {
 describe("reload and clear app cache", () => {
   it("drops the lists and reads again only once the pane has reloaded", async () => {
     const runtime = await import("./runtime");
-    await runtime.refreshHistory("", "", "startup");
+    await runtime.refreshHistory("startup");
     await vi.advanceTimersByTimeAsync(1_000);
     localStorage.setItem("grok-desktop.theme", "ayu-dark");
     stub.calls = [];

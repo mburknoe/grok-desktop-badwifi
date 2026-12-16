@@ -33,7 +33,7 @@ afterEach(() => vi.useRealTimers());
 
 async function signedIn() {
   const runtime = await import("./runtime");
-  await runtime.refreshHistory("", "", "startup");
+  await runtime.refreshHistory("startup");
   await vi.advanceTimersByTimeAsync(1_000);
   expect(localStorage.getItem(KEY)).toContain("James");
   return runtime;
@@ -50,7 +50,7 @@ describe.each([
   it("keeps everything once, and signs out when the retry repeats it", async () => {
     const runtime = await signedIn();
     stub.replies = [reply, reply];
-    await runtime.refreshHistory("", "", "timer");
+    await runtime.refreshHistory("timer");
     expect(bots(runtime)).toBe(1);
     expect(runtime.historySnapshot().items).toHaveLength(1);
     expect(runtime.historySnapshot().status).toBe("ok");
@@ -71,7 +71,7 @@ describe("between two refusals", () => {
     const runtime = await signedIn();
     stub.replies = [refused(403), ok, refused(403), ok];
     for (let i = 0; i < 2; i++) {
-      await runtime.refreshHistory("", "", "timer");
+      await runtime.refreshHistory("timer");
       await vi.advanceTimersByTimeAsync(3_000);
     }
     expect(bots(runtime)).toBe(1);
@@ -82,8 +82,8 @@ describe("between two refusals", () => {
   it("a server error keeps the list", async () => {
     const runtime = await signedIn();
     stub.replies = [refused(500), refused(500)];
-    await runtime.refreshHistory("", "", "timer");
-    await runtime.refreshHistory("", "", "timer");
+    await runtime.refreshHistory("timer");
+    await runtime.refreshHistory("timer");
     expect(bots(runtime)).toBe(1);
     expect(runtime.historySnapshot().items).toHaveLength(1);
   });
@@ -93,7 +93,7 @@ describe("with nothing to keep", () => {
   it("says signed out on the first refusal", async () => {
     const runtime = await import("./runtime");
     stub.replies = [refused(401)];
-    await runtime.refreshHistory("", "", "timer");
+    await runtime.refreshHistory("timer");
     expect(runtime.historySnapshot().httpStatus).toBe(401);
   });
 });

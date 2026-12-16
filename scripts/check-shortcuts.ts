@@ -14,17 +14,18 @@ import {
 import { buildRows, defaultFlags, move, stepChat, targetOf } from "../src/lib/sidebarNav.ts";
 
 assert.equal(defaultsConflictFree(), true);
-// F-061: Ctrl+K is the command palette. Local chat search lives in it, so it has no key of its own.
+// F-061: Ctrl+K is the command palette, where local search lives. F-079: Ctrl+Shift+K opens grok.com's own search.
 const stock = resolve(null).effective;
 assert.equal(stock["palette.open"], "Ctrl+K");
-assert.equal(stock["chat.search"], "");
+assert.equal(stock["chat.searchGrok"], "Ctrl+Shift+K");
+assert.equal("chat.search" in stock, false);
 assert.equal(new Set(Object.values(stock).filter(Boolean)).size, Object.values(stock).filter(Boolean).length);
 // Keys saved before the palette existed survive, including one that had taken Ctrl+K.
-const kept = resolve({ "chat.search": "Ctrl+Shift+F", "theme.cycle": "Ctrl+K" });
-assert.equal(kept.effective["chat.search"], "Ctrl+Shift+F");
+const kept = resolve({ "chat.searchGrok": "Ctrl+Shift+F", "theme.cycle": "Ctrl+K" });
+assert.equal(kept.effective["chat.searchGrok"], "Ctrl+Shift+F");
 assert.equal(kept.effective["theme.cycle"], "Ctrl+K");
 assert.equal(kept.effective["palette.open"], "");
-assert.equal(resolve({ "chat.search": "Ctrl+Shift+F" }).effective["palette.open"], "Ctrl+K");
+assert.equal(resolve({ "chat.searchGrok": "Ctrl+Shift+F" }).effective["palette.open"], "Ctrl+K");
 assert.equal(conflictLabel("theme.cycle", "Ctrl+K", {}), "Already used by Open command palette.");
 assert.equal(parseChord("ctrl+shift+b"), "Ctrl+Shift+B");
 assert.equal(parseChord("Ctrl+,"), "Ctrl+,");
@@ -155,7 +156,7 @@ const extended = {
   pinned: [],
   folders: [],
   recent: [],
-  top: [{ id: "search", label: "Search", kind: "search" as const }],
+  top: [{ id: "new-chat", label: "New chat", url: "https://grok.com/" }],
   history: [
     {
       id: "today",
@@ -169,7 +170,8 @@ const extended = {
 };
 const extRows = buildRows(extended, open);
 const extKeys = extRows.map((row) => row.key);
-assert.ok(extKeys.includes("search"));
+assert.ok(extKeys.includes("link:new-chat"));
+assert.ok(!extKeys.includes("search"));
 // F-055: date group labels are no longer rows in Chats.
 assert.ok(!extKeys.includes("h:today"));
 assert.ok(extKeys.includes("i:abcd1234"));

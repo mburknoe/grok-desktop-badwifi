@@ -706,3 +706,12 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-15: wants to review through the in-app updater instead of downloading installers by hand, then approve for public release.
 - **Architect**: Workflows only (build.yml publish job, release.yml promote inputs), no app code. See ARCHITECTURE.md, Release channels.
 - **Updated**: 2026-12-15
+
+
+## F-079 Ctrl+K search fixes
+- **Status**: review
+- **Owner**: Claude (worker)
+- **Desc**: In the Ctrl+K palette, bots now rank above chats. The old sidebar search box (and its Local/grok.com toggle) is gone; Ctrl+Shift+K opens grok.com's own search in the chat pane instead. Bots hidden behind grok.com's "Show more" now show in the sidebar Bots list and count and in the palette.
+- **Human**: Mike, 2026-12-15 (Devboard #116): bots should rank over chats; remove the clunky old search and bind Ctrl+Shift+K to grok native search; bots hidden by "Show more" should be in the local index.
+- **Architect**: Task: `tasks/F-079.md`. Branch `f079-search-fixes`. Hidden-bots expansion and native-search trigger are unit-tested against mock DOMs only; not checked on a signed-in grok.com page.
+- **Updated**: 2026-12-15

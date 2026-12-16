@@ -32,7 +32,6 @@ export interface SideLink {
   clickIndex?: number;
   /** A button-only bot, found by name at click time: its index is page-specific. */
   bot?: string;
-  kind?: "search" | "link";
   /** Avatar token slot, 1 through 6. */
   avatar?: number;
   /** F-074: a bot that is working, needs you or has unread news. */
@@ -69,7 +68,6 @@ export type RowKind =
   | "item"
   | "terminal"
   | "new"
-  | "search"
   | "link"
   | "hgroup"
   | "account"
@@ -151,7 +149,6 @@ export type Target =
   | { type: "agent-settings" }
   | { type: "new"; agent?: string }
   | { type: "session"; id: string }
-  | { type: "search" }
   | { type: "grok-url"; url: string }
   | { type: "grok-click"; index: number; bot?: string }
   | { type: "show-grok" };
@@ -182,11 +179,10 @@ function itemRow(item: TreeItem, parentKey: string, group: ItemGroup, folderId?:
 }
 
 function linkRow(link: SideLink, parentKey?: string): Row {
-  const search = link.kind === "search";
   const entry = parentKey === "other";
   return {
-    key: search ? "search" : entry ? `entry:${link.id}` : `link:${link.id}`,
-    kind: search ? "search" : entry ? "entry" : "link",
+    key: entry ? `entry:${link.id}` : `link:${link.id}`,
+    kind: entry ? "entry" : "link",
     section: "chats",
     depth: parentKey ? 1 : 0,
     label: link.label,
@@ -630,7 +626,6 @@ export function targetOf(row: Row): Target | null {
   if (row.kind === "new") return { type: "new" };
   if (row.kind === "terminal") return { type: "terminal" };
   if (row.kind === "chat" || row.kind === "chats") return { type: "chat" };
-  if (row.kind === "search") return { type: "search" };
   if (row.kind === "link" || row.kind === "entry" || row.kind === "bot" || row.kind === "project") {
     if (row.url) return { type: "grok-url", url: row.url };
     if (typeof row.clickIndex === "number") return { type: "grok-click", index: row.clickIndex, ...(row.bot ? { bot: row.bot } : {}) };

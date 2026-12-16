@@ -72,18 +72,17 @@ describe("a complete list pull drops a deleted bot at once (F-049)", () => {
   const entries = [nav, link("James"), link("CeeBee"), { ...bot(4, "Button"), href: "" }];
 
   it("removes a linked bot the list no longer names, and keeps button-only bots", () => {
-    const listed = listedBots(pull(["James"]), "", "");
+    const listed = listedBots(pull(["James"]), "");
     const ever = new Set([id("James"), id("CeeBee")]);
     expect(names(dropUnlistedBots(entries, listed, ever))).toEqual(["James", "Button"]);
   });
 
   it("proves nothing from a page read, a later page, a search, a partial list or no bots", () => {
-    expect(listedBots(pull(["James"], { nextPageToken: "more" }), "", "")).toBeNull();
-    expect(listedBots(pull(["James"]), "tok", "")).toBeNull();
-    expect(listedBots(pull(["James"]), "", "q")).toBeNull();
-    expect(listedBots(pull(["James"], { source: "dom" }), "", "")).toBeNull();
-    expect(listedBots(pull(["James"], { status: "unavailable" }), "", "")).toBeNull();
-    expect(listedBots(pull([]), "", "")).toBeNull();
+    expect(listedBots(pull(["James"], { nextPageToken: "more" }), "")).toBeNull();
+    expect(listedBots(pull(["James"]), "tok")).toBeNull();
+    expect(listedBots(pull(["James"], { source: "dom" }), "")).toBeNull();
+    expect(listedBots(pull(["James"], { status: "unavailable" }), "")).toBeNull();
+    expect(listedBots(pull([]), "")).toBeNull();
     expect(dropUnlistedBots(entries, null, new Set())).toBe(entries);
   });
 });

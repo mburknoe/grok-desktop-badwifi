@@ -424,11 +424,6 @@
       await land?.();
       return;
     }
-    if (target.type === "search") {
-      await tick();
-      document.getElementById("gd-history-search")?.focus();
-      return;
-    }
     if (target.type === "grok-url") {
       view = "chat";
       const land = focus ? claimChatFocus() : null;
@@ -549,11 +544,22 @@
       }
       return;
     }
-    if (id === "chat.search" || id === "chat.searchGrok") {
-      collapsed = false;
-      await focusUi();
+    if (id === "chat.searchGrok") {
+      view = "chat";
       await tick();
-      sidebarCommand(id === "chat.search" ? "sidebar.search" : "sidebar.searchGrok");
+      // Give the page the keyboard first, so its search box takes the typing.
+      try {
+        await invoke("chat_focus_composer");
+      } catch {
+        // Focus stays where it was.
+      }
+      let outcome = "missing";
+      try {
+        outcome = await invoke<string>("history_native_search");
+      } catch {
+        // Outside the shell, or the page is not grok.com.
+      }
+      if (outcome === "missing") flash("grok.com's search isn't available on this page");
       return;
     }
     if (id === "chat.find") {
@@ -720,6 +726,7 @@
     onusagetip={(text) => (usageTip = text)}
     {activeId}
     ontogglesettings={toggleSettings}
+    onsearch={() => { void run("palette.open"); }}
     onactivate={(target, focus) => { void activate(target, focus); }}
   />
   <main class="main">
