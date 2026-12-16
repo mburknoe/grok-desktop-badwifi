@@ -86,7 +86,17 @@
   });
 </script>
 
-<aside class="sidebar" class:collapsed>
+<!-- #118: the list is only as tall as its rows, so guard the whole sidebar from WebKitGTK's
+     Back/Reload menu. Rows with their own menu handle the event first. Text fields keep theirs. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<aside
+  class="sidebar"
+  class:collapsed
+  oncontextmenu={(event) => {
+    if (event.target instanceof Element && event.target.closest("input, textarea")) return;
+    event.preventDefault();
+  }}
+>
   <div class="head">
     {#if !collapsed}
       <AppMark size={24} />

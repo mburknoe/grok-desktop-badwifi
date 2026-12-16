@@ -41,3 +41,27 @@ describe("sidebar right-click", () => {
     expect(prevented(field)).toBe(false); // rename/search fields keep their edit menu
   });
 });
+
+// #118: the space under the list belongs to the sidebar, not the list.
+describe("sidebar right-click outside the list", () => {
+  it("is taken by the app below the list and around it, open or collapsed", async () => {
+    const { default: Sidebar } = await import("./Sidebar.svelte");
+    const { render, cleanup, fireEvent } = await import("@testing-library/svelte");
+    unmount = cleanup;
+    const { container } = render(Sidebar, { props: { collapsed: false, view: "chat" } });
+
+    const prevented = (el: Element) => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const find = (selector: string) => container.querySelector(selector)!;
+    for (const selector of [".body", ".head", ".foot", ".sidebar"]) expect(prevented(find(selector))).toBe(true);
+    const field = document.createElement("input");
+    find(".body").appendChild(field);
+    expect(prevented(field)).toBe(false);
+
+    await fireEvent.click(find('[aria-label="Toggle sidebar"]'));
+    expect(prevented(find(".rail"))).toBe(true);
+  });
+});
