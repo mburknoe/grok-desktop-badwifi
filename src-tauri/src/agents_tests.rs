@@ -286,7 +286,7 @@ fn the_shim_real_npm_11_writes_on_windows_resolves() {
     dir.write(&prime.replace('\\', "/"), "// stub");
     dir.write("prime-agent.cmd", &real.replace(SCRIPT, prime));
     let launch = resolve_shim(&dir.0.join("prime-agent.cmd"), dir.path(), true).unwrap();
-    assert_eq!(launch.args, [dir.0.join("node_modules/prime-agent/dist/bundle/cli.js").to_string_lossy().into_owned()]);
+    assert_eq!(launch.args, [["node_modules", "prime-agent", "dist", "bundle", "cli.js"].iter().fold(dir.0.clone(), |p, part| p.join(part)).to_string_lossy().into_owned()]);
     // Changing the PATHEXT line into something else is still refused.
     dir.write("claude-agent-acp.cmd", &real.replace("SET PATHEXT=", "SET NODE_OPTIONS=--require=x & SET PATHEXT="));
     assert!(resolve(&builtin("claude"), "", dir.path(), true).is_err());
