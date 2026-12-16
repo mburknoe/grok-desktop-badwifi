@@ -69,7 +69,7 @@ export function wasContinued(blocks: readonly Block[]): boolean {
 
 /** The header the hub puts in front of another session's message (F-042). */
 const MESSAGE_HEADER =
-  /^\[Message from "([^"]*)" \([^)]*\) via Grok Desktop · chain \S+ · hop \d+\/\d+\. Your final answer this turn goes back to the sender\.\]\s*/;
+  /^\[Message from "([^"]*)" \([^)]*\) via Grok Desktop · chain \S+ · hop (\d+)\/(\d+)\. Your final answer this turn goes back to the sender\.\]\s*/;
 
 const startsTurn = (block: Block) => block.kind === "user" || (block.kind === "peer" && block.dir === "in");
 
@@ -79,10 +79,25 @@ const startsTurn = (block: Block) => block.kind === "user" || (block.kind === "p
  * replays them; each goes back at the end of the turn it was in.
  */
 function withPeers(saved: Block[], replayed: Block[]): Block[] {
+  // F-081: the saved incoming messages, in order, carry the agent the hub recorded.
+  const savedIn = saved.filter((block) => block.kind === "peer" && block.dir === "in");
+  let incoming = 0;
   const out: Block[] = replayed.map((block) => {
     const found = block.kind === "user" ? MESSAGE_HEADER.exec(block.text) : null;
     if (!found || block.kind !== "user") return block;
-    return { key: block.key, kind: "peer", dir: "in", name: found[1], text: block.text.slice(found[0].length) };
+    const kept = savedIn[incoming++];
+    const meta: { agent?: string; hop?: number; limit?: number } = {};
+    if (kept?.kind === "peer") {
+      if (kept.agent) meta.agent = kept.agent;
+      if (kept.hop !== undefined) meta.hop = kept.hop;
+      if (kept.limit !== undefined) meta.limit = kept.limit;
+    }
+    // The header is only a fallback for the hop count when nothing saved has it.
+    if (meta.hop === undefined && found[2] && found[3]) {
+      meta.hop = Number(found[2]);
+      meta.limit = Number(found[3]);
+    }
+    return { key: block.key, kind: "peer", dir: "in", name: found[1], text: block.text.slice(found[0].length), ...meta };
   });
   let turn = 0;
   for (const block of saved) {

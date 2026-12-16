@@ -730,3 +730,10 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-16: named it "Agent Hub"; wants an explicit per-desktop setting with a unique hub name from the system name; address format `{hub}::{name}` (no UUID suffix); footer icon next to Send to session, grey when inactive, active when on, click opens the setting; right-click on a session shows its address and lets him copy it.
 - **Architect**: Proposed spec for Mike's review; no work starts until he approves. Open points: whether turning the hub on also needs "Let sessions message each other" on; where the bot webhook URL and key are stored (keychain suggested in `docs/architecture/agent-hub.md` section 6).
 - **Updated**: 2026-12-16
+
+## F-081 Session message bubbles and handoff cards
+- **Status**: in review (test build)
+- **Owner**: Archi
+- **Desc**: In Terminal sessions, Mike's own messages show as right-aligned blue bubbles. Messages between sessions show as handoff cards (Option A): a header with Received / Sent / Reply / Not delivered, sender → receiver with agent marks and session names, and the hop count. Incoming cards are solid; sent ones are dashed and muted. Uses today's session names; bot styling comes with F-080.
+- **Human**: Mike, 2026-12-16: messages he sends to a terminal session should show as his own blue chat bubble, and inter-agent messages should have their own clear format. He picked Option A.
+- **Updated**: 2026-12-16

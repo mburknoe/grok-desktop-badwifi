@@ -70,7 +70,18 @@ export type Block =
   | { key: string; kind: "user" | "agent" | "thought" | "status" | "plan"; text: string; from?: "chat"; entries?: PlanEntry[] }
   | { key: string; kind: "tool"; tool: ToolCard }
   /** Another session (F-042): its message to this one, ours to it, its reply, or a refusal. */
-  | { key: string; kind: "peer"; text: string; dir: "in" | "out" | "reply" | "denied"; name: string };
+  | {
+      key: string;
+      kind: "peer";
+      text: string;
+      dir: "in" | "out" | "reply" | "denied";
+      name: string;
+      /** F-081: the other session's agent id, for its mark. */
+      agent?: string;
+      /** F-081: hop and limit of the chain, when the hub event carried them. */
+      hop?: number;
+      limit?: number;
+    };
 
 export interface PermissionOption {
   optionId: string;

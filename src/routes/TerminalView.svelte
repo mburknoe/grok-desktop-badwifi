@@ -4,6 +4,7 @@
   import ComposerPopup from "../components/ComposerPopup.svelte";
   import AgentSwitcher from "../components/AgentSwitcher.svelte";
   import HandoffChip from "../components/HandoffChip.svelte";
+  import HandoffCard from "../components/HandoffCard.svelte";
   import AskPrompt from "../components/AskPrompt.svelte";
   import AppMark from "../components/AppMark.svelte";
   import ChangesSummary from "../components/ChangesSummary.svelte";
@@ -286,11 +287,12 @@
         <!-- Block keys repeat across sessions; the id keeps an opened Thinking block from carrying over. -->
         {#each session.blocks as block (`${session.id}:${block.key}`)}
           {#if block.kind === "user"}
-            <div class="msg">
+            <!-- F-081: the person's own messages are right-aligned blue bubbles. -->
+            <div class="msg mine">
               {#if block.from === "chat"}
                 <span class="chip"><Icon name="chat" size={12} />{CHAT_LABEL}</span>
               {/if}
-              <p class="user">{block.text}</p>
+              <p class="user bubble">{block.text}</p>
               {@render toChat(block.text)}
             </div>
           {:else if block.kind === "agent"}
@@ -308,18 +310,14 @@
           {:else if block.kind === "plan"}
             <PlanCard entries={block.entries} text={block.text} />
           {:else if block.kind === "peer"}
-            <div class="peer" data-dir={block.dir}>
-              <span class="chip">
-                <Icon name="link" size={12} />
-                {block.dir === "out" ? "to" : block.dir === "denied" ? "not delivered to" : block.dir === "reply" ? "reply from" : "from"}
-                {block.name}
-              </span>
-              {#if block.dir === "reply"}
-                <div class="agent"><Markdown text={block.text} /></div>
-              {:else}
-                <p class="user">{block.text}</p>
-              {/if}
-            </div>
+            <HandoffCard
+              dir={block.dir}
+              other={{ name: block.name, agent: block.agent }}
+              self={{ name: name || session.title, agent: agentId }}
+              hop={block.hop}
+              limit={block.limit}
+              text={block.text}
+            />
           {:else if block.kind === "tool"}
             <ToolCallCard tool={block.tool} />
           {:else}
@@ -493,6 +491,13 @@
   .msg { position: relative; margin: 0 0 20px; }
   .msg > .user, .msg > .agent { margin: 0; }
   .msg > .chip { margin-bottom: 6px; }
+  /* F-081: the person's own messages, an exception to the no-bubbles rule (DESIGN.md). */
+  .mine { display: flex; flex-direction: column; align-items: flex-end; }
+  .msg > .user.bubble {
+    max-width: 75%; padding: 8px 14px;
+    background: var(--accent); color: var(--on-accent);
+    border-radius: 18px 18px 4px 18px;
+  }
   /* In the gap under the message, shown on hover and for the keyboard. */
   .tochat {
     position: absolute; top: 100%; right: 0; z-index: 1; margin-top: -2px; opacity: 0;
@@ -520,9 +525,6 @@
   .thought summary:hover { color: var(--ink-secondary); }
   .thought summary:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
   .thought-body { margin: 6px 0 0 4px; padding-left: 12px; border-left: 1px solid var(--border); }
-  .peer { margin: 0 0 16px; }
-  .peer p, .peer .agent { margin: 6px 0 0; }
-  .peer[data-dir="out"] p, .peer[data-dir="denied"] p { color: var(--ink-secondary); }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
     border: 1px solid var(--border-strong); border-radius: 10px;

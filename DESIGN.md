@@ -77,6 +77,8 @@ Code / data: `IBM Plex Mono`.
 - Empty state: large centered greeting + large rounded composer island (≈22px radius).
 - Once a conversation starts, the composer docks to the bottom.
 - No chat bubbles. Messages are plain text in the column.
+
+Exception (F-081, Mike chose Option A): in Terminal sessions, the person's own messages are right-aligned blue bubbles (`accent` fill). Messages between sessions are flat handoff cards, not bubbles.
 - Minimal top chrome. Window controls or a thin title bar only.
 - Max content width ~800–900px for reading comfort.
 

@@ -264,7 +264,7 @@ fn a_lists_and_messages_b_after_approval_and_the_reply_comes_back() {
     let reply = t.ok(call);
     assert_eq!(reply["reply"], "Port 8765.");
     assert_eq!(reply["stopReason"], "end_turn");
-    assert_eq!(reply["from"], json!({ "id": b.id, "name": "Claude · web-repo" }));
+    assert_eq!(reply["from"], json!({ "id": b.id, "name": "Claude · web-repo", "agent": "claude" }));
 
     // Both logs carry the events, tagged with the chain.
     assert_eq!(t.kinds(&b.id), ["message.delivered", "chain.hop"]);

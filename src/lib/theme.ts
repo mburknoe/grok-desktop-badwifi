@@ -23,6 +23,7 @@ export const TOKENS: readonly TokenDef[] = [
   { name: "--border", kind: "color" },
   { name: "--border-strong", kind: "color" },
   { name: "--accent", kind: "color" },
+  { name: "--on-accent", kind: "color" },
   { name: "--danger", kind: "color" },
   { name: "--success", kind: "color" },
   { name: "--warn", kind: "color" },

@@ -282,8 +282,13 @@ impl Hub {
     }
 
     fn who(&self, registry: &Registry, id: &str) -> Value {
-        let name = registry.sessions.get(id).map(|e| self.name_of(id, e, &self.renames())).unwrap_or_default();
-        json!({ "id": id, "name": name })
+        let entry = registry.sessions.get(id);
+        let name = entry.map(|e| self.name_of(id, e, &self.renames())).unwrap_or_default();
+        // F-081: the agent, so handoff cards can draw its mark.
+        match entry {
+            Some(e) => json!({ "id": id, "name": name, "agent": e.agent }),
+            None => json!({ "id": id, "name": name }),
+        }
     }
 
     /// Running, or saved and able to be loaded.

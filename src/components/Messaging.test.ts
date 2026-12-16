@@ -88,8 +88,11 @@ describe("transcript chips", () => {
     ]);
     expect(blocks.map((block) => block.kind)).toEqual(["peer", "agent"]);
     const { container } = view(blocks);
-    expect(container.querySelector(".chip")?.textContent?.replace(/\s+/g, " ").trim()).toBe("from Grok · api-repo");
-    expect(container.querySelector(".peer .user")?.textContent).toBe("which port?");
+    // F-081: a handoff card with "Received", sender → receiver.
+    const head = container.querySelector(".peer .hh")?.textContent?.replace(/\s+/g, " ").trim();
+    expect(head).toBe("Received Grok · api-repo → Claude Code");
+    expect(container.querySelector(".peer .hb")?.textContent).toBe("which port?");
+    expect(container.querySelector(".peer.outgoing")).toBeNull();
   });
 
   it("shows the sender what it sent and what came back", () => {
@@ -99,9 +102,44 @@ describe("transcript chips", () => {
       ["message.denied", { from: a, to: b, reason: "the user denied it" }],
     ]);
     const { container } = view(blocks);
-    const chips = [...container.querySelectorAll(".chip")].map((chip) => chip.textContent?.replace(/\s+/g, " ").trim());
-    expect(chips).toEqual(["to Claude · web-repo", "reply from Claude · web-repo", "not delivered to Claude · web-repo"]);
+    const heads = [...container.querySelectorAll(".peer .hh")].map((chip) => chip.textContent?.replace(/\s+/g, " ").trim());
+    expect(heads).toEqual([
+      "Sent Claude Code → Claude · web-repo",
+      "Reply Claude · web-repo → Claude Code",
+      "Not delivered Claude Code → Claude · web-repo",
+    ]);
+    expect(container.querySelectorAll(".peer.outgoing")).toHaveLength(2);
     expect(container.querySelector(".peer strong")?.textContent).toBe("8765");
+  });
+
+  it("F-081: carries hop, limit and the other agent's mark from the hub events", () => {
+    const from = { ...a, agent: "grok" };
+    const blocks = replayEvents(b.id, [
+      ["session.update", { type: "prompt", text: "which port?", from, hop: 2, limit: 8 }],
+    ]);
+    expect(blocks[0]).toMatchObject({ kind: "peer", dir: "in", agent: "grok", hop: 2, limit: 8 });
+    const sent = replayEvents(a.id, [["message.delivered", { from: a, to: { ...b, agent: "claude" }, text: "which port?", hop: 3, limit: 8 }]]);
+    expect(sent[0]).toMatchObject({ kind: "peer", dir: "out", agent: "claude", hop: 3, limit: 8 });
+    const { container } = view(blocks);
+    expect(container.querySelector(".peer .hop")?.textContent).toBe("hop 2/8");
+    // Old events without hop show no hop count.
+    const old = view(replayEvents(b.id, [["session.update", { type: "prompt", text: "x", from: a }]]));
+    expect(old.container.querySelector(".peer .hop")).toBeNull();
+  });
+
+  it("F-081: the person's own prompts are bubbles, not cards", () => {
+    const { container } = view(replayEvents(b.id, [["session.update", { type: "prompt", text: "hello" }]]));
+    expect(container.querySelector(".mine .user.bubble")?.textContent).toBe("hello");
+    expect(container.querySelector(".peer")).toBeNull();
+  });
+
+  it("F-081: keeps hop and agent on an incoming message when the agent replays the session", () => {
+    const header = `[Message from "Grok · api-repo" (ses_a) via Grok Desktop · chain chn_1 · hop 2/8. Your final answer this turn goes back to the sender.]`;
+    const saved: Block[] = [{ key: "1", kind: "peer", dir: "in", name: "Grok · api-repo", text: "which port?", agent: "grok", hop: 2, limit: 8 }];
+    const replayed: Block[] = [{ key: "r1", kind: "user", text: `${header}which port?` }];
+    expect(mergeReplay(saved, replayed)[0]).toMatchObject({ kind: "peer", dir: "in", agent: "grok", hop: 2, limit: 8 });
+    // Nothing saved: the hop count comes from the header as a fallback.
+    expect(mergeReplay([{ key: "0", kind: "agent", text: "hi" }], replayed).at(-1)).toMatchObject({ kind: "peer", hop: 2, limit: 8 });
   });
 
   it("keeps both kinds of chip when the agent replays the session", () => {

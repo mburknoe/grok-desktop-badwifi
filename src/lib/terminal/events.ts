@@ -27,6 +27,16 @@ export interface Applied {
   usage: UsageSnapshot | null;
 }
 
+/** F-081: agent, hop and limit from the structured event fields, each only when present. */
+export function peerMeta(who: unknown, data: Record<string, unknown>): { agent?: string; hop?: number; limit?: number } {
+  const meta: { agent?: string; hop?: number; limit?: number } = {};
+  const agent = (who as { agent?: unknown } | undefined)?.agent;
+  if (typeof agent === "string" && agent) meta.agent = agent;
+  if (typeof data.hop === "number" && Number.isFinite(data.hop)) meta.hop = data.hop;
+  if (typeof data.limit === "number" && Number.isFinite(data.limit)) meta.limit = data.limit;
+  return meta;
+}
+
 /** `replays` carries load replays between calls. Anything unknown changes nothing. */
 export function applyTranscript(session: Session, event: HubEvent, replays: Map<string, Replay>): Applied {
   const same: Applied = { session, usage: null };
@@ -43,7 +53,7 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
     const name = (who as { name?: unknown } | undefined)?.name;
     if (typeof name !== "string" || typeof text !== "string") return same;
     const keys = session.keys + 1;
-    const block: Block = { key: `p${keys}`, kind: "peer", dir, name, text };
+    const block: Block = { key: `p${keys}`, kind: "peer", dir, name, text, ...peerMeta(who, data) };
     return { session: { ...session, keys, blocks: [...session.blocks, block] }, usage: null };
   };
   // F-042. The target's own view of a message is its "prompt" update.
@@ -101,7 +111,7 @@ export function applyTranscript(session: Session, event: HubEvent, replays: Map<
       const name = (data.from as { name?: unknown } | undefined)?.name;
       const block: Block =
         typeof name === "string"
-          ? { key: `u${keys}`, kind: "peer", dir: "in", name, text: data.text }
+          ? { key: `u${keys}`, kind: "peer", dir: "in", name, text: data.text, ...peerMeta(data.from, data) }
           : { key: `u${keys}`, kind: "user", text: data.text, ...(data.source === "chat" ? { from: "chat" as const } : {}) };
       return change({ title, keys, blocks: [...session.blocks, block] });
     }
