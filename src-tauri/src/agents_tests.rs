@@ -230,15 +230,66 @@ endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.
 fn npm10_shim(script: &str) -> String {
     npm_shim("", script)
         .replace("set PATHEXT=%PATHEXT:;.JS;=;% & ", "")
-        .replace("SET \"_prog=node\"\r\n", "SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=%\r\n")
+        .replace("SET \"_prog=node\"\r\n", "SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n")
 }
 
 /// The layout older npm releases wrote.
 fn old_shim(script: &str) -> String {
     format!(
         "@IF EXIST \"%~dp0\\node.exe\" (\r\n  \"%~dp0\\node.exe\"  \"%~dp0\\{script}\" %*\r\n) ELSE (\r\n  @SETLOCAL\r\n  \
-         @SET PATHEXT=%PATHEXT:;.JS;=%\r\n  node  \"%~dp0\\{script}\" %*\r\n)\r\n"
+         @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  \"%~dp0\\{script}\" %*\r\n)\r\n"
     )
+}
+
+/// Copied from the claude-agent-acp.cmd that `npm install -g` wrote
+/// with npm 11.17 (cmd-shim 8) on Windows, with CRLF turned into LF. prime-agent.cmd on the same PC has the
+/// same layout.
+const REAL_NPM11_SHIM: &str = r#"@ECHO off
+GOTO start
+:find_dp0
+SET dp0=%~dp0
+EXIT /b
+:start
+SETLOCAL
+CALL :find_dp0
+
+IF EXIST "%dp0%\node.exe" (
+  SET "_prog=%dp0%\node.exe"
+) ELSE (
+  SET "_prog=node"
+  SET PATHEXT=%PATHEXT:;.JS;=;%
+)
+
+endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\node_modules\@agentclientprotocol\claude-agent-acp\dist\index.js" %*
+"#;
+
+#[test]
+fn the_shim_real_npm_11_writes_on_windows_resolves() {
+    let dir = Scratch::new("realshim");
+    let script = script_in(&dir).to_string_lossy().into_owned();
+    let node = dir.write("node.exe", "");
+    let real = REAL_NPM11_SHIM.replace('\n', "\r\n");
+    // cmd-shim 9.0.2 and later move the PATHEXT line onto the start line.
+    let v9 = real
+        .replace("  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n", "")
+        .replace("& \"%_prog%\"", "& set PATHEXT=%PATHEXT:;.JS;=;% & \"%_prog%\"");
+    assert!(!v9.contains("  SET PATHEXT") && v9.contains("& set PATHEXT=%PATHEXT:;.JS;=;% & "));
+    // CRLF as npm writes it, and LF.
+    let lf = |s: &str| s.replace("\r\n", "\n");
+    for body in [real.clone(), v9.clone(), lf(&real), lf(&v9)] {
+        dir.write("claude-agent-acp.cmd", &body);
+        let launch = resolve(&builtin("claude"), "", dir.path(), true).unwrap();
+        assert_eq!((launch.program, launch.args), (node.clone(), vec![script.clone()]));
+    }
+    // The same layout with another target (prime-agent.cmd on the same PC).
+    let prime = "node_modules\\prime-agent\\dist\\bundle\\cli.js";
+    dir.write(&prime.replace('\\', "/"), "// stub");
+    dir.write("prime-agent.cmd", &real.replace(SCRIPT, prime));
+    let launch = resolve_shim(&dir.0.join("prime-agent.cmd"), dir.path(), true).unwrap();
+    assert_eq!(launch.args, [dir.0.join("node_modules/prime-agent/dist/bundle/cli.js").to_string_lossy().into_owned()]);
+    // Changing the PATHEXT line into something else is still refused.
+    dir.write("claude-agent-acp.cmd", &real.replace("SET PATHEXT=", "SET NODE_OPTIONS=--require=x & SET PATHEXT="));
+    assert!(resolve(&builtin("claude"), "", dir.path(), true).is_err());
 }
 
 const SCRIPT: &str = "node_modules\\@agentclientprotocol\\claude-agent-acp\\dist\\index.js";
@@ -393,3 +444,4 @@ fn every_builtin_launches_a_stub_and_completes_the_handshake() {
     let (init, _) = handshake(&prepared, &config.0);
     assert_eq!((&init["argv"], &init["mode"]), (&serde_json::json!(["--acp"]), &serde_json::json!("acp")));
 }
+

@@ -429,7 +429,7 @@ fn find_node(shim_dir: &Path, path: &OsStr, windows: bool) -> Option<PathBuf> {
 
 /// Every line npm's `cmd-shim` writes around the one that starts the script
 /// (current and older layouts), lower-cased and without a leading `@`.
-const SHIM_LINES: [&str; 16] = [
+const SHIM_LINES: [&str; 17] = [
     "echo off",
     "goto start",
     ":find_dp0",
@@ -442,6 +442,8 @@ const SHIM_LINES: [&str; 16] = [
     "set \"_prog=%dp0%\\node.exe\"",
     ") else (",
     "set \"_prog=node\"",
+    // cmd-shim writes ;.JS;=;% ; the form without the last ; is kept for good measure.
+    "set pathext=%pathext:;.js;=;%",
     "set pathext=%pathext:;.js;=%",
     ")",
     "if exist \"%~dp0\\node.exe\" (",
@@ -449,9 +451,11 @@ const SHIM_LINES: [&str; 16] = [
 ];
 
 /// How those start lines begin; what follows is `[flags] "<dp0>\script" %*`.
-const SHIM_RUN: [&str; 4] = [
+const SHIM_RUN: [&str; 5] = [
     // cmd-shim 7 and later (npm 11).
+    // cmd-shim 9.0.2 and later move PATHEXT onto the start line.
     "endlocal & goto #_undefined_# 2>nul || title %comspec% & set pathext=%pathext:;.js;=;% & \"%_prog%\"",
+    "endlocal & goto #_undefined_# 2>nul || title %comspec% & set pathext=%pathext:;.js;=% & \"%_prog%\"",
     "endlocal & goto #_undefined_# 2>nul || title %comspec% & \"%_prog%\"",
     "\"%~dp0\\node.exe\"",
     "node ",
