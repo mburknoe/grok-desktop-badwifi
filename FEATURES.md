@@ -715,3 +715,18 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-15 (Devboard #116): bots should rank over chats; remove the clunky old search and bind Ctrl+Shift+K to grok native search; bots hidden by "Show more" should be in the local index.
 - **Architect**: Task: `tasks/F-079.md`. Branch `f079-search-fixes`. Hidden-bots expansion and native-search trigger are unit-tested against mock DOMs only; not checked on a signed-in grok.com page.
 - **Updated**: 2026-12-15
+
+
+## F-080 Agent Hub
+- **Status**: proposed (waiting on Mike's review)
+- **Owner**: unassigned
+- **Desc**: An optional, per-desktop "Agent Hub" that gives every Terminal session a hub-qualified address and lets Grok Desktop sessions and Grok Bots message each other safely. Builds on F-042 (sessions talking to each other) and the F-043 bot bridge idea.
+  - **Setting**: off by default, turned on per desktop. Enabling it needs a unique hub name, pre-filled from the computer's hostname when available (e.g. `RYZEN-9900X`). Letters, digits and hyphens only; names match without regard to case. A hub won't turn on if another hub it can see already uses that name.
+  - **Addresses**: `{hub}::{name}`, e.g. `RYZEN-9900X::sarah`. A bare name still works within the same hub. Session names are unique within a hub. No UUID suffix; the app routes by the session's internal ID, so addresses keep working after a rename. Grok Bots get addresses like `grokbot::Archi`.
+  - **Grok Bot link**: sessions send messages to a bot through that bot's webhook routine, so the bot receives them clearly marked as coming from a session, never as coming from Mike. The bot lists sessions, sends messages and reads output through the hub's token-protected local API over Tailscale or the LAN. The existing "Hop limit" (F-042) applies to bot messages too. Everything lives in this repo; the Grok Bot side is only a webhook routine, with no separate repo.
+  - **Footer icon**: an Agent Hub icon in the footer status line, next to "Send to session…". Grey when off; clicking it opens the Agent Hub setting. Shows an active state when the hub is on. Kept light per DESIGN.md: no animation loops, minimal added assets.
+  - **Session right-click menu**: the session's full address (e.g. `RYZEN-9900X::sarah`) appears as a header at the top of the menu; clicking it copies the address, so Mike can give bots explicit directions.
+  - **Security**: off by default; the API requires a token; messages from sessions never carry Mike's authority; the hub never exposes auth or session files.
+- **Human**: Mike, 2026-12-16: named it "Agent Hub"; wants an explicit per-desktop setting with a unique hub name from the system name; address format `{hub}::{name}` (no UUID suffix); footer icon next to Send to session, grey when inactive, active when on, click opens the setting; right-click on a session shows its address and lets him copy it.
+- **Architect**: Proposed spec for Mike's review; no work starts until he approves. Open points: whether turning the hub on also needs "Let sessions message each other" on; where the bot webhook URL and key are stored (keychain suggested in `docs/architecture/agent-hub.md` section 6).
+- **Updated**: 2026-12-16
