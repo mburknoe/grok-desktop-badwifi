@@ -1333,13 +1333,15 @@ import { sameMap } from "../lib/sameMap";
     cursor: pointer;
     text-align: left;
   }
+  /* Trailing slot for the actions button is always reserved, so hover, the open menu and
+     focus never change the title's box (no reflow while the pointer moves across rows). */
   .title {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding: 3px 0;
+    padding: 3px 14px 3px 0;
     font-size: 14px;
     line-height: 20px;
     font-weight: 425;
@@ -1383,7 +1385,6 @@ import { sameMap } from "../lib/sameMap";
   }
   .pickagent:hover, .pickagent[aria-expanded="true"] { background: var(--pane); color: var(--ink); }
   .row:hover .pin, .row:hover .kind, .row:hover .dot, .row:has(.more:focus-visible) .pin, .row:has(.more:focus-visible) .kind, .row:has(.more:focus-visible) .dot, .row.open .pin, .row.open .kind, .row.open .dot { visibility: hidden; }
-  .row:hover .title, .row.open .title { padding-right: 14px; }
   /* F-057: the status mark gives way to the actions button, like pins and tags. */
   .row:hover :global(.status-mark), .row:has(.more:focus-visible) :global(.status-mark) { visibility: hidden; }
   .group-label { margin: 8px 0 2px; padding: 0 12px; font-size: 12px; line-height: 16px; font-weight: 650; color: var(--ink-tertiary); }
