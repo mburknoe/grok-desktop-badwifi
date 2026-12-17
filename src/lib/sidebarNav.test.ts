@@ -50,3 +50,35 @@ describe("F-055 Chats cap and no date labels", () => {
     expect(parseSections(null).chatsMore).toBeUndefined();
   });
 });
+
+describe("#143 folders stay visible when Chats is collapsed", () => {
+  const session: TreeItem = { id: "s1", title: "Session in folder", kind: "terminal" };
+  const withFolder = (): TreeModel => ({
+    pinned: [],
+    folders: [{ id: "f1", name: "Project A", collapsed: false, items: [session, chat(1)] }],
+    recent: [{ id: "s2", title: "Loose session", kind: "terminal" }],
+    history: [{ id: "today", label: "Today", items: [chat(2), chat(3)] }],
+  });
+
+  it("lists folders and their sessions while Chats is collapsed, but not the chats", () => {
+    const rows = buildRows(withFolder(), { ...defaultFlags(), chatsOpen: false });
+    const keys = rows.map((row) => row.key);
+    expect(keys).toContain("f:f1");
+    expect(rows.some((row) => row.kind === "item" && row.label === "Session in folder")).toBe(true);
+    expect(rows.some((row) => row.kind === "item" && row.label === "Chat 1")).toBe(true);
+    expect(rows.some((row) => row.kind === "item" && row.label === "Chat 2")).toBe(false);
+    expect(rows.some((row) => row.kind === "item" && row.label === "Chat 3")).toBe(false);
+  });
+
+  it("keeps a collapsed folder's sessions hidden while Chats is collapsed", () => {
+    const m = withFolder();
+    const rows = buildRows({ ...m, folders: [{ ...m.folders[0], collapsed: true }] }, { ...defaultFlags(), chatsOpen: false });
+    expect(rows.map((row) => row.key)).toContain("f:f1");
+    expect(rows.some((row) => row.kind === "item" && row.label === "Session in folder")).toBe(false);
+  });
+
+  it("lists each folder once while Chats is open", () => {
+    const rows = buildRows(withFolder(), defaultFlags());
+    expect(rows.filter((row) => row.key === "f:f1")).toHaveLength(1);
+  });
+});

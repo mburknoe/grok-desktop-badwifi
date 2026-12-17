@@ -1,5 +1,5 @@
 // Teams-style sidebar movement. Pure: the component applies the result and focuses the row.
-// Organization rows (pins, folders, recent) sit in the Chats section. Pins lead it, with no header.
+// Organization rows (pins, folders, recent) sit in the Chats section. Folders stay visible when Chats is collapsed (#143). Pins lead it, with no header.
 // A stub Chat row is only present when nothing has been organized yet.
 
 import { byAttention, groupOf, GROUP_LABEL, type Group, type Status } from "./terminal/status.ts";
@@ -254,6 +254,27 @@ function sectionBlock(which: "bots" | "projects", label: string, items: readonly
 }
 
 export function buildRows(source: TreeModel, flags: Flags): Row[] {
+  // #143: folders hold Terminal sessions too, so they stay listed when Chats is collapsed.
+  const addFolders = () => {
+    for (const folder of model.folders) {
+      const key = `f:${folder.id}`;
+        rows.push({
+          key,
+          kind: "folder",
+          section: "chats",
+          depth: 1,
+          label: folder.name || "Folder",
+          parentKey: "chats",
+          folderId: folder.id,
+          collapsible: true,
+          expanded: !folder.collapsed,
+        });
+        if (!folder.collapsed) {
+          for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
+        }
+      }
+  };
+
   // Terminal sessions are listed under Terminal, pinned ones first, never in Chats.
   // One the user moved into a folder stays in that folder.
   const isTerminal = (item: TreeItem) => item.kind === "terminal";
@@ -284,23 +305,7 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
     // With nothing to list, the Chats header itself opens the chat pane (F-024).
     if (hasOrg(model) || history.length > 0) {
       for (const item of model.pinned) rows.push(itemRow(item, "chats", "pinned", undefined, 1));
-      for (const folder of model.folders) {
-        const key = `f:${folder.id}`;
-        rows.push({
-          key,
-          kind: "folder",
-          section: "chats",
-          depth: 1,
-          label: folder.name || "Folder",
-          parentKey: "chats",
-          folderId: folder.id,
-          collapsible: true,
-          expanded: !folder.collapsed,
-        });
-        if (!folder.collapsed) {
-          for (const item of folder.items) rows.push(itemRow(item, key, "folder", folder.id));
-        }
-      }
+      addFolders();
       // F-055: the cap counts every chat row in Chats, pinned ones included. Pins always show,
       // so only hidden history or Recent chats earn a Show more row.
       const historyTotal = history.reduce((sum, group) => sum + group.items.length, 0);
@@ -348,6 +353,8 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
         });
       }
     }
+  } else {
+    addFolders();
   }
   for (const link of model.nav ?? []) rows.push(linkRow(link));
   const others = model.others ?? [];
