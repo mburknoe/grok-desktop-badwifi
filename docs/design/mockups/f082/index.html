@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Grok Desktop — F-082 Agent usage (proposal)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--elevated); }
+  body { font-family: var(--font-ui); font-size: 14px; line-height: 20px; font-weight: 425; -webkit-font-smoothing: antialiased; color: var(--ink); }
+  svg { display: block; flex: none; }
+  .ic { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .brand { fill: currentColor; }
+
+  /* ---------- board ---------- */
+  #overview { width: 1932px; padding: 48px 56px 56px; background: var(--elevated); color: var(--ink); }
+  .ovh { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; }
+  .ovh h1 { margin: 0 0 6px; font-size: 30px; line-height: 38px; font-weight: 525; letter-spacing: -0.01em; }
+  .ovh p { margin: 0; color: var(--ink-secondary); }
+  .ovh .tag { font-size: 12px; line-height: 16px; padding: 3px 10px; border-radius: 99px; border: 1px dashed var(--warn); color: var(--warn); }
+  .grid { display: grid; grid-template-columns: repeat(2, 900px); gap: 36px 44px; }
+  .cell .cap { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+  .cell .cap b { display: block; font-size: 16px; line-height: 22px; font-weight: 525; }
+  .cell .cap span { font-size: 13px; line-height: 18px; color: var(--ink-secondary); }
+  .crop { width: 900px; height: 563px; overflow: hidden; position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); }
+  .crop .win { position: absolute; }
+  .notes { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; font-size: 13px; line-height: 19px; color: var(--ink-secondary); }
+  .notes b { color: var(--ink); font-weight: 525; display: block; margin-bottom: 4px; }
+
+  /* ---------- window ---------- */
+  .win { width: 1440px; height: 900px; display: flex; background: var(--canvas); color: var(--ink); overflow: hidden; position: relative; }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .sb { width: var(--sidebar-width); flex: none; display: flex; flex-direction: column; background: var(--canvas); border-right: 1px solid var(--border); }
+  .sb .head { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 12px; }
+  .sb .head .tools { display: flex; gap: 2px; }
+  .ibtn { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-secondary); }
+  .sb .body { flex: 1; min-height: 0; overflow: hidden; padding: 4px 10px 0; }
+  .newchat { display: flex; align-items: center; gap: 10px; height: 38px; margin: 2px 0 8px; padding: 0 6px 0 12px; border: 1px solid var(--border); border-radius: 19px; background: var(--pane); font-weight: 525; }
+  .newchat .plus { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--canvas); display: grid; place-items: center; }
+  .row { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 8px; color: var(--ink); white-space: nowrap; }
+  .row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .row.nav { font-weight: 525; height: 34px; }
+  .row.nav svg { color: var(--ink-secondary); }
+  .row.chat { color: var(--ink-secondary); }
+  .row.chat.active { background: var(--pane); color: var(--ink); }
+  .row .ag { color: var(--ink-tertiary); }
+  .row .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .row .dot.work { background: var(--warn); } .row .dot.done { background: var(--success); } .row .dot.idle { background: var(--border-strong); }
+  .sec { display: flex; align-items: center; justify-content: space-between; height: 28px; margin-top: 12px; padding: 0 10px; font-size: 13px; line-height: 16px; font-weight: 650; color: var(--ink-secondary); }
+  .sec .n { font-weight: 425; color: var(--ink-tertiary); }
+  .newses { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; color: var(--ink-secondary); }
+  .usage { margin: 0 0 6px; padding: 0 10px; }
+  .usage .lbl { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); margin-bottom: 5px; }
+  .track { display: flex; gap: 2px; height: 4px; border-radius: 99px; overflow: hidden; background: var(--border); }
+  .track i { height: 100%; }
+  .sb .foot { flex: none; padding: 8px 10px 6px; border-top: 1px solid var(--border); }
+  .sb .foot .row { color: var(--ink-secondary); font-size: 13px; font-weight: 525; }
+  .acct { display: flex; align-items: center; gap: 10px; height: 48px; margin: 0 10px; padding: 0 10px; border-top: 1px solid var(--border); }
+  .acct .face { width: 26px; height: 26px; border-radius: 50%; background: var(--pane); border: 1px solid var(--border-strong); display: grid; place-items: center; font-size: 11px; font-weight: 650; }
+  .acct .nm { font-weight: 525; font-size: 13px; line-height: 16px; }
+  .acct .plan { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+
+  /* ---------- terminal (our chrome) ---------- */
+  .tabs { height: 40px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--border); }
+  .tab { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--ink-secondary); font-size: 13px; border: 1px solid transparent; }
+  .tab.on { background: var(--pane); color: var(--ink); border-color: var(--border); }
+  .tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .tabs .sp { flex: 1; }
+  .shead { height: 40px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .shead .nm { font-weight: 525; }
+  .shead .st { color: var(--ink-secondary); display: flex; align-items: center; gap: 6px; }
+  .shead .st i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .shead .cwd { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--ink-tertiary); }
+  .tr { flex: 1; min-height: 0; padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+  .msg { max-width: 70%; }
+  .msg.me { align-self: flex-end; background: var(--accent); color: var(--pane); padding: 8px 14px; border-radius: 16px 16px 4px 16px; }
+  .tool { border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; max-width: 640px; }
+  .tool code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); }
+  .tool .ok { margin-left: auto; color: var(--success); font-family: var(--font-mono); font-size: 12px; }
+  .ans { max-width: 760px; color: var(--ink); }
+  .composer { flex: none; margin: 0 24px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--pane); padding: 12px 14px 10px; }
+  .composer .ph { color: var(--ink-tertiary); padding: 0 2px 14px; }
+  .composer .chips { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-secondary); }
+  .chip { border: 1px solid var(--border); border-radius: 99px; padding: 2px 9px; }
+  .composer .chips .sp { flex: 1; }
+  .cring { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); }
+  .send { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--canvas); display: grid; place-items: center; }
+
+  /* ---------- top bar (title strip) ---------- */
+  .titlestrip { height: var(--title-strip-height); flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 12px; background: var(--canvas); border-bottom: 1px solid var(--border); }
+  .titlestrip .l { justify-self: start; display: flex; gap: 10px; align-items: center; }
+  .titlestrip .c { justify-self: center; display: flex; gap: 10px; align-items: center; }
+  .titlestrip .r { justify-self: end; display: flex; gap: 10px; align-items: center; }
+  .pill { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); }
+  .pill .track { width: 72px; }
+
+  /* ---------- bottom well (status line) ---------- */
+  .well { height: var(--usage-bar-height); flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 14px; border-top: 1px solid var(--border); background: var(--canvas); font-size: 12px; line-height: 16px; color: var(--ink-tertiary); position: relative; }
+  .well .l { justify-self: start; display: flex; align-items: center; gap: 10px; }
+  .well .c { justify-self: center; display: flex; align-items: center; gap: 10px; }
+  .well .r { justify-self: end; display: flex; align-items: center; gap: 10px; }
+  .sts { border: 1px solid var(--border); border-radius: var(--radius-control); padding: 1px 8px; color: var(--ink-secondary); white-space: nowrap; }
+  .hub { width: 20px; height: 20px; display: grid; place-items: center; color: var(--ink-tertiary); border-radius: 6px; }
+  .hub.later { opacity: .8; }
+
+  /* ---------- F-082 compact readout ---------- */
+  .au { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 16px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .au .pct { font-family: var(--font-mono); }
+  .au .cd { font-family: var(--font-mono); color: inherit; opacity: .85; padding-left: 6px; border-left: 1px solid var(--border); }
+  .au .more { color: var(--ink-tertiary); }
+  .au.high { color: var(--warn); }
+  .au.crit { color: var(--danger); }
+  .au.open { background: var(--pane); color: var(--ink); }
+  .au.crit.open { color: var(--danger); }
+  .au.quiet { color: var(--ink-tertiary); }
+
+  /* ---------- popover ---------- */
+  .pop { position: relative; width: 340px; background: var(--elevated); border: 1px solid var(--border); border-radius: 10px; padding: 10px 0 6px; color: var(--ink); font-size: 13px; line-height: 18px; z-index: 5; }
+  .pop .ph { display: flex; justify-content: space-between; padding: 0 14px 8px; font-size: 12px; color: var(--ink-tertiary); }
+  .pop .ph b { color: var(--ink-secondary); font-weight: 525; }
+  .prov { padding: 7px 14px 8px; border-top: 1px solid var(--border); }
+  .prov .pn { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .prov .pn .nm { font-weight: 525; }
+  .prov .pn .plan { color: var(--ink-tertiary); font-size: 12px; }
+  .prov .pn .stale { margin-left: auto; font-size: 12px; color: var(--warn); }
+  .m { display: grid; grid-template-columns: 118px 1fr 40px 76px; align-items: center; gap: 8px; height: 22px; color: var(--ink-secondary); }
+  .m .v { text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
+  .m .rs { text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--ink-tertiary); }
+  .m.high .v { color: var(--warn); } .m.crit .v { color: var(--danger); }
+  .m .track { height: 4px; }
+  .m .track i.f { background: var(--ink-secondary); } .m.high .track i.f { background: var(--warn); } .m.crit .track i.f { background: var(--danger); }
+  .ctx { padding: 7px 14px 8px; border-top: 1px solid var(--border); }
+  .ctx .h { font-size: 12px; color: var(--ink-tertiary); margin-bottom: 3px; }
+  .ctx .s { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; height: 22px; align-items: center; color: var(--ink-secondary); }
+  .ctx .s .a { display: flex; gap: 8px; align-items: center; color: var(--ink); min-width: 0; }
+  .ctx .s .a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctx .s .v, .ctx .s .cost { font-family: var(--font-mono); font-size: 12px; }
+  .ctx .s .cost { color: var(--ink-tertiary); min-width: 44px; text-align: right; }
+  .pop .pf { display: flex; justify-content: space-between; padding: 7px 14px 2px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-tertiary); }
+  .pop .pf .lnk { color: var(--ink-secondary); }
+
+  /* ---------- settings ---------- */
+  .snav { width: 220px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .snav header { height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 15px; font-weight: 525; }
+  .snav .sf { margin: 0 12px 10px; height: 32px; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--ink-tertiary); font-size: 13px; }
+  .snav .row { margin: 0 8px; color: var(--ink-secondary); }
+  .snav .row.on { background: var(--pane); color: var(--ink); }
+  .page { flex: 1; padding: 26px 40px; min-width: 0; }
+  .page .pt { display: flex; justify-content: space-between; align-items: baseline; max-width: 680px; margin-bottom: 22px; }
+  .page h2.t { margin: 0; font-size: 20px; line-height: 26px; font-weight: 525; }
+  .page .crumb { font-size: 12px; color: var(--ink-tertiary); }
+  .blk { max-width: 680px; margin-bottom: 22px; }
+  .blk h3 { margin: 0 0 2px; font-size: 14px; font-weight: 525; }
+  .hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+  .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+  .tc { border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .tc.sel { border-color: var(--ink-secondary); }
+  .tc .pv { height: 44px; border-radius: 6px; border: 1px solid var(--border); display: flex; overflow: hidden; margin-bottom: 8px; }
+  .tc .pv .a { width: 30%; background: var(--canvas); border-right: 1px solid var(--border); }
+  .tc .pv .b { flex: 1; background: var(--pane); position: relative; }
+  .tc.lite .pv .a { background: var(--canvas); } .tc.lite .pv .b { background: var(--pane); }
+  .tc .pv .b::after { content: ""; position: absolute; right: 8px; top: 8px; width: 34px; height: 8px; border-radius: 3px; background: var(--accent); }
+  .tc.lite .pv .a { background: var(--lite-canvas); } .tc.lite .pv .b { background: var(--lite-pane); }
+  .tc .lb { display: flex; align-items: center; gap: 8px; }
+  .radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-strong); display: grid; place-items: center; flex: none; }
+  .radio.on { border-color: var(--ink); } .radio.on::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+  .card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 16px; }
+  .ut { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .ut .u { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+  .ut .u.sel { border-color: var(--ink-secondary); }
+  .ut .mini { height: 58px; border: 1px solid var(--border); border-radius: 5px; position: relative; margin-bottom: 8px; background: var(--canvas); overflow: hidden; }
+  .ut .mini .s { position: absolute; left: 0; top: 0; bottom: 0; width: 26%; border-right: 1px solid var(--border); }
+  .ut .mini .ub { position: absolute; left: 5px; bottom: 8px; width: 16%; height: 3px; border-radius: 2px; background: var(--accent); }
+  .ut .mini .tp { position: absolute; right: 6px; top: 5px; width: 22%; height: 3px; border-radius: 2px; background: var(--accent); }
+  .ut .mini .rg { position: absolute; left: 6px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--accent); }
+  .ut .lb { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .sw { width: 32px; height: 18px; border-radius: 99px; background: var(--border-strong); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); }
+  .sw.on { background: var(--accent); } .sw.on::after { left: 16px; background: var(--pane); }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg span { padding: 3px 12px; border-radius: 6px; font-size: 13px; color: var(--ink-secondary); }
+  .seg span.on { background: var(--pane); color: var(--ink); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--border); }
+  .opt .nm { font-weight: 425; }
+  .places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .pl { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+  .pl.sel { border-color: var(--ink-secondary); }
+  .pl .mini { height: 64px; border: 1px solid var(--border); border-radius: 5px; position: relative; background: var(--canvas); overflow: hidden; margin-bottom: 8px; }
+  .pl .mini .s { position: absolute; left: 0; top: 0; bottom: 0; width: 24%; border-right: 1px solid var(--border); }
+  .pl .mini .w { position: absolute; left: 24%; right: 0; bottom: 0; height: 12px; border-top: 1px solid var(--border); }
+  .pl .mini .tb { position: absolute; left: 24%; right: 0; top: 0; height: 12px; border-bottom: 1px solid var(--border); }
+  .pl .mini .chip { position: absolute; height: 5px; width: 22px; border-radius: 2px; background: var(--ink-secondary); }
+  .pl .mini .chip.hi { background: var(--warn); }
+  .pl .lb { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .pl .sub { display: block; font-size: 12px; color: var(--ink-tertiary); margin: 2px 0 0 22px; }
+  .src { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-secondary); }
+  .src i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .src code { font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+
+<div id="overview" data-shot="overview"></div>
+<div id="frames"></div>
+
+<script>
+const ICONS = {"claude":["M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"],"grok":["M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815"],"codex":["M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"],"gemini":["M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"],"copilot":["M19.245 5.364c1.322 1.36 1.877 3.216 2.11 5.817.622 0 1.2.135 1.592.654l.73.964c.21.278.323.61.323.955v2.62c0 .339-.173.669-.453.868C20.239 19.602 16.157 21.5 12 21.5c-4.6 0-9.205-2.583-11.547-4.258-.28-.2-.452-.53-.453-.868v-2.62c0-.345.113-.679.321-.956l.73-.963c.392-.517.974-.654 1.593-.654l.029-.297c.25-2.446.81-4.213 2.082-5.52 2.461-2.54 5.71-2.851 7.146-2.864h.198c1.436.013 4.685.323 7.146 2.864zm-7.244 4.328c-.284 0-.613.016-.962.05-.123.447-.305.85-.57 1.108-1.05 1.023-2.316 1.18-2.994 1.18-.638 0-1.306-.13-1.851-.464-.516.165-1.012.403-1.044.996a65.882 65.882 0 00-.063 2.884l-.002.48c-.002.563-.005 1.126-.013 1.69.002.326.204.63.51.765 2.482 1.102 4.83 1.657 6.99 1.657 2.156 0 4.504-.555 6.985-1.657a.854.854 0 00.51-.766c.03-1.682.006-3.372-.076-5.053-.031-.596-.528-.83-1.046-.996-.546.333-1.212.464-1.85.464-.677 0-1.942-.157-2.993-1.18-.266-.258-.447-.661-.57-1.108-.32-.032-.64-.049-.96-.05zm-2.525 4.013c.539 0 .976.426.976.95v1.753c0 .525-.437.95-.976.95a.964.964 0 01-.976-.95v-1.752c0-.525.437-.951.976-.951zm5 0c.539 0 .976.426.976.95v1.753c0 .525-.437.95-.976.95a.964.964 0 01-.976-.95v-1.752c0-.525.437-.951.976-.951zM7.635 5.087c-1.05.102-1.935.438-2.385.906-.975 1.037-.765 3.668-.21 4.224.405.394 1.17.657 1.995.657h.09c.649-.013 1.785-.176 2.73-1.11.435-.41.705-1.433.675-2.47-.03-.834-.27-1.52-.63-1.813-.39-.336-1.275-.482-2.265-.394zm6.465.394c-.36.292-.6.98-.63 1.813-.03 1.037.24 2.06.675 2.47.968.957 2.136 1.104 2.776 1.11h.044c.825 0 1.59-.263 1.995-.657.555-.556.765-3.187-.21-4.224-.45-.468-1.335-.804-2.385-.906-.99-.088-1.875.058-2.265.394zM12 7.615c-.24 0-.525.015-.84.044.03.16.045.336.06.526l-.001.159a2.94 2.94 0 01-.014.25c.225-.022.425-.027.612-.028h.366c.187 0 .387.006.612.028-.015-.146-.015-.277-.015-.409.015-.19.03-.365.06-.526a9.29 9.29 0 00-.84-.044z"],"cursor":["M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"],"opencode":["M16 6H8v12h8V6zm4 16H4V2h16v20z"],"goose":["M21.595 23.61c1.167-.254 2.405-.944 2.405-.944l-2.167-1.784a12.124 12.124 0 01-2.695-3.131 12.127 12.127 0 00-3.97-4.049l-.794-.462a1.115 1.115 0 01-.488-.815.844.844 0 01.154-.575c.413-.582 2.548-3.115 2.94-3.44.503-.416 1.065-.762 1.586-1.159.074-.056.148-.112.221-.17.003-.002.007-.004.009-.007.167-.131.325-.272.45-.438.453-.524.563-.988.59-1.193-.061-.197-.244-.639-.753-1.148.319.02.705.272 1.056.569.235-.376.481-.773.727-1.171.165-.266-.08-.465-.086-.471h-.001V3.22c-.007-.007-.206-.25-.471-.086-.567.35-1.134.702-1.639 1.021 0 0-.597-.012-1.305.599a2.464 2.464 0 00-.438.45l-.007.009c-.058.072-.114.147-.17.221-.397.521-.743 1.083-1.16 1.587-.323.391-2.857 2.526-3.44 2.94a.842.842 0 01-.574.153 1.115 1.115 0 01-.815-.488l-.462-.794a12.123 12.123 0 00-4.049-3.97 12.133 12.133 0 01-3.13-2.695L1.332 0S.643 1.238.39 2.405c.352.428 1.27 1.49 2.34 2.302C1.58 4.167.73 3.75.06 3.4c-.103.765-.063 1.92.043 2.816.726.317 1.961.806 3.219 1.066-1.006.236-2.11.278-2.961.262.15.554.358 1.119.64 1.688.119.263.25.52.39.77.452.125 2.222.383 3.164.171l-2.51.897a27.776 27.776 0 002.544 2.726c2.031-1.092 2.494-1.241 4.018-2.238-2.467 2.008-3.108 2.828-3.8 3.67l-.483.678c-.25.351-.469.725-.65 1.117-.61 1.31-1.47 4.1-1.47 4.1-.154.486.202.842.674.674 0 0 2.79-.861 4.1-1.47.392-.182.766-.4 1.118-.65l.677-.483c.227-.187.453-.37.701-.586 0 0 1.705 2.02 3.458 3.349l.896-2.511c-.211.942.046 2.712.17 3.163.252.142.509.272.772.392.569.28 1.134.49 1.688.64-.016-.853.026-1.956.261-2.962.26 1.258.75 2.493 1.067 3.219.895.106 2.051.146 2.816.043a73.87 73.87 0 01-1.308-2.67c.811 1.07 1.874 1.988 2.302 2.34h-.001z"],"qwen":["M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z"],"kimi":["M21.846 0a1.923 1.923 0 110 3.846H20.15a.226.226 0 01-.227-.226V1.923C19.923.861 20.784 0 21.846 0z","M11.065 11.199l7.257-7.2c.137-.136.06-.41-.116-.41H14.3a.164.164 0 00-.117.051l-7.82 7.756c-.122.12-.302.013-.302-.179V3.82c0-.127-.083-.23-.185-.23H3.186c-.103 0-.186.103-.186.23V19.77c0 .128.083.23.186.23h2.69c.103 0 .186-.102.186-.23v-3.25c0-.069.025-.135.069-.178l2.424-2.406a.158.158 0 01.205-.023l6.484 4.772a7.677 7.677 0 003.453 1.283c.108.012.2-.095.2-.23v-3.06c0-.117-.07-.212-.164-.227a5.028 5.028 0 01-2.027-.807l-5.613-4.064c-.117-.078-.132-.279-.028-.381z"]};
+const P = {
+  sidebar: '<rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/>',
+  search: '<circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/>',
+  plus: '<path d="M9 3.5v11M3.5 9h11"/>',
+  imagine: '<rect x="2.5" y="3.5" width="13" height="11" rx="2.5"/><circle cx="6.5" cy="7.5" r="1.2"/><path d="m3 13 4-4 3 3 2-2 3 3"/>',
+  library: '<rect x="3" y="3" width="5.2" height="5.2" rx="1.2"/><rect x="9.8" y="3" width="5.2" height="5.2" rx="1.2"/><rect x="3" y="9.8" width="5.2" height="5.2" rx="1.2"/><rect x="9.8" y="9.8" width="5.2" height="5.2" rx="1.2"/>',
+  chev: '<path d="m5 7 4 4 4-4"/>',
+  gear: '<circle cx="9" cy="9" r="2.25"/><path d="M9 2.5v1.5M9 14v1.5M2.5 9h1.5M14 9h1.5M4.4 4.4l1.06 1.06M12.54 12.54l1.06 1.06M4.4 13.6l1.06-1.06M12.54 5.46l1.06-1.06"/>',
+  back: '<path d="M10 3 5 8l5 5"/>',
+  term: '<path d="m3.5 5.5 4 3.5-4 3.5M9 14h5.5"/>',
+  up: '<path d="m4.5 9 4.5-4.5L13.5 9M9 5v9"/>',
+  hub: '<circle cx="9" cy="9" r="2"/><circle cx="3.5" cy="4" r="1.5"/><circle cx="14.5" cy="4" r="1.5"/><circle cx="9" cy="15" r="1.5"/><path d="m4.6 5 2.8 2.6M13.4 5l-2.8 2.6M9 11v2.5"/>',
+  gauge: '<path d="M3 12.5a6 6 0 1 1 12 0"/><path d="M9 12.5 11.8 8.6"/>',
+};
+const ic = (n, s = 16) => '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 18 18">' + P[n] + '</svg>';
+const brand = (id, s = 14) => ICONS[id] ? '<svg class="brand" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + ICONS[id].map(d => '<path d="' + d + '"/>').join("") + '</svg>' : "";
+const mark = (s = 20) => '<img src="mark-192.webp" width="' + s + '" height="' + s + '" alt="" style="border-radius:5px">';
+
+function sidebar() {
+  const ses = (id, name, st, active) => '<div class="row chat' + (active ? ' active' : '') + '"><span class="ag">' + brand(id, 14) + '</span><span class="t">' + name + '</span><span class="dot ' + st + '"></span></div>';
+  return '<aside class="sb"><div class="head">' + mark(22) + '<div class="tools"><div class="ibtn">' + ic("search") + '</div><div class="ibtn">' + ic("sidebar") + '</div></div></div>' +
+    '<div class="body"><div class="newchat">New chat<span class="plus">' + ic("plus") + '</span></div>' +
+    '<div class="row nav">' + ic("imagine") + '<span class="t">Imagine</span></div><div class="row nav">' + ic("library") + '<span class="t">Library</span></div>' +
+    '<div class="sec"><span>Chats</span><span class="chev">' + ic("chev", 14) + '</span></div>' +
+    '<div class="row chat"><span class="t">Tauri vs Electron notes</span></div><div class="row chat"><span class="t">Weekly meal plan</span></div><div class="row chat"><span class="t">Regex cheat sheet</span></div>' +
+    '<div class="sec"><span>Terminal</span><span class="n">4</span></div>' +
+    '<div class="newses">' + ic("plus") + '<span>New session</span></div>' +
+    ses("codex", "Fix flaky retry test", "work", true) + ses("claude", "Migrate auth middleware", "work") + ses("claude", "Docs: API examples", "done") + ses("gemini", "Upgrade dependencies", "idle") +
+    '</div>' +
+    '<div class="usage"><div class="lbl"><span>Weekly usage</span><span>31%</span></div><div class="track"><i style="width:22%;background:var(--usage-build)"></i><i style="width:6%;background:var(--usage-chat)"></i><i style="width:3%;background:var(--usage-imagine)"></i></div></div>' +
+    '<div class="foot"><div class="row">' + ic("sidebar") + '<span>Show grok.com sidebar</span></div><div class="row">' + ic("gear") + '<span>Settings</span></div></div>' +
+    '<div class="acct"><div class="face">MB</div><div><div class="nm">Michael Burk</div><div class="plan">SuperGrok</div></div></div></aside>';
+}
+
+// Compact readout: agent mark + headline %, countdown at >= 90 %, "+N" for other providers.
+function readout(o) {
+  o = o || {};
+  const cls = ["au", o.level || "", o.open ? "open" : "", o.quiet ? "quiet" : ""].join(" ");
+  let h = '<span class="' + cls + '">';
+  h += o.icon === "gauge" ? ic("gauge", 14) : brand(o.icon || "codex", 14);
+  h += '<span class="pct">' + (o.pct || "100%") + '</span>';
+  if (o.cd) h += '<span class="cd">' + o.cd + '</span>';
+  if (o.more) h += '<span class="more">' + o.more + '</span>';
+  return h + '</span>';
+}
+
+const STS = '<span class="sts">Send to session…</span>';
+const HUB = '<span class="hub later" title="Agent Hub (F-080, proposed)">' + ic("hub", 15) + '</span>';
+
+function well(align, au) {
+  const right = STS + HUB;
+  const l = [], c = [], r = [];
+  if (au) ({ left: l, center: c, right: r })[align].push(au);
+  r.push(right);
+  return '<footer class="well"><div class="l">' + l.join("") + '</div><div class="c">' + c.join("") + '</div><div class="r">' + r.join("") + '</div></footer>';
+}
+
+function topbar(align, au, pill) {
+  const slots = { left: [], center: [], right: [] };
+  if (au) slots[align].push(au);
+  if (pill) slots.right.push('<span class="pill"><span class="track"><i style="width:22%;background:var(--usage-build)"></i><i style="width:6%;background:var(--usage-chat)"></i><i style="width:3%;background:var(--usage-imagine)"></i></span><span>31%</span></span>');
+  return '<div class="titlestrip"><div class="l">' + slots.left.join("") + '</div><div class="c">' + slots.center.join("") + '</div><div class="r">' + slots.right.join("") + '</div></div>';
+}
+
+function terminal() {
+  const tool = (a, b, c) => '<div class="tool"><span>' + a + '</span><code>' + b + '</code><span class="ok">' + c + '</span></div>';
+  return '<div class="tabs"><div class="tab on">' + brand("codex", 13) + 'Fix flaky retry test<span class="dot"></span></div><div class="tab">' + brand("claude", 13) + 'Migrate auth middleware</div><div class="ibtn">' + ic("plus") + '</div><div class="sp"></div></div>' +
+    '<div class="shead">' + brand("codex", 14) + '<span class="nm">Fix flaky retry test</span><span class="st"><i></i>Working</span><span class="cwd">~/src/retry-demo</span></div>' +
+    '<div class="tr"><div class="msg me">The retry test fails about one run in ten. Find out why and fix it.</div>' +
+    tool("Read", "tests/retry.test.ts", "212 lines") + tool("Run", "npm test -- retry", "1 failed") + tool("Edit", "src/retry.ts", "+6 −2") +
+    '<div class="ans">The backoff used wall-clock time, so a slow run pushed the third attempt past the test timeout. It now uses the injected clock, and the test passed 200 runs in a row.</div>' +
+    tool("Run", "for i in $(seq 200); do npm test -- retry; done", "200 passed") + '</div>' +
+    '<div class="composer"><div class="ph">Send a follow-up…</div><div class="chips"><span class="chip">Auto edit</span><span class="chip">Default model</span><span class="sp"></span><span class="cring"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/><circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--ink-secondary)" stroke-width="1.5" stroke-dasharray="14.5 34.6" transform="rotate(-90 7 7)"/></svg>42%</span><span class="send">' + ic("up", 14) + '</span></div></div>';
+}
+
+function meter(label, pct, level, reset) {
+  return '<div class="m ' + (level || "") + '"><span>' + label + '</span><span class="track"><i class="f" style="width:' + pct + '%"></i><i style="flex:1"></i></span><span class="v">' + pct + '%</span><span class="rs">' + reset + '</span></div>';
+}
+function prov(id, name, plan, rows, stale) {
+  return '<div class="prov"><div class="pn">' + brand(id, 14) + '<span class="nm">' + name + '</span><span class="plan">' + plan + '</span>' + (stale ? '<span class="stale">' + stale + '</span>' : '') + '</div>' + rows + '</div>';
+}
+function popoverCLI() {
+  return '<div class="pop"><div class="ph"><b>Agent usage</b><span>Updated 2 min ago</span></div>' +
+    prov("codex", "Codex", "ChatGPT Plus", meter("5-hour", 100, "crit", "in 1h 02m") + meter("Weekly", 39, "", "in 5d 0h")) +
+    prov("claude", "Claude", "Claude Pro", meter("Session (5h)", 0, "", "in 3h 50m") + meter("Weekly (7d)", 78, "high", "in 4d 19h")) +
+    prov("copilot", "GitHub Copilot", "Individual", meter("Premium requests", 64, "", "in 13d 2h"), "stale") +
+    prov("grok", "Grok", "SuperGrok", meter("Weekly usage", 31, "", "in 6d 3h")) +
+    '<div class="ctx"><div class="h">Live sessions (ACP)</div>' +
+    '<div class="s"><span class="a">' + brand("codex", 13) + '<span>Fix flaky retry test</span></span><span class="v">42% context</span><span class="cost">$0.38</span></div>' +
+    '<div class="s"><span class="a">' + brand("claude", 13) + '<span>Migrate auth middleware</span></span><span class="v">67% context</span><span class="cost">$1.12</span></div></div>' +
+    '<div class="pf"><span>Source: ai-usagebar 1.60</span><span class="lnk">Refresh</span></div></div>';
+}
+function popoverACP() {
+  return '<div class="pop"><div class="ph"><b>Agent usage</b><span>Live</span></div>' +
+    prov("grok", "Grok", "SuperGrok", meter("Weekly usage", 31, "", "in 6d 3h")) +
+    '<div class="ctx"><div class="h">Live sessions (ACP)</div>' +
+    '<div class="s"><span class="a">' + brand("codex", 13) + '<span>Fix flaky retry test</span></span><span class="v">42% context</span><span class="cost">$0.38</span></div>' +
+    '<div class="s"><span class="a">' + brand("claude", 13) + '<span>Migrate auth middleware</span></span><span class="v">67% context</span><span class="cost">$1.12</span></div>' +
+    '<div class="s"><span class="a">' + brand("gemini", 13) + '<span>Upgrade dependencies</span></span><span class="v">No usage sent</span><span class="cost"></span></div></div>' +
+    '<div class="pf"><span>ai-usagebar not found: plan limits unavailable</span><span class="lnk">Refresh</span></div></div>';
+}
+
+function win(o) {
+  return '<div class="win" data-theme="' + (o.theme || "dark") + '">' + sidebar() + '<div class="col">' + (o.top || "") + terminal() + (o.well !== undefined ? o.well : well("right", null)) + (o.extra || "") + '</div></div>';
+}
+
+// Settings > Appearance
+function settingsSidebar() {
+  return sidebar().replace('<div class="row">' + ic("gear") + '<span>Settings</span></div>', '<div class="row" style="background:var(--pane);color:var(--ink)">' + ic("gear") + '<span>Settings</span></div>');
+}
+function placeCard(kind, align, label, sub, sel) {
+  let mini = '<span class="s"></span>';
+  const pos = { left: "left:calc(24% + 6px)", center: "left:calc(62% - 11px)", right: "right:6px" }[align];
+  if (kind === "well") mini += '<span class="w"></span><span class="chip' + (sel ? " hi" : "") + '" style="bottom:3px;' + pos + '"></span>';
+  else mini += '<span class="tb"></span><span class="chip" style="top:3px;' + pos + '"></span>';
+  return '<div class="pl' + (sel ? " sel" : "") + '"><div class="mini">' + mini + '</div><div class="lb"><span class="radio' + (sel ? " on" : "") + '"></span>' + label + '</div><span class="sub">' + sub + '</span></div>';
+}
+function settings() {
+  const nav = ["Appearance", "Chat", "Terminal &amp; Agents", "Scheduled", "Shortcuts", "Plugins", "Updates", "About"];
+  const ut = (label, sel, inner) => '<div class="u' + (sel ? " sel" : "") + '"><div class="mini"><span class="s"></span>' + inner + '</div><div class="lb"><span class="radio' + (sel ? " on" : "") + '"></span>' + label + '</div></div>';
+  return '<div class="win">' + settingsSidebar() +
+    '<nav class="snav"><header><span class="ibtn">' + ic("back") + '</span>Settings</header><div class="sf">' + ic("search", 14) + 'Search settings</div>' + nav.map(n => '<div class="row' + (n === "Appearance" ? " on" : "") + '">' + n + '</div>').join("") + '</nav>' +
+    '<div class="page"><div class="pt"><h2 class="t">Appearance</h2><span class="crumb">Settings › Appearance</span></div>' +
+    '<div class="blk"><h3>Theme</h3><p class="hint">Grok Dark is the default. System follows this device. Your choice is saved here.</p><div class="themes">' +
+    '<div class="tc"><div class="pv"><span class="a"></span><span class="b"></span></div><div class="lb"><span class="radio"></span>System</div></div>' +
+    '<div class="tc sel"><div class="pv"><span class="a"></span><span class="b"></span></div><div class="lb"><span class="radio on"></span>Grok Dark</div></div>' +
+    '<div class="tc lite" data-theme="light"><div class="pv"><span class="a"></span><span class="b"></span></div><div class="lb"><span class="radio"></span>Grok Light</div></div></div></div>' +
+    '<div class="blk card"><h3>Usage display</h3><p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p><div class="ut">' +
+    ut("Title-bar pill", false, '<span class="tp"></span>') + ut("Sidebar bar", true, '<span class="ub"></span>') + ut("Ring", false, '<span class="rg"></span>') + ut("Off", false, "") + '</div></div>' +
+    '<div class="blk card"><div class="line"><div><h3>Agent usage</h3><p class="hint">Plan limits and reset times for your agents, from ai-usagebar when installed. Off by default.</p></div><span class="sw on"></span></div>' +
+    '<div class="opt"><div><div class="nm">Position</div><p class="hint">Bottom well sits with Send to session and Agent Hub.</p></div><div class="seg"><span class="on">Bottom well</span><span>Top bar</span></div></div>' +
+    '<div class="opt"><div><div class="nm">Alignment</div><p class="hint">Left, center or right within the chosen position.</p></div><div class="seg"><span class="on">Left</span><span>Center</span><span>Right</span></div></div>' +
+    '<div class="places">' + placeCard("well", "left", "Bottom well · Left", "Default", true) + placeCard("well", "center", "Bottom well · Center", "") + placeCard("well", "right", "Bottom well · Right", "Beside Send to session") + '</div>' +
+    '<div class="src"><i></i><span>ai-usagebar 1.60 found · 4 providers · refreshed every 5 min while the window is visible</span></div>' +
+    '</div></div></div>';
+}
+
+const crit = readout({ icon: "codex", pct: "100%", cd: "1h 02m", level: "crit", more: "+3" });
+const frames = {
+  "bottom-left": win({ well: well("left", readout({ icon: "codex", pct: "100%", cd: "1h 02m", level: "crit", more: "+3" })) }),
+  "bottom-center": win({ well: well("center", readout({ icon: "claude", pct: "78%", level: "high", more: "+3" })) }),
+  "bottom-right": win({ well: well("right", readout({ icon: "claude", pct: "78%", level: "high", more: "+3" })) }),
+  "top-right": win({ top: topbar("right", readout({ icon: "claude", pct: "78%", level: "high", more: "+3" })), well: well("right", null) }),
+  "top-center-pill": win({ top: topbar("center", crit, true), well: well("right", null) }),
+  "popover": win({ well: well("left", readout({ icon: "codex", pct: "100%", cd: "1h 02m", level: "crit", more: "+3", open: true })), extra: '<div style="position:absolute;left:260px;bottom:34px">' + popoverCLI() + '</div>' }),
+  "popover-acp": win({ well: well("right", readout({ icon: "gauge", pct: "67%", quiet: false, open: true })), extra: '<div style="position:absolute;right:14px;bottom:34px">' + popoverACP() + '</div>' }),
+  "settings": settings(),
+};
+document.getElementById("frames").innerHTML = Object.entries(frames).map(([k, v]) => '<div data-frame="' + k + '">' + v + '</div>').join("");
+
+// Crops: [frame, x, y, w, h, scale] in window px; bottom crops anchor on the well.
+const crops = {
+  "bottom-left": ["bottom-left", 540],
+  "bottom-center": ["bottom-center", 540],
+  "bottom-right": ["bottom-right", 540],
+  "top-right": ["top-right", 0],
+  "top-center-pill": ["top-center-pill", 0],
+};
+const caps = {
+  "bottom-left": ["Bottom well · Left (default)", "Icon, headline %, countdown at ≥90%, +N more. Send to session and the Agent Hub icon stay right."],
+  "bottom-center": ["Bottom well · Center", "High usage (75–89%) in the warn token, no countdown yet."],
+  "bottom-right": ["Bottom well · Right", "Sits just left of Send to session… and the Agent Hub icon."],
+  "top-right": ["Top bar · Right", "Alternative position, in the title strip."],
+  "top-center-pill": ["Top bar · Center, with the usage pill", "The Grok weekly pill keeps its right-hand spot."],
+  "popover": ["Details popover", "Click or Enter opens it: the windows of every provider and resets, then live ACP context and cost."],
+};
+const ov = document.getElementById("overview");
+let html = '<div class="ovh"><div><h1>F-082 Agent usage — proposal</h1><p>Native, off by default. Position and alignment in Settings › Appearance. Grok Desktop chrome only; numbers are sample data.</p></div><span class="tag">Proposed · waiting on Mike OK</span></div><div class="grid">';
+for (const [id, [f, y]] of Object.entries(crops)) {
+  html += '<div class="cell"><div class="cap"><div><b>' + caps[id][0] + '</b><span>' + caps[id][1] + '</span></div></div><div class="crop" data-shot="' + id + '" style="height:' + (id.startsWith("bottom") ? 226 : 360) + 'px"><div class="win-holder" style="position:absolute;left:0;top:' + (-y * 0.625) + 'px;transform:scale(.625);transform-origin:0 0">' + frames[f] + '</div></div></div>';
+}
+html += '<div class="cell"><div class="cap"><div><b>' + caps.popover[0] + '</b><span>' + caps.popover[1] + '</span></div></div><div class="crop" data-shot="popover"><div style="position:absolute;left:0;top:0;transform:scale(.625);transform-origin:0 0">' + frames.popover + '</div></div></div>';
+html += '<div class="cell"><div class="cap"><div><b>Settings › Appearance</b><span>New Agent usage card under Usage display: switch, Position, Alignment.</span></div></div><div class="crop" data-shot="settings"><div style="position:absolute;left:0;top:0;transform:scale(.625);transform-origin:0 0">' + frames.settings + '</div></div></div>';
+html += '<div class="cell"><div class="cap"><div><b>Without ai-usagebar (ACP only)</b><span>Headline is the busiest live session context. Popover lists sessions and keeps the Grok weekly figure.</span></div></div><div class="crop" data-shot="popover-acp"><div style="position:absolute;left:0;top:0;transform:scale(.625);transform-origin:0 0">' + frames["popover-acp"] + '</div></div></div>';
+html += '<div class="cell"><div class="notes" style="margin-top:0;grid-template-columns:1fr;gap:14px;padding:18px 22px;border:1px solid var(--border);border-radius:10px">' +
+  '<div><b>Colours (theme tokens only)</b>Normal: ink-secondary. High, 75–89%: warn. Critical, ≥90% or exhausted: danger, plus the reset countdown. Stale: the provider is marked "stale" in the popover.</div>' +
+  '<div><b>Headline</b>The provider with the worst severity, then the highest usage, as the Noctalia plugin picks it. Without ai-usagebar, the ACP context of the busiest live session.</div>' +
+  '<div><b>Motion</b>No animation. The countdown text changes once a minute, and only while it is shown.</div></div></div>';
+html += '</div>';
+ov.innerHTML = html;
+</script>
+</body>
+</html>

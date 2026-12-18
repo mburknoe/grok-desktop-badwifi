@@ -737,3 +737,22 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: In Terminal sessions, Mike's own messages show as right-aligned blue bubbles. Messages between sessions show as handoff cards (Option A): a header with Received / Sent / Reply / Not delivered, sender → receiver with agent marks and session names, and the hop count. Incoming cards are solid; sent ones are dashed and muted. Uses today's session names; bot styling comes with F-080.
 - **Human**: Mike, 2026-12-16: messages he sends to a terminal session should show as his own blue chat bubble, and inter-agent messages should have their own clear format. He picked Option A.
 - **Updated**: 2026-12-16
+
+## F-082 Agent usage
+- **Status**: proposed (waiting on Mike's OK)
+- **Owner**: unassigned
+- **Desc**: A small, native "Agent usage" readout, inspired by the Noctalia "AI Usage" plugin. It shows plan limits and reset times for each agent or provider. Off by default.
+  - **Placement**: Settings › Appearance, in a new card under Usage display. Position: **Bottom well** (default), the bottom status line next to "Send to session…" and the future Agent Hub icon (F-080), or **Top bar** (the title strip). Alignment: left (default), center or right, chosen separately for each position.
+  - **Compact display**: the agent mark, the headline % and "+N" for the other providers. At 90% or more it adds the reset countdown. Normal usage uses `ink-secondary`, high (75–89%) uses `warn`, and critical (90% or more) uses `danger`.
+  - **Details**: hover shows a short summary. Click or Enter opens a popover with each provider's quota windows and reset countdowns, then the live ACP context and cost of open sessions.
+  - **Data**: plan limits come from `ai-usagebar usage --json` when that tool is installed; the tool keeps the provider logins. Without it, the readout shows the live ACP context and cost we already get (F-063). The Grok weekly figure (F-003/F-016) keeps working as it does today.
+- **Human**: Mike, 2026-12-18: liked the Noctalia AI Usage plugin and asked for something similar in Grok Desktop. "Write it up as a native feature in that case, make it so that you can also configure it's position in settings, and it should be disabled by default. I would personally would like it in the bottom well with send to session and the future agent hub., I think the top bar is a good alternative option, and you ought to be able to assign it left/right/center."
+- **Architect**: Proposal only; nothing is built until Mike approves. Mockups: `docs/design/mockups/f082/` (`overview.png` plus full-window shots). Technical notes: `tasks/F-082.md`. Acceptance:
+  - Off by default. When off, nothing is drawn, `ai-usagebar` is never run, and there is no timer.
+  - When on, the readout appears in the chosen position and alignment, and the choice survives a restart. Settings search finds it.
+  - With `ai-usagebar` installed, it shows real plan limits and reset times. Without it, it shows ACP context and cost, with a quiet note in the popover. No made-up numbers.
+  - Rust runs the tool in the background, one run at a time, at most every 5 minutes while the window is visible, plus on Refresh. No console window flashes on Windows. The output is size-capped and checked, and credentials and raw output are never logged.
+  - The bottom well shows even when it would otherwise be empty. The F-080 Agent Hub icon fits beside it.
+  - No JS animation loops and no new assets beyond one small gauge icon. The Grok weekly display is unchanged. Checked on Linux and Windows (GOPC).
+  - Open: default alignment (left proposed); whether the Grok weekly figure also appears in this popover.
+- **Updated**: 2026-12-18
