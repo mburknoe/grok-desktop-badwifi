@@ -4,6 +4,8 @@
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import UsageMeter from "./components/UsageMeter.svelte";
+  import AgentUsageReadout from "./components/AgentUsageReadout.svelte";
+  import { loadAgentUsagePrefs, onAgentUsagePrefs } from "./lib/agentUsage/prefs";
   import TerminalPanes from "./components/TerminalPanes.svelte";
   import { registerSplitCommands } from "./lib/paletteSplit";
   import { registerSessionCommands } from "./lib/paletteSession";
@@ -66,6 +68,14 @@
   let collapsed = $state(false);
   let usageMode = $state(loadUsageMode());
   let usageTip = $state("");
+  // F-082: Global Agent Usage. Nothing mounts, and nothing runs, while it is off.
+  let agentPrefs = $state(loadAgentUsagePrefs());
+  let agentUsageOpen = $state(false);
+  const agentTop = $derived(agentPrefs.enabled && agentPrefs.position === "top");
+  const agentBottom = $derived(agentPrefs.enabled && agentPrefs.position === "bottom");
+  $effect(() => {
+    if (!agentPrefs.enabled) agentUsageOpen = false;
+  });
   const usage = $derived(usageVariant(usageMode, collapsed));
   let view = $state<"chat" | "settings" | "terminal">("chat");
   // Settings and Terminal load on first use (or when the app is idle), not at start.
@@ -334,6 +344,7 @@
     const stopUsage = onUsageMode((mode) => {
       usageMode = mode;
     });
+    const stopAgentUsage = onAgentUsagePrefs((next) => (agentPrefs = next));
     startUpdates();
     const stop = watch(() => {
       const next = snapshot();
@@ -353,6 +364,7 @@
       stop();
       stopOrg();
       stopUsage();
+      stopAgentUsage();
       stopTalk();
       stopPalette();
       stopSession();
@@ -742,8 +754,19 @@
     onactivate={(target, focus) => { void activate(target, focus); }}
   />
   <main class="main">
-    {#if usage === "pill"}
-      <div class="titlestrip"><UsageMeter variant="pill" /></div>
+    {#if usage === "pill" || agentTop}
+      <div class="titlestrip">
+        <div class="slot left">
+          {#if agentTop && agentPrefs.align === "left"}<AgentUsageReadout align="left" place="down" bind:open={agentUsageOpen} />{/if}
+        </div>
+        <div class="slot center">
+          {#if agentTop && agentPrefs.align === "center"}<AgentUsageReadout align="center" place="down" bind:open={agentUsageOpen} />{/if}
+        </div>
+        <div class="slot right">
+          {#if agentTop && agentPrefs.align === "right"}<AgentUsageReadout align="right" place="down" bind:open={agentUsageOpen} />{/if}
+          {#if usage === "pill"}<UsageMeter variant="pill" />{/if}
+        </div>
+      </div>
     {/if}
     <HubBar />
     {#if findOpen}
@@ -780,7 +803,7 @@
           />
         {/key}
       {/if}
-      <ChatView covered={paletteOpen} />
+      <ChatView covered={paletteOpen || agentUsageOpen} />
     {/if}
     <Toast
       {view}
@@ -792,6 +815,8 @@
       onopen={(id) => void showSession(id)}
     />
     <StatusLine
+      agent={agentBottom ? { align: agentPrefs.align } : null}
+      bind:agentOpen={agentUsageOpen}
       sessionId={view === "terminal" ? active?.acpSessionId ?? null : null}
       tip={flashText || (collapsed ? usageTip : "")}
       action={view === "chat" && !handoff && sessions.length
@@ -812,11 +837,15 @@
   .titlestrip {
     height: var(--title-strip-height);
     flex: none;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: flex-end;
+    gap: 8px;
     padding: 0 12px;
     background: var(--canvas);
     border-bottom: 1px solid var(--border);
   }
+  .titlestrip .slot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .titlestrip .slot.center { justify-content: center; }
+  .titlestrip .slot.right { justify-content: flex-end; }
 </style>

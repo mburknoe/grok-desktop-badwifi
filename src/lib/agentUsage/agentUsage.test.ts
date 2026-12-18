@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildIndex, search } from "../settings/search";
+import { ACTIONS } from "../shortcuts";
+import { countdown, detectOs, headlineOf, installPrompt, levelOf, normalizeReport, type Entry } from "./model";
+import { commitAgentUsagePrefs, loadAgentUsagePrefs } from "./prefs";
+
+const entry = (id: string, metrics: Entry["metrics"], extra: Partial<Entry> = {}): Entry => ({
+  id, display_name: id, plan: null, status: "ready", stale: false, error: null, metrics, ...extra,
+});
+const metric = (percent: number | null, severity: string | null = null, value: string | null = null) => ({
+  label: "m", percent, value, severity, reset_at: null,
+});
+
+describe("Global Agent Usage prefs", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("is off by default, at the bottom well, left", () => {
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left" });
+  });
+
+  it("persists across a reload and ignores junk", () => {
+    commitAgentUsagePrefs({ enabled: true, position: "top", align: "right" });
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: true, position: "top", align: "right" });
+    localStorage.setItem("grok-desktop.agent-usage", JSON.stringify({ enabled: "yes", position: "x", align: 3 }));
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left" });
+  });
+});
+
+describe("settings search", () => {
+  const index = buildIndex({ actions: ACTIONS });
+  it.each(["Global Agent Usage", "agent usage", "bottom well", "ai-usagebar"])("finds it by %s", (query) => {
+    expect(search(index, query).map((e) => e.title)).toContain("Global Agent Usage");
+  });
+});
+
+describe("headline", () => {
+  it("picks the worst severity, then the highest percent", () => {
+    const h = headlineOf([entry("claude", [metric(60), metric(40)]), entry("codex", [metric(80)]), entry("copilot", [metric(70, "critical")])]);
+    expect(h?.name).toBe("copilot");
+    expect(h?.level).toBe("critical");
+    expect(h?.extra).toBe(2);
+    expect(headlineOf([entry("a", [metric(30)]), entry("b", [metric(50)])])?.name).toBe("b");
+  });
+
+  it("shows a balance when there is no percent", () => {
+    const h = headlineOf([entry("openrouter", [metric(null, null, "$12.40")])]);
+    expect(h?.value).toBe("$12.40");
+    expect(h?.percent).toBeNull();
+  });
+
+  it("falls back to live session context, else nothing", () => {
+    const usage = { used: 50, size: 100, inputTokens: null, outputTokens: null, totalTokens: null, cachedReadTokens: null, reasoningTokens: null, costUsdTicks: null, updatedAt: "" };
+    const h = headlineOf([], [{ id: "s", agentId: "claude", name: "chat", usage }]);
+    expect(h?.percent).toBe(50);
+    expect(h?.mark).toBe("claude");
+    expect(headlineOf([], [])).toBeNull();
+  });
+
+  it("levels by percent or severity", () => {
+    expect(levelOf(74, null)).toBe("normal");
+    expect(levelOf(75, null)).toBe("high");
+    expect(levelOf(90, null)).toBe("critical");
+    expect(levelOf(10, "critical")).toBe("critical");
+    expect(levelOf(10, "high")).toBe("high");
+  });
+});
+
+describe("countdown", () => {
+  const now = Date.parse("2026-12-18T00:00:00Z");
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  it("formats days, hours and minutes", () => {
+    expect(countdown(at((4 * 24 + 19) * 3_600_000 + 5 * 60_000), now)).toBe("4d 19h");
+    expect(countdown(at(3_600_000 + 2 * 60_000), now)).toBe("1h 02m");
+    expect(countdown(at(30_000), now)).toBe("<1m");
+    expect(countdown(at(-1000), now)).toBeNull();
+    expect(countdown("nope", now)).toBeNull();
+  });
+});
+
+describe("install prompt and report cleaning", () => {
+  it("names the OS config path", () => {
+    expect(installPrompt("linux")).toContain("~/.config/ai-usagebar/config.toml");
+    expect(installPrompt("windows")).toContain("%APPDATA%\\ai-usagebar\\config\\config.toml");
+    expect(installPrompt("macos")).toContain("macOS");
+    expect(installPrompt("linux")).toContain("ai-usagebar usage --json");
+    expect(detectOs("Mozilla/5.0 (Windows NT 10.0)")).toBe("windows");
+    expect(detectOs("X11; Linux x86_64")).toBe("linux");
+  });
+
+  it("drops junk from the report", () => {
+    const r = normalizeReport({ state: "ready", entries: [{ id: "a\u0007", status: "ready", metrics: [{ label: "x", percent: 500 }] }, { nope: 1 }] });
+    expect(r?.entries).toHaveLength(1);
+    expect(r?.entries[0].metrics[0].percent).toBe(100);
+    expect(normalizeReport(null)).toBeNull();
+  });
+});
