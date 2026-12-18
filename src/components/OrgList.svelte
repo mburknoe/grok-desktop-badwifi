@@ -598,6 +598,7 @@ import { sameMap } from "../lib/sameMap";
       <div
         class="navrow tall newrow"
         role="treeitem"
+        data-new-session
         aria-selected={i === index}
         aria-level={row.depth + 1}
         tabindex={i === index ? 0 : -1}
