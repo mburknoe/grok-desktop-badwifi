@@ -205,6 +205,17 @@
     navButton(SETTINGS_PAGES[next].id)?.focus();
   }
 
+  // The narrow tab strip hides its scrollbar, and a vertical wheel does not move a sideways scroller
+  // in WebKit, so turn the wheel sideways there. Wide layout and sideways swipes are left alone.
+  function onPagesWheel(event: WheelEvent) {
+    const el = list;
+    if (!el || el.scrollWidth <= el.clientWidth || event.ctrlKey) return;
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.deltaY === 0) return;
+    const unit = event.deltaMode === 1 ? 16 : 1;
+    event.preventDefault();
+    el.scrollLeft += event.deltaY * unit;
+  }
+
   function isTextField(el: EventTarget | null): boolean {
     return el instanceof Element && el.closest("input:not([type='radio']):not([type='checkbox']), textarea, select, [contenteditable='true']") !== null;
   }
@@ -329,7 +340,7 @@
       </ul>
 
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <ul class="pages" bind:this={list} onkeydown={onNavKey} hidden={searching}>
+      <ul class="pages" bind:this={list} onkeydown={onNavKey} onwheel={onPagesWheel} hidden={searching}>
         {#each SETTINGS_PAGES as item (item.id)}
           <li>
             <button
