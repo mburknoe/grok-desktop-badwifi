@@ -683,9 +683,21 @@
     const found = split?.ids.map((id) => sessions.find((session) => session.id === id));
     return found?.every((session) => !!session) ? (found as Session[]) : [active];
   });
+
+  // WebKitGTK opens its own Back/Forward/Stop/Reload menu on right-click, which does not belong in a
+  // desktop app (Reload would restart the UI). Suppress it unless a row's own menu already did, or the
+  // click is in a text field or on selected text, where the native editing/copy menu is useful.
+  function onNativeMenu(event: MouseEvent) {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, textarea, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']")) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.toString().trim() !== "") return;
+    event.preventDefault();
+  }
 </script>
 
-<svelte:window onkeydown={onDomKey} />
+<svelte:window onkeydown={onDomKey} oncontextmenu={onNativeMenu} />
 
 {#snippet terminalPane(shown: Session | null, focused: boolean, onclosepane: (() => void) | undefined)}
   {#if TerminalView}
