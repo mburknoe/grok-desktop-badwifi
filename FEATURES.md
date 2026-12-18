@@ -739,7 +739,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Updated**: 2026-12-16
 
 ## F-082 Global Agent Usage
-- **Status**: in progress
+- **Status**: done-pending-review
 - **Owner**: claude-f082
 - **Desc**: A small, native "Global Agent Usage" readout, inspired by the Noctalia "AI Usage" plugin. It shows plan limits and reset times for each agent or provider. Off by default.
   - **Settings**: Settings › Appearance gets a "Global Agent Usage" card under Usage display: on/off switch (default off), Position (**Bottom well** default, or **Top bar**), and Alignment (**Left** default, **Center**, or **Right**) as plain segmented controls with no preview images.
