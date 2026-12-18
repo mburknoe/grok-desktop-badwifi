@@ -171,6 +171,9 @@ function acceptChord(chord: string): void {
   if (!parsed) return;
   const action = actionFor(parsed);
   if (!action || !sidebarChordRuns(action, parsed)) return;
+  // Same as onDomKey: the app shell delivers plain keys itself, so Tab on the
+  // New session row must be left alone here too.
+  if (action.id === "sidebar.focusInput" && parsed === "Tab" && document.activeElement?.closest("[data-new-session]")) return;
   handler(action.id);
 }
 
