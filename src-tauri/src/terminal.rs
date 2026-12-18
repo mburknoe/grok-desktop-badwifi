@@ -458,6 +458,73 @@ pub fn terminal_default_cwd() -> Result<String, String> {
     home_dir()
 }
 
+/// Variables the AppImage runtime sets (or extends) to point into its mount.
+#[cfg(target_os = "linux")]
+const APPIMAGE_VARS: &[&str] = &[
+    "LD_LIBRARY_PATH",
+    "PATH",
+    "PYTHONHOME",
+    "PYTHONPATH",
+    "PERLLIB",
+    "XDG_DATA_DIRS",
+    "GI_TYPELIB_PATH",
+    "GIO_MODULE_DIR",
+    "GTK_PATH",
+    "GTK_DATA_PREFIX",
+    "GTK_EXE_PREFIX",
+    "GTK_IM_MODULE_FILE",
+    "GSETTINGS_SCHEMA_DIR",
+    "GDK_PIXBUF_MODULE_FILE",
+    "QT_PLUGIN_PATH",
+    "GST_PLUGIN_SYSTEM_PATH",
+    "GST_PLUGIN_SYSTEM_PATH_1_0",
+];
+
+/// Outside an AppImage this does nothing. Inside one, each variable loses the
+/// entries that point into the AppImage mount; a variable left empty is removed
+/// so the child sees the system default. A value the agent's manifest sets
+/// itself is kept as it is.
+#[cfg(target_os = "linux")]
+fn drop_appimage_env(cmd: &mut Command, manifest_env: &std::collections::BTreeMap<String, String>) {
+    let (Some(appdir), Some(_)) = (std::env::var_os("APPDIR"), std::env::var_os("APPIMAGE")) else {
+        return;
+    };
+    let appdir = PathBuf::from(appdir);
+    if appdir.as_os_str().is_empty() {
+        return;
+    }
+    for name in APPIMAGE_VARS {
+        if manifest_env.contains_key(*name) {
+            continue;
+        }
+        let Some(value) = std::env::var_os(name) else { continue };
+        match without_appdir(&value, &appdir) {
+            Some(kept) => {
+                cmd.env(name, kept);
+            }
+            None => {
+                cmd.env_remove(name);
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn drop_appimage_env(_cmd: &mut Command, _manifest_env: &std::collections::BTreeMap<String, String>) {}
+
+/// The value without entries inside `appdir`, or `None` if nothing is left.
+#[cfg(target_os = "linux")]
+fn without_appdir(value: &std::ffi::OsStr, appdir: &Path) -> Option<std::ffi::OsString> {
+    let kept: Vec<PathBuf> = std::env::split_paths(value)
+        .filter(|entry| !entry.as_os_str().is_empty() && !entry.starts_with(appdir))
+        .collect();
+    if kept.is_empty() {
+        None
+    } else {
+        std::env::join_paths(kept).ok()
+    }
+}
+
 /// The one way an agent is started: fixed argv, piped stdio, own process group,
 /// no console window.
 pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
@@ -466,6 +533,10 @@ pub(crate) fn command_for(prepared: &agents::Prepared, dir: &Path) -> Command {
     // A manifest's literal values. Names in `envPassthrough` are inherited from
     // the app's environment, as grok's variables always were.
     cmd.envs(&prepared.env);
+    // The AppImage runtime points library and tool lookups at its own mount.
+    // Agents (and anything they start, such as Node.js adapters) must use the
+    // system's libraries, not the bundled ones.
+    drop_appimage_env(&mut cmd, &prepared.env);
     cmd.current_dir(dir);
     cmd.stdin(Stdio::piped());
     cmd.stdout(Stdio::piped());
@@ -854,5 +925,32 @@ mod tests {
         unsafe { libc::kill(-pid, libc::SIGKILL) };
         let _ = std::fs::remove_file(&out);
         assert!(ended, "agent {pid} still running 2 s after its app was killed");
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod appimage_env_tests {
+    use super::without_appdir;
+    use std::ffi::{OsStr, OsString};
+    use std::path::Path;
+
+    #[test]
+    fn drops_only_entries_inside_the_appimage_mount() {
+        let appdir = Path::new("/tmp/.mount_grok-abc");
+        let value = OsString::from("/tmp/.mount_grok-abc/usr/lib/:/tmp/.mount_grok-abc//usr/lib:/home/me/lib:/usr/lib");
+        assert_eq!(without_appdir(&value, appdir), Some(OsString::from("/home/me/lib:/usr/lib")));
+    }
+
+    #[test]
+    fn removes_a_variable_made_only_of_mount_entries() {
+        let appdir = Path::new("/tmp/.mount_grok-abc");
+        assert_eq!(without_appdir(OsStr::new("/tmp/.mount_grok-abc/usr/:/tmp/.mount_grok-abc/usr/lib/:"), appdir), None);
+    }
+
+    #[test]
+    fn keeps_sibling_folders_with_the_same_prefix() {
+        let appdir = Path::new("/tmp/.mount_grok-abc");
+        let value = OsString::from("/tmp/.mount_grok-abcdef/lib:/opt/lib");
+        assert_eq!(without_appdir(&value, appdir), Some(value.clone()));
     }
 }
