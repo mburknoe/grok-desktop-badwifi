@@ -333,7 +333,8 @@
           {/if}
         {/each}
         {#if session.handoffTo}<HandoffChip id={session.handoffTo} dir="to" />{/if}
-        {#if session.note}
+        <!-- grok's sign-in note is just the hint the empty state already shows above. -->
+        {#if session.note && !(empty && agentId === GROK && session.note === signInHint(GROK))}
           <p class="status">{session.note}</p>
         {:else if drafting && missing}
           <p class="status">
