@@ -92,6 +92,9 @@
     width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px;
     border: 0; border-radius: 6px; font-size: 14px; line-height: 20px; text-align: left;
   }
-  .menu button:hover, .menu button:focus-visible { background: var(--pane); }
+  /* Same as #135: the menu focuses its item from script, which WebKitGTK does not mark :focus-visible. */
+  .menu button:hover, .menu button:focus, .menu button:focus-visible { background: var(--pane); outline: none; }
+  /* While the pointer is on the item, only the hovered item is lit. */
+  .menu:hover button:focus:not(:hover) { background: none; }
   .tick { color: var(--ink-secondary); }
 </style>
