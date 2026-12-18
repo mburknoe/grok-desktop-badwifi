@@ -165,15 +165,27 @@ function sidebarChordRuns(action: Action, chord: string): boolean {
   return sidebarHasFocus();
 }
 
+/**
+ * True when plain Tab should keep moving focus instead of running the sidebar's
+ * "Open and focus input". That only happens when the focused element is a
+ * sidebar row other than New session.
+ */
+function tabMovesFocus(): boolean {
+  const el = typeof document === "undefined" ? null : document.activeElement;
+  if (!(el instanceof Element)) return true;
+  if (el.getAttribute("role") !== "treeitem" || !el.closest(".sidebar [role='tree']")) return true;
+  return el.hasAttribute("data-new-session");
+}
+
 function acceptChord(chord: string): void {
   if (recording) return;
   const parsed = parseChord(chord);
   if (!parsed) return;
   const action = actionFor(parsed);
   if (!action || !sidebarChordRuns(action, parsed)) return;
-  // Same as onDomKey: the app shell delivers plain keys itself, so Tab on the
-  // New session row must be left alone here too.
-  if (action.id === "sidebar.focusInput" && parsed === "Tab" && document.activeElement?.closest("[data-new-session]")) return;
+  // Same as onDomKey: the app shell delivers plain keys itself, so Tab must be
+  // left alone here too unless a sidebar row itself has focus.
+  if (action.id === "sidebar.focusInput" && parsed === "Tab" && tabMovesFocus()) return;
   handler(action.id);
 }
 
@@ -215,9 +227,12 @@ export function onDomKey(event: KeyboardEvent): void {
   }
   const action = actionFor(chord);
   if (!action || !sidebarChordRuns(action, chord)) return;
-  // Tab on the sidebar's New session row moves focus on, as Tab does everywhere
-  // else. Opening it would start a session and leave Settings.
-  if (action.id === "sidebar.focusInput" && chord === "Tab" && document.activeElement?.closest("[data-new-session]")) return;
+  // Tab moves focus on, as it does everywhere else, unless a sidebar row itself
+  // has focus. Tab on the New session row would start a session and leave
+  // Settings, and so would Tab on a control inside the tree such as the
+  // "Sign in" button under Chats: it sits in the tree, and Tab there opens the
+  // selected row, which is New session after that row was used.
+  if (action.id === "sidebar.focusInput" && chord === "Tab" && tabMovesFocus()) return;
   event.preventDefault();
   // A held Esc must not bounce between the sidebar and the page.
   if (action.id === "sidebar.focus" && event.repeat) return;
