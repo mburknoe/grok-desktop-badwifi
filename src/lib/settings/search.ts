@@ -69,6 +69,14 @@ export function buildIndex(sources: IndexSources): Entry[] {
       desc: "Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.",
     },
     {
+      id: "appearance.agentUsage",
+      page: "appearance",
+      section: "",
+      title: "Global Agent Usage",
+      options: ["Bottom well", "Top bar", "Left", "Center", "Right", "Install", "Copy install prompt"],
+      desc: "Agent usage: plan limits and reset times for your coding agents, from ai-usagebar. Off by default.",
+    },
+    {
       id: "chat.width",
       page: "chat",
       section: "Layout",

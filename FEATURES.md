@@ -738,21 +738,14 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Human**: Mike, 2026-12-16: messages he sends to a terminal session should show as his own blue chat bubble, and inter-agent messages should have their own clear format. He picked Option A.
 - **Updated**: 2026-12-16
 
-## F-082 Agent usage
-- **Status**: proposed (waiting on Mike's OK)
-- **Owner**: unassigned
-- **Desc**: A small, native "Agent usage" readout, inspired by the Noctalia "AI Usage" plugin. It shows plan limits and reset times for each agent or provider. Off by default.
-  - **Placement**: Settings › Appearance, in a new card under Usage display. Position: **Bottom well** (default), the bottom status line next to "Send to session…" and the future Agent Hub icon (F-080), or **Top bar** (the title strip). Alignment: left (default), center or right, chosen separately for each position.
+## F-082 Global Agent Usage
+- **Status**: in progress
+- **Owner**: claude-f082
+- **Desc**: A small, native "Global Agent Usage" readout, inspired by the Noctalia "AI Usage" plugin. It shows plan limits and reset times for each agent or provider. Off by default.
+  - **Settings**: Settings › Appearance gets a "Global Agent Usage" card under Usage display: on/off switch (default off), Position (**Bottom well** default, or **Top bar**), and Alignment (**Left** default, **Center**, or **Right**) as plain segmented controls with no preview images.
   - **Compact display**: the agent mark, the headline % and "+N" for the other providers. At 90% or more it adds the reset countdown. Normal usage uses `ink-secondary`, high (75–89%) uses `warn`, and critical (90% or more) uses `danger`.
-  - **Details**: hover shows a short summary. Click or Enter opens a popover with each provider's quota windows and reset countdowns, then the live ACP context and cost of open sessions.
-  - **Data**: plan limits come from `ai-usagebar usage --json` when that tool is installed; the tool keeps the provider logins. Without it, the readout shows the live ACP context and cost we already get (F-063). The Grok weekly figure (F-003/F-016) keeps working as it does today.
-- **Human**: Mike, 2026-12-18: liked the Noctalia AI Usage plugin and asked for something similar in Grok Desktop. "Write it up as a native feature in that case, make it so that you can also configure it's position in settings, and it should be disabled by default. I would personally would like it in the bottom well with send to session and the future agent hub., I think the top bar is a good alternative option, and you ought to be able to assign it left/right/center."
-- **Architect**: Proposal only; nothing is built until Mike approves. Mockups: `docs/design/mockups/f082/` (`overview.png` plus full-window shots). Technical notes: `tasks/F-082.md`. Acceptance:
-  - Off by default. When off, nothing is drawn, `ai-usagebar` is never run, and there is no timer.
-  - When on, the readout appears in the chosen position and alignment, and the choice survives a restart. Settings search finds it.
-  - With `ai-usagebar` installed, it shows real plan limits and reset times. Without it, it shows ACP context and cost, with a quiet note in the popover. No made-up numbers.
-  - Rust runs the tool in the background, one run at a time, at most every 5 minutes while the window is visible, plus on Refresh. No console window flashes on Windows. The output is size-capped and checked, and credentials and raw output are never logged.
-  - The bottom well shows even when it would otherwise be empty. The F-080 Agent Hub icon fits beside it.
-  - No JS animation loops and no new assets beyond one small gauge icon. The Grok weekly display is unchanged. Checked on Linux and Windows (GOPC).
-  - Open: default alignment (left proposed); whether the Grok weekly figure also appears in this popover.
+  - **Details popover**: hover shows a short summary. Click or Enter opens a popover with each provider's quota windows and reset countdowns, the Grok weekly figure, and the live ACP context and cost of open sessions.
+  - **Data & install**: plan limits come from `ai-usagebar usage --json` when installed; the tool owns provider logins. Without it, the readout shows live ACP context/cost plus the Grok weekly figure, and both the Settings card and popover show **Install** (downloads the official GitHub release asset into the app's data `bin` dir, verifying `.sha256` when published) and **Copy install prompt** (copies a plain-text prompt for any coding agent).
+- **Human**: Mike, 2026-12-18: approved F-082 (bottom well, Left default; mockups look great). "Call it 'Global Agent Usage' in settings and no need for the example images in alignment of that settings section, the user can figure it out. add a 'Install' and 'Copy Install prompt' for when ai-useagebar it's not already installed." Keep the Grok weekly figure in the popover.
+- **Architect**: Task: `tasks/F-082.md` (branch `f082-global-agent-usage`). Mockups: `docs/design/mockups/f082/`. Off by default with zero startup cost when off; single-flight throttled async Rust runner (no Windows console flash, capped/validated JSON, no credential/output logging); no JS animation loops; verified on Linux and Windows CI.
 - **Updated**: 2026-12-18

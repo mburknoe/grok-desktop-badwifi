@@ -22,6 +22,7 @@ mod schedule;
 mod shortcuts;
 mod terminal;
 mod usage;
+mod agent_usage;
 
 use tauri::{Manager, RunEvent};
 
@@ -122,6 +123,9 @@ pub fn run() {
             keyhook::shortcuts_focus_ui,
             usage::account_usage,
             usage::account_identity,
+            agent_usage::agent_usage,
+            agent_usage::agent_usage_install,
+            agent_usage::agent_usage_open_releases,
             commands::updates::update_status,
             commands::updates::update_set_enabled,
             commands::updates::update_set_prerelease,

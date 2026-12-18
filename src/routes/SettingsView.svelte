@@ -20,6 +20,7 @@
   import ThemePicker from "../components/ThemePicker.svelte";
   import UpdateSettings from "../components/UpdateSettings.svelte";
   import UsagePicker from "../components/UsagePicker.svelte";
+  import AgentUsageSettings from "../components/AgentUsageSettings.svelte";
   import { onExt, pluginFolder } from "../lib/ext";
   import { scheduleSnapshot, watchSchedules } from "../lib/scheduleRuntime";
   import {
@@ -391,6 +392,9 @@
                   <p class="hint">Weekly limit. The sidebar bar becomes a ring while the sidebar is collapsed.</p>
                   <UsagePicker />
                 </div>
+              </div>
+              <div class="blk">
+                <AgentUsageSettings />
               </div>
             {:else if item.id === "chat"}
               <ChatSettings />
