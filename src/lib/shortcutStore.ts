@@ -212,6 +212,9 @@ export function onDomKey(event: KeyboardEvent): void {
   }
   const action = actionFor(chord);
   if (!action || !sidebarChordRuns(action, chord)) return;
+  // Tab on the sidebar's New session row moves focus on, as Tab does everywhere
+  // else. Opening it would start a session and leave Settings.
+  if (action.id === "sidebar.focusInput" && chord === "Tab" && document.activeElement?.closest("[data-new-session]")) return;
   event.preventDefault();
   // A held Esc must not bounce between the sidebar and the page.
   if (action.id === "sidebar.focus" && event.repeat) return;
