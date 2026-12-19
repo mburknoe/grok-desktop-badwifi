@@ -102,6 +102,41 @@ pub fn conversation_url(url: &Url) -> Option<String> {
     Some(format!("https://grok.com/{head}/{id}"))
 }
 
+/// #118: grok.com/bot/<id>, grok.com/project/<id>, or grok.com/bot/name.<key> for a
+/// button-only bot. Query and fragment are dropped.
+fn side_link_url(url: &Url) -> Option<String> {
+    if url.scheme() != "https" {
+        return None;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    if url.port().is_some_and(|port| port != 443) {
+        return None;
+    }
+    let host = url.host_str()?.to_ascii_lowercase();
+    if host != "grok.com" && host != "www.grok.com" {
+        return None;
+    }
+    let parts: Vec<&str> = url.path_segments()?.filter(|part| !part.is_empty()).collect();
+    if parts.len() != 2 {
+        return None;
+    }
+    let head = parts[0];
+    if head != "bot" && head != "project" {
+        return None;
+    }
+    let raw_path = url.path().trim_end_matches('/');
+    let id = raw_path.rsplit('/').next()?;
+    if id.is_empty() || id.len() > 300 {
+        return None;
+    }
+    if !id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'.' | b'%' | b'+' | b'-')) {
+        return None;
+    }
+    Some(format!("https://grok.com/{head}/{id}"))
+}
+
 pub fn fallback_title(canonical: &str) -> String {
     let id = canonical.rsplit('/').next().unwrap_or("chat");
     let short: String = id.chars().take(8).collect();
@@ -387,7 +422,8 @@ fn clean_item(value: &Value) -> Option<Value> {
     if kind == "chat" {
         let raw = value.get("url")?.as_str()?;
         let parsed = Url::parse(raw).ok()?;
-        let canonical = conversation_url(&parsed)?;
+        // #118: a pinned Bot or Project is kept as a chat item with a /bot/ or /project/ link.
+        let canonical = conversation_url(&parsed).or_else(|| side_link_url(&parsed))?;
         item["url"] = json!(canonical);
     }
     Some(item)
@@ -510,6 +546,24 @@ mod tests {
         assert_eq!(clean_document_title("  Grok  "), None);
         assert_eq!(clean_document_title("Sign in"), None);
         assert_eq!(clean_document_title("Notes — Grok").as_deref(), Some("Notes"));
+    }
+
+    #[test]
+    fn sanitize_keeps_pinned_bots_and_projects() {
+        // #118: bot and project links survive a save; other hosts are still dropped.
+        let raw = r#"{
+            "items": [
+                {"id": "bot:n:spock", "kind": "chat", "title": "Spock", "url": "https://grok.com/bot/name.spock", "pinned": true},
+                {"id": "project:p1", "kind": "chat", "title": "Coding", "url": "https://grok.com/project/p1?x=1", "pinned": true},
+                {"id": "bad-bot", "kind": "chat", "title": "Drop", "url": "https://example.com/bot/x"}
+            ]
+        }"#;
+        let value: Value = serde_json::from_str(&sanitize_store(raw).unwrap()).unwrap();
+        let items = value["items"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["url"], "https://grok.com/bot/name.spock");
+        assert_eq!(items[0]["pinned"], true);
+        assert_eq!(items[1]["url"], "https://grok.com/project/p1");
     }
 
     #[test]
