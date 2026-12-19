@@ -19,3 +19,11 @@ describe("bot and project org items", () => {
     expect(item && isSideItem(item)).toBe(true);
   });
 });
+
+describe("opening a pinned bot from Chats", () => {
+  it("clicks the bot by its roster key, without the n: prefix", async () => {
+    const { targetOf } = await import("../sidebarNav");
+    const row = { key: "i:bot:n:archi", kind: "item", section: "chats", depth: 1, label: "Archi", itemId: "bot:n:archi", itemKind: "chat", url: "https://grok.com/bot/name.n:archi" } as never;
+    expect(targetOf(row)).toEqual({ type: "grok-click", index: -1, bot: "archi" });
+  });
+});

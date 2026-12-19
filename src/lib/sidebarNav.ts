@@ -631,7 +631,9 @@ export function targetOf(row: Row): Target | null {
     const named = /^https:\/\/grok\.com\/bot\/name\.(.+)$/.exec(row.url);
     if (named) {
       try {
-        return { type: "grok-click", index: -1, bot: decodeURIComponent(named[1].replace(/_/g, "%")) };
+        // Roster bots are keyed "n:<bot key>"; openBot matches the bot key, not the "n:" prefix.
+        const key = decodeURIComponent(named[1].replace(/_/g, "%")).replace(/^n:/, "");
+        return { type: "grok-click", index: -1, bot: key };
       } catch {
         return { type: "show-grok" };
       }
