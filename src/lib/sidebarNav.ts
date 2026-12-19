@@ -626,6 +626,18 @@ export function linkTarget(link: SideLink): Target | null {
 
 export function targetOf(row: Row): Target | null {
   if (row.kind === "item" && row.itemKind === "terminal" && row.itemId) return { type: "session", id: row.itemId };
+  // #118: a pinned or foldered Bot/Project opens like its sidebar row.
+  if (row.kind === "item" && row.itemKind === "chat" && row.url) {
+    const named = /^https:\/\/grok\.com\/bot\/name\.(.+)$/.exec(row.url);
+    if (named) {
+      try {
+        return { type: "grok-click", index: -1, bot: decodeURIComponent(named[1].replace(/_/g, "%")) };
+      } catch {
+        return { type: "show-grok" };
+      }
+    }
+    if (/^https:\/\/grok\.com\/(bot|project)\//.test(row.url)) return { type: "grok-url", url: row.url };
+  }
   if (row.kind === "item" && row.itemKind === "chat" && row.itemId && row.url) {
     return { type: "chat-item", id: row.itemId, url: row.url };
   }

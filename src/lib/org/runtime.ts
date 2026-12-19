@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   canonicalConversationUrl,
+  canonicalSideUrl,
   conversationIdFromUrl,
   createFolder,
   findChat,
@@ -24,6 +25,7 @@ import {
   setPinned,
   syncTerminal,
   type LabelColor,
+  type OrgItem,
   type OrgStore,
   type TerminalRef,
 } from "./model";
@@ -125,6 +127,21 @@ export function forgetOrgItem(id: string): void {
 }
 
 /** Make sure a history row has a local org record, then return its id. */
+/**
+ * #118: the org item for a sidebar Bot or Project, created on first right-click. `key` is the
+ * row's stable key. Returns the item id.
+ */
+export function ensureSideLink(kind: "bot" | "project", key: string, url: string | undefined, title: string): string | null {
+  const id = `${kind}:${key}`.slice(0, 200);
+  const existing = store.items.find((item) => item.id === id);
+  if (existing) return existing.id;
+  const link = canonicalSideUrl(url ?? "") ?? (kind === "bot" ? canonicalSideUrl(`https://grok.com/bot/name.${encodeURIComponent(key).replace(/%/g, "_")}`) : null);
+  if (!link) return null;
+  const item: OrgItem = { id, kind: "chat", title: title.trim() || (kind === "bot" ? "Bot" : "Project"), url: link, pinned: false, lastOpened: now() };
+  commit({ ...store, items: [item, ...store.items] });
+  return id;
+}
+
 export function ensureConversation(convId: string, title: string): string | null {
   const url = `https://grok.com/c/${convId}`;
   if (!canonicalConversationUrl(url)) return null;

@@ -150,6 +150,37 @@ export function canonicalConversationUrl(raw: string): { url: string; fallbackTi
   return { url: `https://grok.com/${head}/${id}`, fallbackTitle: "" };
 }
 
+/**
+ * #118: a sidebar Bot or Project kept as an org item so it can be pinned, renamed, colored or
+ * put in a folder like a chat. Its URL is grok.com/bot/<id>, grok.com/project/<id>, or, for a
+ * button-only bot that has no link, grok.com/bot/name:<name>.
+ */
+export function canonicalSideUrl(raw: string): string | null {
+  if (raw.length > 2000) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.port && parsed.port !== "443") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host !== "grok.com" && host !== "www.grok.com") return null;
+  const parts = parsed.pathname.split("/").filter((part) => part.length > 0);
+  if (parts.length !== 2) return null;
+  const [head, id] = parts;
+  if (head !== "bot" && head !== "project") return null;
+  if (!id || !/^[A-Za-z0-9_:.%+-]{1,300}$/.test(id)) return null;
+  return `https://grok.com/${head}/${id}`;
+}
+
+/** True for an org item that stands for a sidebar Bot or Project. */
+export function isSideItem(item: Pick<OrgItem, "kind" | "url">): boolean {
+  return item.kind === "chat" && !!item.url && canonicalSideUrl(item.url) !== null;
+}
+
 export function parseStoreJson(raw: string): OrgStore {
   try {
     return parseStore(JSON.parse(raw) as unknown);
@@ -449,8 +480,9 @@ function parseItem(value: unknown): OrgItem | null {
   if (item.kind === "chat") {
     if (typeof raw.url !== "string") return null;
     const canon = canonicalConversationUrl(raw.url);
-    if (!canon) return null;
-    item.url = canon.url;
+    const side = canon ? null : canonicalSideUrl(raw.url);
+    if (!canon && !side) return null;
+    item.url = canon ? canon.url : (side as string);
   }
   return item;
 }

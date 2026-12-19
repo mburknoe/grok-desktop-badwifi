@@ -1,6 +1,7 @@
 // Pure history shaping. Rust validates the page. This only arranges rows for the sidebar.
 import {
   conversationIdFromUrl,
+  isSideItem,
   chatTitle,
   displayTitle,
   findChat,
@@ -728,6 +729,8 @@ function keepOrg(
     const parked = item.pinned || (!!item.folderId && folderIds.has(item.folderId));
     if (ownedByHistory && !parked) return false;
   }
+  // #118: a Bot or Project org item only shows in Chats while pinned or in a folder.
+  if (isSideItem(item) && !(item.pinned || (!!item.folderId && folderIds.has(item.folderId)))) return false;
   return matches(displayTitle(item), query);
 }
 

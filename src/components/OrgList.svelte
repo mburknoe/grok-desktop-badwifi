@@ -51,6 +51,7 @@ import { sameMap } from "../lib/sameMap";
     colorItem,
     dropTerminalItem,
     ensureConversation,
+    ensureSideLink,
     forgetOrgItem,
     initOrg,
     moveItem,
@@ -374,6 +375,16 @@ import { sameMap } from "../lib/sameMap";
     if (orgId && store.items.some((item) => item.id === orgId)) placeMenu("item", orgId, anchor);
   }
 
+  /** #118: right-click on a Bots or Projects row opens the same actions menu as a chat. */
+  function openSideActions(row: Row, anchor: HTMLElement) {
+    if (row.kind !== "bot" && row.kind !== "project") return;
+    const key = row.key.replace(/^(bots|projects):/, "");
+    const id = ensureSideLink(row.kind, key, row.url, row.label);
+    if (!id) return;
+    store = orgSnapshot();
+    placeMenu("item", id, anchor);
+  }
+
   async function removeSession(id: string) {
     if (confirmDelete !== id) {
       confirmDelete = id;
@@ -682,8 +693,17 @@ import { sameMap } from "../lib/sameMap";
         tabindex={i === index ? 0 : -1}
         data-row={i}
         onclick={() => select(i, false)}
+        oncontextmenu={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) openSideActions(row, event.currentTarget);
+        }}
         onkeydown={(event) => {
           if (event.key === "Enter") event.preventDefault();
+          // WebKitGTK shows its own Back/Reload menu for these unless the key is taken here.
+          if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) openSideActions(row, event.currentTarget);
+          }
         }}
       >
         {#if row.kind === "bot"}
