@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings > Chat: layout of the grok.com pane (F-030).
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { radioGroupKeydown } from "../lib/radioKeys";
   import {
     MAX_WIDTH_MAX,
@@ -11,6 +11,7 @@
     withChatWidthMode,
     type ChatWidthMode,
     loadChatLayout,
+    maxDraftState,
     onChatLayout,
     type ChatLayoutPrefs,
   } from "../lib/chatLayout";
@@ -52,26 +53,48 @@
     layout = commitChatLayout(next);
   }
 
+  // #162: typing saves nothing. Each keystroke only updates the draft and the
+  // range warning, so "5000" never saves the "500" typed on the way. The draft
+  // is saved on Enter or when the field loses focus. An invalid draft is not
+  // saved, and the field goes back to the value in effect.
   function onMax(raw: string) {
     maxDraft = raw;
-    const trimmed = raw.trim();
-    if (trimmed === "") {
+    maxInvalid = maxDraftState(raw) === "invalid";
+  }
+
+  function commitMax() {
+    const state = maxDraftState(maxDraft);
+    if (state === "invalid") {
+      maxDraft = savedMax();
       maxInvalid = false;
-      setLayout({ ...layout, maxWidth: null });
-      return;
-    }
-    if (!/^\d+$/.test(trimmed)) {
-      maxInvalid = true;
-      return;
-    }
-    const n = Number(trimmed);
-    if (n < MAX_WIDTH_MIN || n > MAX_WIDTH_MAX) {
-      maxInvalid = true;
       return;
     }
     maxInvalid = false;
-    setLayout({ ...layout, maxWidth: n });
+    const next = state === "empty" ? null : Number(maxDraft.trim());
+    if (next !== layout.maxWidth) setLayout({ ...layout, maxWidth: next });
+    maxDraft = savedMax();
   }
+
+  function savedMax(): string {
+    return layout.maxWidth === null ? "" : String(layout.maxWidth);
+  }
+
+  function onMaxKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitMax();
+    } else if (e.key === "Escape" && maxDraft !== savedMax()) {
+      // Cancel the edit instead of closing Settings.
+      e.preventDefault();
+      e.stopPropagation();
+      maxDraft = savedMax();
+      maxInvalid = false;
+    }
+  }
+
+  // Leaving Settings with the field still focused saves a valid draft.
+  onDestroy(commitMax);
+
 </script>
 
 <div class="blk">
@@ -106,6 +129,8 @@
             aria-describedby="gd-max-hint"
             value={maxDraft}
             oninput={(e) => onMax(e.currentTarget.value)}
+            onblur={commitMax}
+            onkeydown={onMaxKey}
           />
         </label>
         <p class="hint" id="gd-max-hint" class:bad={maxInvalid}>

@@ -96,3 +96,12 @@ export function withChatWidthMode(prefs: ChatLayoutPrefs, mode: ChatWidthMode): 
   if (mode === "reading") return { ...prefs, fullWidth: true, maxWidth: READING_WIDTH };
   return { ...prefs, fullWidth: true, maxWidth: prefs.maxWidth === READING_WIDTH ? null : prefs.maxWidth };
 }
+
+/** #162: classify the Max width field text. Empty means "fill the pane". */
+export function maxDraftState(raw: string): "empty" | "valid" | "invalid" {
+  const trimmed = raw.trim();
+  if (trimmed === "") return "empty";
+  if (!/^\d+$/.test(trimmed)) return "invalid";
+  const n = Number(trimmed);
+  return n < MAX_WIDTH_MIN || n > MAX_WIDTH_MAX ? "invalid" : "valid";
+}
