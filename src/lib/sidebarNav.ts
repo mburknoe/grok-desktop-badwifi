@@ -52,6 +52,8 @@ export interface TreeModel {
   projects?: readonly SideLink[];
   /** Date groups inside Chats, after folders. */
   history?: readonly HistoryGroup[];
+  /** grok.com has older chats not loaded yet, so Chats keeps a Show more row. */
+  historyMore?: boolean;
   /** Files and any other fixed links. Rendered after Chats. */
   nav?: readonly SideLink[];
   others?: readonly SideLink[];
@@ -81,6 +83,8 @@ export type RowKind =
 
 /** Chats shows at most this many chats (pins included) until Show more, so Terminal stays in view (F-055). */
 export const RECENT_LIMIT = 6;
+/** Each Show more in Chats reveals this many more chats. Nothing loads extra chats on its own. */
+export const CHATS_STEP = 10;
 /** Bots and Projects stay this short until Show more. */
 export const SECTION_LIMIT = 5;
 
@@ -121,7 +125,10 @@ export interface Flags {
   /** Absent means open. */
   botsOpen?: boolean;
   projectsOpen?: boolean;
+  /** Legacy "show every chat" flag. Treated as one Show more step (CHATS_STEP extra chats). */
   chatsMore?: boolean;
+  /** Extra chats revealed past RECENT_LIMIT by pressing Show more. 0 or absent: capped. */
+  chatsExtra?: number;
   botsMore?: boolean;
   projectsMore?: boolean;
 }
@@ -193,16 +200,26 @@ function linkRow(link: SideLink, parentKey?: string): Row {
 }
 
 
+/** Extra chats shown past the cap. */
+export function chatsExtra(flags: Flags): number {
+  if (typeof flags.chatsExtra === "number" && flags.chatsExtra > 0) return Math.floor(flags.chatsExtra);
+  return flags.chatsMore === true ? CHATS_STEP : 0;
+}
+
 function sectionOpen(flags: Flags, which: "bots" | "projects" | "chats"): boolean {
   if (which === "bots") return flags.botsMore === true;
   if (which === "projects") return flags.projectsMore === true;
-  return flags.chatsMore === true;
+  return chatsExtra(flags) > 0;
 }
 
 function setMore(flags: Flags, which: string, open: boolean): Flags {
   if (which === "bots") return { ...flags, botsMore: open };
   if (which === "projects") return { ...flags, projectsMore: open };
-  if (which === "chats") return { ...flags, chatsMore: open };
+  // Chats: open reveals CHATS_STEP more; close goes back to the cap.
+  if (which === "chats") {
+    const { chatsMore: _legacy, ...rest } = flags;
+    return { ...rest, chatsExtra: open ? chatsExtra(flags) + CHATS_STEP : 0 };
+  }
   return flags;
 }
 
@@ -310,12 +327,15 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
       // so only hidden history or Recent chats earn a Show more row.
       const historyTotal = history.reduce((sum, group) => sum + group.items.length, 0);
       const capped = Math.max(0, RECENT_LIMIT - model.pinned.length);
+      const extra = chatsExtra(flags);
+      const limit = RECENT_LIMIT + extra;
       const hiddenByCap = historyTotal + model.recent.length > capped;
-      const showAllRecents = flags.chatsMore === true;
+      // Older pages on grok.com are not loaded yet: keep offering Show more.
+      const morePages = model.historyMore === true;
+      const expanded = extra > 0;
       let used = model.pinned.length;
       const take = <T>(items: readonly T[]): T[] => {
-        if (showAllRecents) return [...items];
-        const room = Math.max(0, RECENT_LIMIT - used);
+        const room = Math.max(0, limit - used);
         const visible = items.slice(0, room);
         used += visible.length;
         return [...visible];
@@ -342,15 +362,31 @@ export function buildRows(source: TreeModel, flags: Flags): Row[] {
         }
       }
       if (hiddenByCap) {
-        rows.push({
-          key: "chats:more",
-          kind: "more",
-          section: "chats",
-          depth: 1,
-          label: showAllRecents ? "Show less" : "Show more",
-          parentKey: "chats",
-          groupId: "chats",
-        });
+        const total = model.pinned.length + historyTotal + model.recent.length;
+        const hasMore = total > limit || morePages;
+        if (hasMore) {
+          rows.push({
+            key: "chats:more",
+            kind: "more",
+            section: "chats",
+            depth: 1,
+            label: "Show more",
+            parentKey: "chats",
+            groupId: "chats",
+          });
+        }
+        // Show less sits right under Show more as soon as the list is expanded past the cap.
+        if (expanded) {
+          rows.push({
+            key: "chats:less",
+            kind: "more",
+            section: "chats",
+            depth: 1,
+            label: "Show less",
+            parentKey: "chats",
+            groupId: "chats-less",
+          });
+        }
       }
     }
   } else {
@@ -464,7 +500,7 @@ function collapseTerminal(model: TreeModel, flags: Flags): MoveResult {
 }
 
 function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
-  if (row.kind === "more" && row.groupId) {
+  if (row.kind === "more" && row.groupId && row.groupId !== "chats-less") {
     const next = setMore(flags, row.groupId, true);
     const rebuilt = buildRows(model, next);
     return { flags: next, index: indexForKey(rebuilt, row.key, index) };
@@ -516,7 +552,7 @@ function onRight(model: TreeModel, flags: Flags, row: Row, index: number): MoveR
 
 function onLeft(model: TreeModel, flags: Flags, row: Row, index: number): MoveResult {
   if (row.kind === "more" && row.groupId) {
-    const next = setMore(flags, row.groupId, false);
+    const next = setMore(flags, row.groupId === "chats-less" ? "chats" : row.groupId, false);
     const rebuilt = buildRows(model, next);
     return { flags: next, index: indexForKey(rebuilt, row.key, index) };
   }

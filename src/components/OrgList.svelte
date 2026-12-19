@@ -10,7 +10,10 @@
   import { requestBeside } from "../lib/terminal/panes";
   import {
     buildRows,
+    chatsExtra,
+    CHATS_STEP,
     defaultFlags,
+    RECENT_LIMIT,
     move,
     targetOf,
     type Flags,
@@ -91,7 +94,6 @@ import { sameMap } from "../lib/sameMap";
   let newFolderText = $state("");
   let newFolderEl = $state<HTMLInputElement | null>(null);
   let history = $state<HistoryView>(historySnapshot());
-  let sentinel = $state<HTMLElement | null>(null);
 
   let flags = $state<Flags>({ ...defaultFlags(), ...loadSections() });
   let index = $state(0);
@@ -118,7 +120,7 @@ import { sameMap } from "../lib/sameMap";
   let picker = $state<{ x: number; y: number } | null>(null);
 
   let tree = $derived.by<TreeModel>(() => {
-    return { ...composeSidebar(store, history, ""), sessionStatus: order };
+    return { ...composeSidebar(store, history, ""), sessionStatus: order, historyMore: !!history.nextPageToken };
   });
   let rows = $derived(buildRows(tree, flags));
   let historyQuiet = $derived(history.status === "unavailable" || history.status === "off_host");
@@ -135,10 +137,6 @@ import { sameMap } from "../lib/sameMap";
     const at = rows.findIndex((row) => row.key === "chats");
     return at >= 0 && !!rows[at].expanded && (rows[at + 1]?.depth ?? 0) === 0;
   });
-  // Do not page in older chats while Chats is collapsed or cut short by Show more.
-  let wantsMore = $derived(
-    flags.chatsOpen && (flags.chatsMore === true || !rows.some((row) => row.key === "chats:more")),
-  );
   $effect(() => saveSections(flags));
 
   $effect(() => {
@@ -233,19 +231,6 @@ import { sameMap } from "../lib/sameMap";
     };
   });
 
-  $effect(() => {
-    const node = sentinel;
-    if (!node) return;
-    const scroller = node.closest(".body");
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMoreHistory();
-      },
-      { root: scroller instanceof Element ? scroller : null, rootMargin: "160px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  });
 
   function retryHistory(event: MouseEvent) {
     event.preventDefault();
@@ -301,6 +286,7 @@ import { sameMap } from "../lib/sameMap";
       : tree;
     const rebuilt = buildRows(nextTree, next.flags);
     flags = next.flags;
+    if (dir === "right" && rows[index]?.key === "chats:more") void fillHistory(chatsExtra(flags));
     if (next.folderToggle) collapseFolder(next.folderToggle.id, next.folderToggle.collapsed);
     remember(next.index, rebuilt[next.index]?.key);
     void focusCurrent();
@@ -318,16 +304,56 @@ import { sameMap } from "../lib/sameMap";
     return String(value);
   }
 
+  /**
+   * grok.com pages its chat list (60 per page). Older pages are fetched only when Show more
+   * asks for chats that are not loaded yet, never on scroll.
+   */
+  async function fillHistory(extra: number) {
+    const isTerminal = (item: { kind?: string }) => item.kind === "terminal";
+    for (let guard = 0; guard < 20 && history.nextPageToken; guard++) {
+      const loaded =
+        tree.pinned.filter((i) => !isTerminal(i)).length +
+        (tree.history ?? []).reduce((sum, g) => sum + g.items.length, 0) +
+        tree.recent.filter((i) => !isTerminal(i)).length;
+      if (loaded >= RECENT_LIMIT + extra) return;
+      const before = history.nextPageToken;
+      await loadMoreHistory();
+      if (history.nextPageToken === before) return;
+      await tick();
+    }
+  }
+
   function activate(focus: boolean) {
     const row = rows[index];
     if (!row) return;
     if (row.kind === "more" && row.groupId) {
       const open = row.label === "Show less";
+      if (row.groupId === "chats" || row.groupId === "chats-less") {
+        // Chats: Show more reveals CHATS_STEP more chats; Show less goes back to the cap.
+        const { chatsMore: _legacy, ...rest } = flags;
+        if (row.groupId === "chats-less") {
+          flags = { ...rest, chatsExtra: 0 };
+          currentKey = "chats:more";
+        } else {
+          const extra = chatsExtra(flags) + CHATS_STEP;
+          flags = { ...rest, chatsExtra: extra };
+          void fillHistory(extra);
+        }
+        void tick().then(() => {
+          // The pressed row can disappear (last step, or back at the cap): stay on its neighbour.
+          if (!rows.some((r) => r.key === currentKey)) {
+            currentKey = rows.some((r) => r.key === "chats:less") ? "chats:less" : "chats:more";
+          }
+          const at = rows.findIndex((r) => r.key === currentKey);
+          if (at >= 0) index = at;
+          void focusCurrent();
+        });
+        return;
+      }
       flags = {
         ...flags,
         botsMore: row.groupId === "bots" ? !open : flags.botsMore,
         projectsMore: row.groupId === "projects" ? !open : flags.projectsMore,
-        chatsMore: row.groupId === "chats" ? !open : flags.chatsMore,
       };
       void focusCurrent();
       return;
@@ -781,9 +807,6 @@ import { sameMap } from "../lib/sameMap";
       {/if}
     {/if}
   {/each}
-  {#if history.nextPageToken && wantsMore}
-    <div class="sentinel" bind:this={sentinel}></div>
-  {/if}
 </div>
 
 {#if picker}
@@ -1438,7 +1461,6 @@ import { sameMap } from "../lib/sameMap";
     border-radius: var(--radius-control);
   }
   .rename::placeholder { color: var(--ink-tertiary); }
-  .sentinel { height: 1px; }
   /* F-077 menu: flat rows with icons, inline swatches, a red destructive row. Tokens only. */
   .menu {
     position: fixed;

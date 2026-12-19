@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRows, defaultFlags, RECENT_LIMIT, type TreeItem, type TreeModel } from "./sidebarNav";
+import { buildRows, defaultFlags, move, CHATS_STEP, RECENT_LIMIT, type Flags, type TreeItem, type TreeModel } from "./sidebarNav";
 import { parseSections } from "./sidebarSections";
 
 const chat = (n: number): TreeItem => ({ id: `c${n}`, title: `Chat ${n}`, kind: "chat", url: `https://grok.com/c/c${n}` });
@@ -33,9 +33,10 @@ describe("F-055 Chats cap and no date labels", () => {
     expect(items).toHaveLength(6);
     const more = rows.find((row) => row.key === "chats:more");
     expect(more?.label).toBe("Show more");
+    // A legacy "show all" flag now counts as one step of 10.
     const expanded = buildRows(model(2, 10, 5), { ...defaultFlags(), chatsMore: true });
-    expect(expanded.filter((row) => row.kind === "item" && row.section === "chats")).toHaveLength(17);
-    expect(expanded.find((row) => row.key === "chats:more")?.label).toBe("Show less");
+    expect(expanded.filter((row) => row.kind === "item" && row.section === "chats")).toHaveLength(16);
+    expect(expanded.find((row) => row.key === "chats:less")?.label).toBe("Show less");
   });
 
   it("adds no Show more when only pins exceed the cap", () => {
@@ -45,9 +46,10 @@ describe("F-055 Chats cap and no date labels", () => {
   });
 
   it("remembers Show more for Chats across restarts", () => {
-    expect(parseSections(JSON.stringify({ chatsMore: true })).chatsMore).toBe(true);
-    expect(parseSections(JSON.stringify({ chatsMore: false })).chatsMore).toBeUndefined();
-    expect(parseSections(null).chatsMore).toBeUndefined();
+    expect(parseSections(JSON.stringify({ chatsMore: true })).chatsExtra).toBe(CHATS_STEP);
+    expect(parseSections(JSON.stringify({ chatsExtra: 30 })).chatsExtra).toBe(30);
+    expect(parseSections(JSON.stringify({ chatsMore: false })).chatsExtra).toBeUndefined();
+    expect(parseSections(null).chatsExtra).toBeUndefined();
   });
 });
 
@@ -80,5 +82,75 @@ describe("#143 folders stay visible when Chats is collapsed", () => {
   it("lists each folder once while Chats is open", () => {
     const rows = buildRows(withFolder(), defaultFlags());
     expect(rows.filter((row) => row.key === "f:f1")).toHaveLength(1);
+  });
+});
+
+describe("Chats Show more reveals 10 at a time", () => {
+  // 121 chats, like Mike's list: 2 pinned + 119 in history.
+  const big = () => model(2, 60, 59);
+  const chats = (flags: Flags, m: TreeModel = big()) =>
+    buildRows(m, flags).filter((row) => row.kind === "item" && row.section === "chats").length;
+  const labels = (flags: Flags, m: TreeModel = big()) =>
+    buildRows(m, flags)
+      .filter((row) => row.key === "chats:more" || row.key === "chats:less")
+      .map((row) => row.label);
+  // Keyboard Right on Show more reveals the next step; Left collapses (click/Enter is checked on screen).
+  const press = (flags: Flags, key: string, dir: "right" | "left", m: TreeModel = big()) => {
+    const rows = buildRows(m, flags);
+    const index = rows.findIndex((row) => row.key === key);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return move(m, { flags, index }, dir).flags;
+  };
+
+  it("starts collapsed at 6 with only Show more", () => {
+    expect(RECENT_LIMIT).toBe(6);
+    expect(CHATS_STEP).toBe(10);
+    expect(chats(defaultFlags())).toBe(6);
+    expect(labels(defaultFlags())).toEqual(["Show more"]);
+  });
+
+  it("adds 10 chats per Show more and offers Show less right away", () => {
+    let flags = press(defaultFlags(), "chats:more", "right");
+    expect(chats(flags)).toBe(16);
+    expect(labels(flags)).toEqual(["Show more", "Show less"]);
+    flags = press(flags, "chats:more", "right");
+    expect(chats(flags)).toBe(26);
+    expect(labels(flags)).toEqual(["Show more", "Show less"]);
+    flags = press(flags, "chats:more", "right");
+    expect(chats(flags)).toBe(36);
+  });
+
+  it("does not reveal more chats when the model is unchanged (no auto-load)", () => {
+    const flags = press(defaultFlags(), "chats:more", "right");
+    expect(chats(flags)).toBe(16);
+    expect(chats(flags)).toBe(16);
+  });
+
+  it("Show less collapses back to the initial 6", () => {
+    let flags = press(defaultFlags(), "chats:more", "right");
+    flags = press(flags, "chats:more", "right");
+    expect(chats(flags)).toBe(26);
+    flags = press(flags, "chats:less", "left");
+    expect(chats(flags)).toBe(6);
+    expect(labels(flags)).toEqual(["Show more"]);
+  });
+
+  it("Left on Show more also collapses back to the cap", () => {
+    let flags = press(defaultFlags(), "chats:more", "right");
+    flags = press(flags, "chats:more", "left");
+    expect(chats(flags)).toBe(6);
+  });
+
+  it("shows only Show less once every loaded chat is visible", () => {
+    const small = model(0, 12, 0);
+    const flags = press(defaultFlags(), "chats:more", "right", small);
+    expect(chats(flags, small)).toBe(12);
+    expect(labels(flags, small)).toEqual(["Show less"]);
+  });
+
+  it("keeps Show more while grok.com has older pages not loaded yet", () => {
+    const small = { ...model(0, 12, 0), historyMore: true };
+    const flags = press(defaultFlags(), "chats:more", "right", small);
+    expect(labels(flags, small)).toEqual(["Show more", "Show less"]);
   });
 });
