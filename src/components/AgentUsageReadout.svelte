@@ -6,14 +6,16 @@
   import AgentUsagePopover from "./AgentUsagePopover.svelte";
   import {
     countdown,
+    figureText,
     headlineOf,
+    providerFigures,
     sessionsWithUsage,
     showText,
     summary,
     type GrokWeekly,
   } from "../lib/agentUsage/model";
   import { getAgentUsage, startAgentUsage, subscribeAgentUsage } from "../lib/agentUsage/store";
-  import type { AgentUsageAlign } from "../lib/agentUsage/prefs";
+  import { loadAgentUsagePrefs, onAgentUsagePrefs, type AgentUsageAlign } from "../lib/agentUsage/prefs";
   import { sessionName } from "../lib/terminal/session";
   import { snapshot, watch } from "../lib/terminal/runtime";
 
@@ -27,6 +29,7 @@
   let sessions = $state(readSessions());
   let now = $state(Date.now());
   let wrap: HTMLElement | undefined = $state();
+  let display = $state(loadAgentUsagePrefs().display);
 
   function readSessions() {
     const all = snapshot().sessions;
@@ -45,16 +48,23 @@
   const headline = $derived(headlineOf(entries, sessions, grok));
   const left = $derived(headline && headline.level === "critical" ? countdown(headline.resetAt, now) : null);
   const title = $derived(summary(entries, headline));
+  // "All providers": one icon + percent per provider. Empty in the ACP-only fallback, which stays compact.
+  const figures = $derived(display === "all" ? providerFigures(entries, grok) : []);
+  const top = $derived(figures.find((figure) => figure.headline) ?? null);
+  const topLeft = $derived(top && top.level === "critical" ? countdown(top.resetAt, now) : null);
 
   onMount(() => {
     const stop = startAgentUsage();
     const unsub = subscribeAgentUsage((next) => (usage = next));
     const unwatch = watch(() => (sessions = readSessions()));
+    const stopPrefs = onAgentUsagePrefs((next) => (display = next.display));
+    display = loadAgentUsagePrefs().display;
     usage = getAgentUsage();
     return () => {
       stop();
       unsub();
       unwatch();
+      stopPrefs();
     };
   });
 
@@ -86,16 +96,26 @@
 <span class="wrap" bind:this={wrap}>
   <button
     type="button"
-    class="readout {headline?.level ?? 'normal'}"
+    class="readout {figures.length > 0 ? 'all' : (headline?.level ?? 'normal')}"
     {title}
     aria-haspopup="dialog"
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <AgentUsageMark mark={headline?.mark ?? null} />
-    <span class="fig">{headline ? showText(headline) : "–"}</span>
-    {#if headline && headline.extra > 0}<span class="extra">+{headline.extra}</span>{/if}
-    {#if left}<span class="left">{left}</span>{/if}
+    {#if figures.length > 0}
+      {#each figures as figure (figure.id)}
+        <span class="prov {figure.level}" title="{figure.name} {figureText(figure)}">
+          <AgentUsageMark mark={figure.mark} />
+          <span class="fig">{figureText(figure)}</span>
+          {#if figure.headline && topLeft}<span class="left">{topLeft}</span>{/if}
+        </span>
+      {/each}
+    {:else}
+      <AgentUsageMark mark={headline?.mark ?? null} />
+      <span class="fig">{headline ? showText(headline) : "–"}</span>
+      {#if headline && headline.extra > 0}<span class="extra">+{headline.extra}</span>{/if}
+      {#if left}<span class="left">{left}</span>{/if}
+    {/if}
   </button>
   {#if open}
     <div class="anchor {place} {align}">
@@ -118,6 +138,11 @@
   .fig { font-variant-numeric: tabular-nums; }
   .extra, .left { font-variant-numeric: tabular-nums; }
   .extra { color: var(--ink-tertiary); }
+  /* All providers: one line, never wraps; providers past the width are clipped, details stay in the popover. */
+  .readout.all { gap: 10px; max-width: 100%; overflow: hidden; color: var(--ink-secondary); }
+  .prov { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+  .prov.high { color: var(--warn); }
+  .prov.critical { color: var(--danger); }
   /* Narrow windows: drop +N first, then the countdown. */
   @media (max-width: 860px) { .extra { display: none; } }
   @media (max-width: 680px) { .left { display: none; } }

@@ -8,17 +8,24 @@ export const ALIGNS = [
   { id: "center", label: "Center" },
   { id: "right", label: "Right" },
 ] as const;
+export const DISPLAYS = [
+  { id: "compact", label: "Compact (+N)" },
+  { id: "all", label: "All providers" },
+] as const;
 
 export type AgentUsagePosition = (typeof POSITIONS)[number]["id"];
 export type AgentUsageAlign = (typeof ALIGNS)[number]["id"];
+export type AgentUsageDisplay = (typeof DISPLAYS)[number]["id"];
 
 export interface AgentUsagePrefs {
   enabled: boolean;
   position: AgentUsagePosition;
   align: AgentUsageAlign;
+  /** Compact: the worst provider plus "+N". All: every provider's icon and percent. */
+  display: AgentUsageDisplay;
 }
 
-export const DEFAULT_PREFS: AgentUsagePrefs = { enabled: false, position: "bottom", align: "left" };
+export const DEFAULT_PREFS: AgentUsagePrefs = { enabled: false, position: "bottom", align: "left", display: "compact" };
 
 const KEY = "grok-desktop.agent-usage";
 const EVENT = "gd-agent-usage";
@@ -27,7 +34,8 @@ export function normalizePrefs(raw: unknown): AgentUsagePrefs {
   const record = raw && typeof raw === "object" ? (raw as Partial<Record<keyof AgentUsagePrefs, unknown>>) : {};
   const position = POSITIONS.find((item) => item.id === record.position)?.id ?? DEFAULT_PREFS.position;
   const align = ALIGNS.find((item) => item.id === record.align)?.id ?? DEFAULT_PREFS.align;
-  return { enabled: record.enabled === true, position, align };
+  const display = DISPLAYS.find((item) => item.id === record.display)?.id ?? DEFAULT_PREFS.display;
+  return { enabled: record.enabled === true, position, align, display };
 }
 
 export function loadAgentUsagePrefs(): AgentUsagePrefs {

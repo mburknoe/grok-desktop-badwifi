@@ -179,6 +179,59 @@ export function headlineOf(entries: readonly Entry[], sessions: readonly Session
   return { ...top, extra: Math.max(0, providers - 1) };
 }
 
+export interface ProviderFigure {
+  id: string;
+  mark: string | null;
+  name: string;
+  percent: number | null;
+  value: string | null;
+  level: Level;
+  resetAt: string | null;
+  /** True for the provider the compact readout would show as the headline. */
+  headline: boolean;
+}
+
+const scoreOf = (level: Level, percent: number | null) => RANK[level] * 1000 + (percent ?? -1);
+
+/**
+ * One figure per ready provider (its worst quota window), plus the Grok weekly figure
+ * when ai-usagebar did not report SuperGrok. Report order is kept. Used by "All providers".
+ */
+export function providerFigures(entries: readonly Entry[], grok: GrokWeekly | null = null): ProviderFigure[] {
+  const ready = readyEntries(entries);
+  const out: ProviderFigure[] = ready.map((entry) => {
+    let best = entry.metrics[0];
+    for (const m of entry.metrics) {
+      if (scoreOf(levelOf(m.percent, m.severity), m.percent) > scoreOf(levelOf(best.percent, best.severity), best.percent)) best = m;
+    }
+    return {
+      id: entry.id,
+      mark: markId(entry.id),
+      name: entry.display_name,
+      percent: best.percent,
+      value: best.value,
+      level: levelOf(best.percent, best.severity),
+      resetAt: best.reset_at,
+      headline: false,
+    };
+  });
+  if (grok && !ready.some((entry) => entry.id.toLowerCase() === "supergrok")) {
+    out.push({ id: "grok-weekly", mark: "grok", name: "Grok weekly", percent: grok.percent, value: null, level: levelOf(grok.percent, null), resetAt: grok.resetAt, headline: false });
+  }
+  if (out.length > 0) {
+    let top = 0;
+    for (let i = 1; i < out.length; i++) {
+      if (scoreOf(out[i].level, out[i].percent) > scoreOf(out[top].level, out[top].percent)) top = i;
+    }
+    out[top].headline = true;
+  }
+  return out;
+}
+
+export function figureText(f: { percent: number | null; value: string | null }): string {
+  return f.percent !== null ? Math.round(f.percent) + "%" : (f.value ?? "");
+}
+
 /** "4d 19h" from a day up, "1h 02m" below, "<1m" in the last minute. Null for a past or bad time. */
 export function countdown(resetAt: string | null, now: number): string | null {
   if (!resetAt) return null;

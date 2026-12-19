@@ -25,7 +25,8 @@ describe("Settings card", () => {
   it("renders plain segmented controls and runs nothing while off", async () => {
     const { container } = render(AgentUsageSettings);
     expect(screen.getByText("Global Agent Usage")).toBeTruthy();
-    expect(screen.getAllByRole("radio").map((r) => r.textContent?.trim())).toEqual(["Bottom well", "Top bar", "Left", "Center", "Right"]);
+    expect(screen.getAllByRole("radio").map((r) => r.textContent?.trim())).toEqual(["Bottom well", "Top bar", "Left", "Center", "Right", "Compact (+N)", "All providers"]);
+    expect(screen.getByRole("radio", { name: "Compact (+N)" }).getAttribute("aria-checked")).toBe("true");
     expect(container.querySelector("img, picture, canvas")).toBeNull();
     expect(screen.queryByText("Install")).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
@@ -40,6 +41,14 @@ describe("Settings card", () => {
     expect(screen.getByText("Download official ai-usagebar release into app data?")).toBeTruthy();
     expect(screen.getByText("Confirm")).toBeTruthy();
     expect(screen.getByText("Cancel")).toBeTruthy();
+  });
+
+  it("saves the display mode", async () => {
+    render(AgentUsageSettings);
+    await fireEvent.click(screen.getByRole("radio", { name: "All providers" }));
+    expect(JSON.parse(localStorage.getItem("grok-desktop.agent-usage")!)).toMatchObject({ display: "all" });
+    await fireEvent.click(screen.getByRole("radio", { name: "Compact (+N)" }));
+    expect(JSON.parse(localStorage.getItem("grok-desktop.agent-usage")!)).toMatchObject({ display: "compact" });
   });
 
   it("saves the switch, position and alignment", async () => {
@@ -92,6 +101,38 @@ describe("Popover", () => {
 });
 
 import StatusLine from "./StatusLine.svelte";
+
+describe("Readout display modes", () => {
+  const report = {
+    state: "ready", version: "1.59.0", fetched_at_ms: 0, error: null,
+    entries: [
+      { id: "openai", display_name: "Codex", plan: null, status: "ready", stale: false, error: null, metrics: [{ label: "Codex 5h", percent: 100, value: "100%", severity: "critical", reset_at: null }] },
+      { id: "copilot", display_name: "GitHub Copilot", plan: null, status: "ready", stale: false, error: null, metrics: [{ label: "Premium requests", percent: 100, value: "100%", severity: "critical", reset_at: null }] },
+      { id: "supergrok", display_name: "SuperGrok", plan: null, status: "ready", stale: false, error: null, metrics: [{ label: "Weekly usage", percent: 52, value: "52%", severity: "mid", reset_at: null }] },
+    ],
+  };
+  beforeEach(() => {
+    invoke.mockImplementation(async (cmd: string) =>
+      cmd === "agent_usage" ? report : { state: "unavailable", used: null, limit: null, remaining: null, resetAt: null },
+    );
+  });
+
+  it("compact (default) shows the worst provider and +N", async () => {
+    const { container } = render(StatusLine, { agent: { align: "left" } });
+    await vi.waitFor(() => expect(container.querySelector("button.readout .extra")?.textContent).toBe("+2"));
+    expect(container.querySelectorAll("button.readout .prov")).toHaveLength(0);
+    expect(container.querySelector("button.readout .fig")?.textContent).toBe("100%");
+  });
+
+  it("all providers shows each provider's percent, including Copilot, and no +N", async () => {
+    localStorage.setItem("grok-desktop.agent-usage", JSON.stringify({ enabled: true, display: "all" }));
+    const { container } = render(StatusLine, { agent: { align: "left" } });
+    await vi.waitFor(() => expect(container.querySelectorAll("button.readout .prov")).toHaveLength(3));
+    expect([...container.querySelectorAll("button.readout .prov .fig")].map((n) => n.textContent)).toEqual(["100%", "100%", "52%"]);
+    expect([...container.querySelectorAll("button.readout .prov")].map((n) => n.getAttribute("title"))).toEqual(["Codex 100%", "GitHub Copilot 100%", "SuperGrok 52%"]);
+    expect(container.querySelector("button.readout .extra")).toBeNull();
+  });
+});
 
 describe("Bottom well", () => {
   it("stays empty when off, and always renders when on", async () => {

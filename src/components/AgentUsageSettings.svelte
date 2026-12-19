@@ -4,11 +4,13 @@
   import AgentUsageInstall from "./AgentUsageInstall.svelte";
   import {
     ALIGNS,
+    DISPLAYS,
     POSITIONS,
     commitAgentUsagePrefs,
     loadAgentUsagePrefs,
     onAgentUsagePrefs,
     type AgentUsageAlign,
+    type AgentUsageDisplay,
     type AgentUsagePosition,
   } from "../lib/agentUsage/prefs";
   import { getAgentUsage, startAgentUsage, subscribeAgentUsage } from "../lib/agentUsage/store";
@@ -35,6 +37,7 @@
   const missing = $derived(prefs.enabled && usage.report?.state === "missing");
   const pickPosition = (id: AgentUsagePosition) => (prefs = commitAgentUsagePrefs({ position: id }));
   const pickAlign = (id: AgentUsageAlign) => (prefs = commitAgentUsagePrefs({ align: id }));
+  const pickDisplay = (id: AgentUsageDisplay) => (prefs = commitAgentUsagePrefs({ display: id }));
 </script>
 
 <div class="opt block" data-setting="appearance.agentUsage">
@@ -66,6 +69,14 @@
     {#each ALIGNS as item (item.id)}
       {@const on = prefs.align === item.id}
       <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} class="seg" class:on onclick={() => pickAlign(item.id)}>{item.label}</button>
+    {/each}
+  </div>
+
+  <div class="group" role="radiogroup" aria-label="Display" tabindex="-1" onkeydown={(e) => radioGroupKeydown(e, DISPLAYS.length, (i) => pickDisplay(DISPLAYS[i].id))}>
+    <span class="cap">Display</span>
+    {#each DISPLAYS as item (item.id)}
+      {@const on = prefs.display === item.id}
+      <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} class="seg" class:on onclick={() => pickDisplay(item.id)}>{item.label}</button>
     {/each}
   </div>
 

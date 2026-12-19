@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildIndex, search } from "../settings/search";
 import { ACTIONS } from "../shortcuts";
-import { countdown, detectOs, headlineOf, installPrompt, levelOf, normalizeReport, type Entry } from "./model";
+import { countdown, detectOs, figureText, headlineOf, installPrompt, levelOf, normalizeReport, providerFigures, type Entry } from "./model";
 import { commitAgentUsagePrefs, loadAgentUsagePrefs } from "./prefs";
 
 const entry = (id: string, metrics: Entry["metrics"], extra: Partial<Entry> = {}): Entry => ({
@@ -15,14 +15,23 @@ describe("Global Agent Usage prefs", () => {
   beforeEach(() => localStorage.clear());
 
   it("is off by default, at the bottom well, left", () => {
-    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left" });
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left", display: "compact" });
   });
 
   it("persists across a reload and ignores junk", () => {
     commitAgentUsagePrefs({ enabled: true, position: "top", align: "right" });
-    expect(loadAgentUsagePrefs()).toEqual({ enabled: true, position: "top", align: "right" });
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: true, position: "top", align: "right", display: "compact" });
     localStorage.setItem("grok-desktop.agent-usage", JSON.stringify({ enabled: "yes", position: "x", align: 3 }));
-    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left" });
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: false, position: "bottom", align: "left", display: "compact" });
+  });
+
+  it("keeps Compact (+N) for settings saved before Display existed, and persists All providers", () => {
+    localStorage.setItem("grok-desktop.agent-usage", JSON.stringify({ enabled: true, position: "bottom", align: "left" }));
+    expect(loadAgentUsagePrefs().display).toBe("compact");
+    commitAgentUsagePrefs({ display: "all" });
+    expect(loadAgentUsagePrefs()).toEqual({ enabled: true, position: "bottom", align: "left", display: "all" });
+    localStorage.setItem("grok-desktop.agent-usage", JSON.stringify({ display: "everything" }));
+    expect(loadAgentUsagePrefs().display).toBe("compact");
   });
 });
 
@@ -62,6 +71,53 @@ describe("headline", () => {
     expect(levelOf(90, null)).toBe("critical");
     expect(levelOf(10, "critical")).toBe("critical");
     expect(levelOf(10, "high")).toBe("high");
+  });
+});
+
+describe("all providers", () => {
+  const grok = { percent: 30, resetAt: null };
+
+  it("gives one figure per ready provider, using its worst window, and marks the headline", () => {
+    const figures = providerFigures([
+      entry("openai", [metric(100, "critical"), metric(70, "mid")], { display_name: "Codex" }),
+      entry("copilot", [metric(100, "critical"), metric(0, "low", "Unlimited")], { display_name: "GitHub Copilot" }),
+      entry("zai", [], { status: "error", error: "Not configured" }),
+      entry("supergrok", [metric(52, "mid")], { display_name: "SuperGrok" }),
+    ]);
+    expect(figures.map((f) => [f.name, figureText(f), f.level])).toEqual([
+      ["Codex", "100%", "critical"],
+      ["GitHub Copilot", "100%", "critical"],
+      ["SuperGrok", "52%", "normal"],
+    ]);
+    expect(figures.filter((f) => f.headline).map((f) => f.name)).toEqual(["Codex"]);
+    expect(figures[1].mark).toBe("copilot");
+  });
+
+  it("adds the Grok weekly figure unless SuperGrok is reported, and skips error entries", () => {
+    const figures = providerFigures([entry("openai", [metric(40)]), entry("copilot", [], { status: "error" })], grok);
+    expect(figures.map((f) => f.id)).toEqual(["openai", "grok-weekly"]);
+    expect(providerFigures([entry("supergrok", [metric(10)])], grok).map((f) => f.id)).toEqual(["supergrok"]);
+  });
+
+  it("is empty in the ACP-only fallback", () => {
+    expect(providerFigures([], null)).toEqual([]);
+  });
+
+  it("shows a balance when a provider has no percent", () => {
+    expect(figureText(providerFigures([entry("openrouter", [metric(null, null, "$12.40")])])[0])).toBe("$12.40");
+  });
+});
+
+describe("GitHub Copilot", () => {
+  it("keeps an exhausted Copilot entry (100%) as a ready provider", () => {
+    const r = normalizeReport({ state: "ready", entries: [
+      { id: "copilot", display_name: "GitHub Copilot", plan: "GitHub Copilot individual", status: "ready", metrics: [
+        { label: "Premium requests", percent: 100, value: "100%", severity: "critical" },
+        { label: "Chat", percent: 0, value: "Unlimited", severity: "low" }] },
+    ] });
+    expect(r?.entries[0].status).toBe("ready");
+    expect(headlineOf(r!.entries)?.mark).toBe("copilot");
+    expect(headlineOf(r!.entries)?.percent).toBe(100);
   });
 });
 

@@ -73,7 +73,7 @@ export function buildIndex(sources: IndexSources): Entry[] {
       page: "appearance",
       section: "",
       title: "Global Agent Usage",
-      options: ["Bottom well", "Top bar", "Left", "Center", "Right", "Install", "Copy install prompt"],
+      options: ["Bottom well", "Top bar", "Left", "Center", "Right", "Compact (+N)", "All providers", "Install", "Copy install prompt"],
       desc: "Agent usage: plan limits and reset times for your coding agents, from ai-usagebar. Off by default.",
     },
     {

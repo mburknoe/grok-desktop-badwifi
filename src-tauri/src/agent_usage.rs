@@ -588,6 +588,25 @@ mod tests {
     }
 
     #[test]
+    fn keeps_an_exhausted_copilot_entry() {
+        // Shaped like ai-usagebar 1.59.0 for an account with no premium requests left.
+        let json = br#"{"schema_version":1,"entries":[
+          {"id":"copilot","display_name":"GitHub Copilot","plan":"GitHub Copilot individual","status":"ready","stale":false,"error":null,
+           "metrics":[{"label":"Premium requests","percent":100,"value":"100%","severity":"critical","reset_at":"2027-01-01T00:00:00Z"},
+                      {"label":"Chat","percent":0,"value":"Unlimited","severity":"low"}],
+           "sections":[{"type":"spacer"}]},
+          {"id":"copilot@work","display_name":"GitHub Copilot work","status":"error","error":"GitHub Copilot: no token","metrics":[]}]}"#;
+        let entries = parse_report(json).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].id, "copilot");
+        assert_eq!(entries[0].status, "ready");
+        assert_eq!(entries[0].metrics.len(), 2);
+        assert_eq!(entries[0].metrics[0].percent, Some(100.0));
+        assert_eq!(entries[0].metrics[1].value.as_deref(), Some("Unlimited"));
+        assert_eq!(entries[1].status, "error");
+    }
+
+    #[test]
     fn redacts_raw_errors_to_a_short_status() {
         let entries = parse_report(GOOD.as_bytes()).unwrap();
         assert_eq!(entries[1].error.as_deref(), Some("Not configured"));
