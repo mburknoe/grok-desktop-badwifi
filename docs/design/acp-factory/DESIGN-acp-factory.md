@@ -5,6 +5,12 @@ Mockups: `01-workspace-overview`, `02-area-view`, `03-devboard`, `04-flow-editor
 
 Direction: utilitarian. Factory's workstream UI, Postman's sidebar density, VS Code chrome. This overrides DESIGN.md's "generous negative space" for these surfaces. Tokens, type scale and rules come from the root `DESIGN.md` unchanged: canvas `#1E1D1D`, pane `#282726`, elevated `#191919`, ink `#E6E5E3`, ink-secondary, ink-tertiary, border `#383836`, border-strong `#5F5E59`, accent `#1084FE`, danger `#FF263C`, success `#00C972`, warn `#FF9800`; Inter UI, IBM Plex Mono for IDs and code; sentence case. No gradients, glows, heavy shadows or rounded islands. Corners are square, or 2px on badges, buttons and inputs.
 
+## Stack & architecture decisions
+
+Decided by Mike on Dec 18, 2026: stay on Tauri 2 + Svelte/TypeScript. The permanent grok.com WebView is removed by default. Any Grok Bot / grok.com surface is opt-in, off by default, and when enabled opens in an isolated WebView or the system browser, never resident in the main app window. Pure Rust UI or C++/Qt is deferred until measurement shows the remaining system WebView cost is still a problem. Details and constraints: [`ARCHITECTURE-acp-factory.md`](ARCHITECTURE-acp-factory.md).
+
+Design consequence: no mockup in this folder shows an embedded grok.com pane, and none needs one.
+
 ## Names
 
 | Term | Meaning |
