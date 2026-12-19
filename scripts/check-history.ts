@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { accountLinks, avatarSlot, composeSidebar, emptyHistory, mergeHistory, mergeInventory, listRequestWord, parseHistoryPayload, parseInventory, parsePinned, parseProbe, parseProjects, projectSlot } from "../src/lib/history/model.ts";
 import { emptyStore, type OrgStore } from "../src/lib/org/model.ts";
 import { parseSections } from "../src/lib/sidebarSections.ts";
-import { buildRows, defaultFlags, move, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
+import { buildRows, defaultFlags, move, CHATS_STEP, RECENT_LIMIT, SECTION_LIMIT, targetOf } from "../src/lib/sidebarNav.ts";
 
 const hostile = JSON.stringify({
   status: "ok",
@@ -277,10 +277,11 @@ const opened = buildRows(longModel, { ...defaultFlags(), chatsMore: true, botsMo
 assert.equal(opened.filter((row) => row.group === "history" && row.kind === "item").length, 10);
 assert.equal(opened.filter((row) => row.kind === "bot").length, 6);
 assert.equal(opened.filter((row) => row.kind === "project").length, 6);
-assert.equal(opened.find((row) => row.key === "chats:more")?.label, "Show less");
+// Show more reveals CHATS_STEP more chats; Show less is its own row right below.
+assert.equal(opened.find((row) => row.key === "chats:less")?.label, "Show less");
 const moreIndex = shortRows.findIndex((row) => row.key === "chats:more");
 const moved = move(longModel, { flags: defaultFlags(), index: moreIndex }, "right");
-assert.equal(moved.flags.chatsMore, true);
+assert.equal(moved.flags.chatsExtra, CHATS_STEP);
 
 // Bots, Projects and Chats collapse on their own.
 {
