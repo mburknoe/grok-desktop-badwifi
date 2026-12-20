@@ -476,7 +476,10 @@
   .pages button:hover { color: var(--ink); }
   .pages button[aria-current="page"] { background: var(--pane); color: var(--ink); font-weight: 525; }
   .pages button[aria-current="page"] :global(svg) { color: var(--ink); }
-  .pages button:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  /* #167: focus moves from script (Up/Down), which WebKitGTK does not mark :focus-visible. */
+  .pages button:focus, .pages button:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  /* While the pointer is on the list, only the hovered button shows the ring. */
+  .pages:hover button:focus:not(:hover) { box-shadow: none; }
 
   .count { font-size: 12px; line-height: 16px; color: var(--ink-tertiary); padding: 0 10px; }
   .count:not(:empty) { margin: -2px 0 6px; }
