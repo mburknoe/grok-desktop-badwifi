@@ -35,6 +35,7 @@
   import { initExtensions, pluginCommand, setCommandRunner } from "./lib/ext";
   import { initSchedules, toggleScheduledPause } from "./lib/scheduleRuntime";
   import { cancelChatFocus, claimChatFocus } from "./lib/chatFocus";
+  import { cancelFocusWhenReady, focusWhenReady } from "./lib/composerFocus";
   import { fromChatPane, initShortcuts, onDomKey, setShortcutHandler } from "./lib/shortcutStore";
   import { cycleTheme } from "./lib/theme";
   import { fetchAccountUsage } from "./lib/usage/account";
@@ -119,6 +120,10 @@
 
   // F-057: a turn that ends while Terminal is off screen is marked "done".
   $effect(() => setTerminalInView(view === "terminal"));
+  // #165: a composer focus still waiting must not land after leaving Terminal.
+  $effect(() => {
+    if (view !== "terminal") cancelFocusWhenReady();
+  });
 
   // F-043: handing text between Terminal and the grok.com chat. Each step starts
   // with the person; the app never presses Send in the chat.
@@ -194,7 +199,6 @@
     handoff = null;
     view = "terminal";
     openSession(id);
-    await focusUi();
     await focusComposer();
   }
 
@@ -386,9 +390,9 @@
   // F-037: #settings/<page> links.
   onMount(() => watchSettingsHash(openSettings));
 
-  function stepSession(dir: number) {
+  async function stepSession(dir: number) {
     if (sessions.length === 0) {
-      void newSession({ placeholder: true });
+      await newSession({ placeholder: true });
       return;
     }
     const current = sessions.findIndex((session) => session.id === activeId);
@@ -397,9 +401,15 @@
     if (next) openSession(next.id);
   }
 
-  async function focusComposer() {
+  /**
+   * #165: the active session's composer takes the keyboard. The UI webview gets native focus
+   * first (from the grok.com pane typing would go nowhere), and a composer that is not there
+   * or not enabled yet is focused once it is, unless the person clicks or moves on first.
+   */
+  async function focusComposer(): Promise<boolean> {
+    await focusUi();
     await tick();
-    document.getElementById("gd-terminal-composer")?.focus();
+    return focusWhenReady({ find: () => document.getElementById("gd-terminal-composer") });
   }
 
   async function activate(target: Target, focus: boolean) {
@@ -498,6 +508,9 @@
     }
     findOpen = true;
     await focusUi();
+    // #165: the bar focuses itself on mount; again once this webview has the keyboard.
+    await tick();
+    findBar?.focus();
   }
 
   async function setZoom(dir: -1 | 0 | 1) {
@@ -608,6 +621,7 @@
     }
     if (id === "view.terminal") {
       view = "terminal";
+      if (activeId) await focusComposer();
       return;
     }
     if (id === "view.settings") {
@@ -647,13 +661,16 @@
       return;
     }
     if (id === "terminal.new") {
+      handoff = null;
       view = "terminal";
       await newSession();
+      await focusComposer();
       return;
     }
     if (id === "terminal.next" || id === "terminal.prev") {
       view = "terminal";
-      stepSession(id === "terminal.next" ? 1 : -1);
+      await stepSession(id === "terminal.next" ? 1 : -1);
+      await focusComposer();
       return;
     }
     if (id === "terminal.focus") {
@@ -732,12 +749,12 @@
       onend={() => shown && void endSession(shown.id)}
       onanswer={(optionId) => shown && answerPermission(shown.id, optionId)}
       oncwd={(cwd) => shown && setCwd(shown.id, cwd)}
-      onnew={(agent, folder) => { void newSession({ agent, folder }); }}
+      onnew={(agent, folder) => { void newSession({ agent, folder }).then(() => focusComposer()); }}
       onhandoff={(agent) => { if (shown) void handToAgent(shown.id, agent); }}
       onagentsettings={() => { void activate({ type: "agent-settings" }, false); }}
       oninstall={(agent) => { void installAgent(agent, shown); }}
-      oncontinue={() => shown && void continueSession(shown.id)}
-      onresume={() => shown && openSession(shown.id)}
+      oncontinue={() => shown && void continueSession(shown.id).then(() => focusComposer())}
+      onresume={() => { if (shown) { openSession(shown.id); void focusComposer(); } }}
     />
   {/if}
 {/snippet}

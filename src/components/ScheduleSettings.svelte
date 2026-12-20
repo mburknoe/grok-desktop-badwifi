@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { describeWhen, formatResult, formatStamp, newScheduleId, type When } from "../lib/schedule";
   import {
     runScheduleNow,
@@ -26,6 +26,13 @@
   let hour = $state("09");
   let minute = $state("00");
   let days = $state<number[]>([1]);
+  let nameEl = $state<HTMLInputElement>();
+
+  /** #165: a form that opens puts the keyboard in its first box. */
+  async function focusName() {
+    await tick();
+    nameEl?.focus();
+  }
 
   const view = $derived.by(() => {
     rev;
@@ -61,11 +68,13 @@
     confirmId = null;
     editing = "new";
     resetForm();
+    void focusName();
   }
 
   function openEdit(item: ScheduleView) {
     confirmId = null;
     editing = item.id;
+    void focusName();
     name = item.name;
     prompt = item.prompt;
     cwd = item.cwd;
@@ -200,7 +209,7 @@
     >
       <label>
         <span>Name</span>
-        <input type="text" maxlength="60" autocomplete="off" spellcheck="false" bind:value={name} />
+        <input type="text" maxlength="60" autocomplete="off" spellcheck="false" bind:this={nameEl} bind:value={name} />
       </label>
       <label>
         <span>Prompt</span>

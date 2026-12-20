@@ -366,8 +366,11 @@ import { sameMap } from "../lib/sameMap";
     }
     const target = targetOf(row);
     if (!target) return;
-    onactivate(target, focus);
-    if (!focus) void focusCurrent();
+    // #165: opening or creating a Terminal session puts the keyboard in its composer.
+    // Chats keep focus in the sidebar (F-004/F-073), unless the caller asked otherwise.
+    const toComposer = focus || target.type === "session" || target.type === "new";
+    onactivate(target, toComposer);
+    if (!toComposer) void focusCurrent();
   }
 
   function command(id: string) {
