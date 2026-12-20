@@ -306,6 +306,10 @@ export function conflictLabel(id: string, chord: string, overrides: Record<strin
   const current = resolve(overrides).effective;
   const holder = allActions().find((other) => other.yields && other.id !== id && current[other.id] === parsed);
   if (holder) return `Already used by ${holder.label}.`;
+  // A chord saved for another action is always refused, whatever the id sort order.
+  const { saved } = resolve(overrides);
+  const custom = allActions().find((other) => other.id !== id && saved[other.id] === parsed);
+  if (custom) return `Already used by ${custom.label}.`;
   const next = { ...overrides };
   if (parsed === action.def) delete next[id];
   else next[id] = parsed;
