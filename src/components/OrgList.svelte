@@ -91,6 +91,8 @@ import { sameMap } from "../lib/sameMap";
   let folderText = $state("");
   let folderEl = $state<HTMLInputElement | null>(null);
   let namingFolder = $state(false);
+  // #166: the item whose menu started "New folder…"; it moves into the folder once named.
+  let newFolderItemId: string | null = null;
   let newFolderText = $state("");
   let newFolderEl = $state<HTMLInputElement | null>(null);
   let history = $state<HistoryView>(historySnapshot());
@@ -247,6 +249,7 @@ import { sameMap } from "../lib/sameMap";
     editingId = null;
     renamingFolderId = null;
     namingFolder = false;
+    newFolderItemId = null;
   }
 
   function itemById(id: string | undefined): OrgItem | null {
@@ -534,7 +537,8 @@ import { sameMap } from "../lib/sameMap";
     renameOrgFolder(id, folderText);
   }
 
-  async function startNewFolder() {
+  async function startNewFolder(itemId: string | null = null) {
+    newFolderItemId = itemId;
     menu = null;
     namingFolder = true;
     newFolderText = "";
@@ -545,9 +549,13 @@ import { sameMap } from "../lib/sameMap";
   function commitNewFolder() {
     if (!namingFolder) return;
     namingFolder = false;
+    const itemId = newFolderItemId;
+    newFolderItemId = null;
     const name = newFolderText.trim();
     if (!name) return;
-    addFolder(name, crypto.randomUUID());
+    const folderId = crypto.randomUUID();
+    addFolder(name, folderId);
+    if (itemId) moveItem(itemId, folderId);
   }
 
   function openPicker(anchor: Element) {
@@ -869,7 +877,7 @@ import { sameMap } from "../lib/sameMap";
           <Icon name="close" size={16} /><span class="t">No folder</span>
         </button>
       {/if}
-      <button type="button" class="mi" role="menuitem" data-stop onclick={startNewFolder}>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={() => void startNewFolder(menuItem.id)}>
         <Icon name="plus" size={16} /><span class="t">New folder…</span>
       </button>
       {#if menuItem.kind === "terminal" && talk.revocable.includes(menuItem.id)}
@@ -894,7 +902,7 @@ import { sameMap } from "../lib/sameMap";
       <div class="sep"></div>
       {@render colors(menuFolder.color, (color) => colorFolder(menuFolder.id, color))}
       <div class="sep"></div>
-      <button type="button" class="mi" role="menuitem" data-stop onclick={startNewFolder}>
+      <button type="button" class="mi" role="menuitem" data-stop onclick={() => void startNewFolder()}>
         <Icon name="plus" size={16} /><span class="t">New folder…</span>
       </button>
       <button type="button" class="mi danger" role="menuitem" data-stop onclick={() => { removeFolder(menuFolder.id); menu = null; }}>
