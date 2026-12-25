@@ -262,13 +262,21 @@ export async function tryRebind(id: string, chord: string): Promise<string | nul
   return null;
 }
 
-export async function resetAction(id: string): Promise<void> {
-  if (!rawOverrides[id]) return;
+/**
+ * Back to the default. Refused, with the message to show, when another action's
+ * saved shortcut holds that default: resolve() would silently drop it.
+ */
+export async function resetAction(id: string): Promise<string | null> {
+  const def = actionById(id)?.def;
+  const holder = def ? allActions().find((other) => other.id !== id && saved[other.id] === def) : undefined;
+  if (holder) return `Already used by ${holder.label}.`;
+  if (!rawOverrides[id]) return null;
   const next = { ...rawOverrides };
   delete next[id];
   rawOverrides = next;
   recompute();
   await persist();
+  return null;
 }
 
 export async function resetAll(): Promise<void> {

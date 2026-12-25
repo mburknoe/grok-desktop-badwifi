@@ -96,7 +96,7 @@
             type="button"
             class="text"
             disabled={isDefault(action.id, action.def)}
-            onclick={() => { message = ""; void resetAction(action.id).then(() => rev++); }}
+            onclick={() => { message = ""; void resetAction(action.id).then((err) => { message = err ?? ""; rev++; }); }}
           >Reset</button>
         </li>
       {/each}
