@@ -4,6 +4,7 @@ mod chat_load;
 mod chat_switch;
 mod chat_tools;
 mod chat_theme;
+mod cli;
 mod commands;
 mod ext;
 mod file_index;
@@ -24,7 +25,24 @@ mod terminal;
 mod usage;
 mod agent_usage;
 
+use std::io::Write;
 use tauri::{Manager, RunEvent};
+
+/// The config and assets built into the binary. Its version is the one the app
+/// reports, including the one CI stamps with `tauri build --config`.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// `--version` / `--help` (#182): prints the answer and returns the exit code, so
+/// no window opens and nothing in the profile is read or written.
+pub fn cli_info() -> Option<i32> {
+    let flag = cli::flag(std::env::args_os().nth(1))?;
+    let version = context().package_info().version.to_string();
+    // A closed pipe (`--help | head -1`) is not worth a panic.
+    let _ = writeln!(std::io::stdout(), "{}", cli::text(flag, &version));
+    Some(0)
+}
 
 /// `--mcp-shim <endpoint>`: relay MCP on stdio to the running app (F-042).
 /// Returns the exit code when the arguments asked for that, so no window opens.
@@ -166,7 +184,7 @@ pub fn run() {
             notify::start(app.handle());
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while running Grok Desktop")
         .run(|app, event| {
             if let RunEvent::WindowEvent { event: tauri::WindowEvent::Focused(focused), .. } = &event {
