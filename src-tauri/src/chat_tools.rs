@@ -33,7 +33,7 @@ pub fn clean_find(raw: &str) -> String {
     raw.chars().filter(|c| !c.is_control()).take(MAX_FIND).collect::<String>()
 }
 
-/// One find step. `window.find` only moves the selection, and WebKitGTK does
+/// One find step, skipping matches that are not visible. `window.find` only moves the selection, and WebKitGTK does
 /// not paint a selection in an unfocused webview (focus stays in the find bar,
 /// which is in the `ui` webview). So the match is also painted as a CSS custom
 /// highlight. The sheet makes `user-select: none` text selectable while find is
@@ -41,25 +41,29 @@ pub fn clean_find(raw: &str) -> String {
 /// subject to the page's style CSP.
 const FIND_STEP: &str = r#"(function(q,back,restart){try{
 var sel=window.getSelection&&window.getSelection();
-var marks=window.CSS&&CSS.highlights;
-if(marks)marks.delete("gd-find");
+gdFindPaint(null);
 if(!q){if(sel)sel.removeAllRanges();return "false";}
 if(restart&&sel)sel.removeAllRanges();
-try{if(!window.__gdFindSheet){var sheet=new CSSStyleSheet();sheet.replaceSync("*{-webkit-user-select:text!important;user-select:text!important}::highlight(gd-find){background-color:#ffd54a;color:#111}::selection{background-color:#ffd54a;color:#111}");document.adoptedStyleSheets=[].concat(Array.from(document.adoptedStyleSheets),sheet);window.__gdFindSheet=sheet;}}catch(e){}
-var hit=window.find(q,false,back,true,false,true,false);
-if(hit&&marks&&sel&&sel.rangeCount)marks.set("gd-find",new Highlight(sel.getRangeAt(0).cloneRange()));
+try{if(!window.__gdFindSheet){var sheet=new CSSStyleSheet();sheet.replaceSync("*{-webkit-user-select:text!important;user-select:text!important}::highlight(gd-find){background-color:#ffd54a;color:#111}::selection{background-color:#ffd54a;color:#111}button[data-gd-find]{background-color:#ffd54a!important;color:#111!important}");document.adoptedStyleSheets=[].concat(Array.from(document.adoptedStyleSheets),sheet);window.__gdFindSheet=sheet;}}catch(e){}
+var hit=gdFindStep(q,back,true);
+if(hit&&sel&&sel.rangeCount)gdFindPaint(sel.getRangeAt(0).cloneRange());
 return hit?"true":"false";}catch(e){return "false";}})"#;
+
+/// The visibility-checked `window.find` step, shared with Settings find.
+const FIND_VISIBLE: &str = include_str!("../../src/lib/findStep.js");
 
 /// Script for one find step. `restart` collapses the selection first so a
 /// changed query starts from the top of the page.
 pub fn find_script(text: &str, backwards: bool, restart: bool) -> String {
     let literal = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-    format!("{FIND_STEP}({literal},{backwards},{restart})")
+    let step = FIND_VISIBLE.replace("export function", "function");
+    format!("(function(){{{step}\nreturn {FIND_STEP}({literal},{backwards},{restart});}})()")
 }
 
 /// Drop the highlight, the selection and the find style sheet.
 pub const FIND_CLEAR: &str = r#"(function(){try{
 if(window.CSS&&CSS.highlights)CSS.highlights.delete("gd-find");
+document.querySelectorAll("[data-gd-find]").forEach(function(el){el.removeAttribute("data-gd-find");});
 var sel=window.getSelection&&window.getSelection();if(sel)sel.removeAllRanges();
 var sheet=window.__gdFindSheet;if(sheet){document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).filter(function(s){return s!==sheet;});delete window.__gdFindSheet;}
 }catch(e){}return "ok";})()"#;
@@ -254,6 +258,7 @@ mod tests {
     fn find_text_is_a_json_literal() {
         let script = find_script("a\"); alert(1); (\"", false, true);
         assert!(script.contains(r#"("a\"); alert(1); (\"",false,true)"#));
+        assert!(script.contains("function gdFindStep(") && !script.contains("export "));
         assert_eq!(clean_find("ab\u{0}\ncd"), "abcd");
         assert_eq!(clean_find(&"x".repeat(500)).len(), MAX_FIND);
     }

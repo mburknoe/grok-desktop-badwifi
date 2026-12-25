@@ -1,5 +1,6 @@
 // Zoom, find, and copy helpers for the chat shortcuts. Pure parts are exported for tests.
 import { invoke } from "@tauri-apps/api/core";
+import { gdFindPaint, gdFindStep } from "./findStep";
 
 const ZOOM_KEY = "grok-desktop.zoom";
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
@@ -61,17 +62,29 @@ export function clearChatFind(): void {
   void invoke("chat_find_clear").catch(() => {});
 }
 
+// The last match in the app document. The selection goes back to the find box
+// after each step, so the next one starts from here.
+let appMatch: Range | null = null;
+
+/** Drop the app document's match and its highlight. */
+export function clearAppFind(): void {
+  appMatch = null;
+  gdFindPaint(null);
+  window.getSelection()?.removeAllRanges();
+}
+
 /** Find in the app's own document (Terminal and Settings). */
 export function findInApp(text: string, backwards: boolean, restart: boolean): boolean {
+  const from = restart ? null : appMatch;
+  clearAppFind();
+  if (!text) return false;
   const sel = window.getSelection();
-  if (!text) {
-    sel?.removeAllRanges();
-    return false;
-  }
-  if (restart) sel?.removeAllRanges();
-  const find = (window as unknown as { find?: (...args: unknown[]) => boolean }).find;
+  if (from?.startContainer.isConnected) sel?.addRange(from);
   try {
-    return typeof find === "function" ? find.call(window, text, false, backwards, true, false, false, false) : false;
+    if (!gdFindStep(text, backwards, false) || !sel?.rangeCount) return false;
+    appMatch = sel.getRangeAt(0).cloneRange();
+    gdFindPaint(appMatch);
+    return true;
   } catch {
     return false;
   }

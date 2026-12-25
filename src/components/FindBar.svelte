@@ -2,7 +2,7 @@
   // Find in page (Ctrl+F). Sits above the pane, so the native grok.com view shrinks instead of covering it.
   import { onDestroy, onMount } from "svelte";
   import Icon from "./Icon.svelte";
-  import { clearChatFind, findInApp, findInChat } from "../lib/chatTools";
+  import { clearAppFind, clearChatFind, findInApp, findInChat } from "../lib/chatTools";
 
   let { target, onclose }: { target: "chat" | "app"; onclose: () => void } = $props();
 
@@ -13,10 +13,15 @@
 
   async function step(backwards: boolean, restart: boolean) {
     const query = text;
+    // Read before find in the app document moves the selection out of the box.
+    const caret = [input.selectionStart, input.selectionEnd] as const;
     const hit = target === "chat" ? await findInChat(query, backwards, restart) : findInApp(query, backwards, restart);
     if (query === text) missed = !!query && !hit;
-    // window.find moves focus in the app document; keep typing in the box.
-    if (target === "app") input?.focus();
+    // window.find takes the selection out of the box; put it back so typing still lands.
+    if (target === "app") {
+      input?.focus();
+      input?.setSelectionRange(...caret);
+    }
   }
 
   function onInput() {
@@ -44,7 +49,7 @@
   onDestroy(() => {
     if (timer) clearTimeout(timer);
     if (target === "chat") clearChatFind();
-    else window.getSelection()?.removeAllRanges();
+    else clearAppFind();
   });
 </script>
 

@@ -48,3 +48,8 @@ button { font: inherit; color: inherit; }
 /* Form controls do not inherit the family; component rules override this. */
 input, textarea, select { font-family: var(--font-ui); }
 :focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+/* Find in page (Ctrl+F): the match, painted while the selection stays in the find box. */
+::highlight(gd-find) { background-color: #ffd54a; color: #111; }
+button[data-gd-find] { background-color: #ffd54a !important; color: #111 !important; }
+/* A match in unselectable text, such as a button label, is not painted otherwise. */
+:root:has(#gd-find) * { -webkit-user-select: text !important; user-select: text !important; }
