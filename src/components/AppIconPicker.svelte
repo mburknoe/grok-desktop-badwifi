@@ -98,4 +98,9 @@
   @container settings (max-width: 759px) {
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  /* #183: WebKitGTK 2.52 tests the query above against the unzoomed width, so when
+     zoomed fit the columns (4 at most) to the room there is. 134px holds any label. */
+  :global(.zoomed[style*="zoom"]) .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(max(min(134px, 100%), calc((100% - 40px) / 4)), 1fr));
+  }
 </style>
