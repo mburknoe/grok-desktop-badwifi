@@ -33,19 +33,36 @@ pub fn clean_find(raw: &str) -> String {
     raw.chars().filter(|c| !c.is_control()).take(MAX_FIND).collect::<String>()
 }
 
+/// One find step. `window.find` only moves the selection, and WebKitGTK does
+/// not paint a selection in an unfocused webview (focus stays in the find bar,
+/// which is in the `ui` webview). So the match is also painted as a CSS custom
+/// highlight. The sheet makes `user-select: none` text selectable while find is
+/// open, or a match there has an empty range. A constructed sheet is not
+/// subject to the page's style CSP.
+const FIND_STEP: &str = r#"(function(q,back,restart){try{
+var sel=window.getSelection&&window.getSelection();
+var marks=window.CSS&&CSS.highlights;
+if(marks)marks.delete("gd-find");
+if(!q){if(sel)sel.removeAllRanges();return "false";}
+if(restart&&sel)sel.removeAllRanges();
+try{if(!window.__gdFindSheet){var sheet=new CSSStyleSheet();sheet.replaceSync("*{-webkit-user-select:text!important;user-select:text!important}::highlight(gd-find){background-color:#ffd54a;color:#111}::selection{background-color:#ffd54a;color:#111}");document.adoptedStyleSheets=[].concat(Array.from(document.adoptedStyleSheets),sheet);window.__gdFindSheet=sheet;}}catch(e){}
+var hit=window.find(q,false,back,true,false,true,false);
+if(hit&&marks&&sel&&sel.rangeCount)marks.set("gd-find",new Highlight(sel.getRangeAt(0).cloneRange()));
+return hit?"true":"false";}catch(e){return "false";}})"#;
+
 /// Script for one find step. `restart` collapses the selection first so a
 /// changed query starts from the top of the page.
 pub fn find_script(text: &str, backwards: bool, restart: bool) -> String {
     let literal = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-    format!(
-        r#"(function(q,back,restart){{try{{var sel=window.getSelection&&window.getSelection();if(!q){{if(sel)sel.removeAllRanges();return "false";}}if(restart&&sel){{sel.removeAllRanges();}}var hit=window.find(q,false,back,true,false,true,false);return hit?"true":"false";}}catch(e){{return "false";}}}})({literal},{back},{restart})"#,
-        back = backwards,
-        restart = restart,
-    )
+    format!("{FIND_STEP}({literal},{backwards},{restart})")
 }
 
-pub const FIND_CLEAR: &str =
-    r#"(function(){try{var sel=window.getSelection&&window.getSelection();if(sel)sel.removeAllRanges();}catch(e){}return "ok";})()"#;
+/// Drop the highlight, the selection and the find style sheet.
+pub const FIND_CLEAR: &str = r#"(function(){try{
+if(window.CSS&&CSS.highlights)CSS.highlights.delete("gd-find");
+var sel=window.getSelection&&window.getSelection();if(sel)sel.removeAllRanges();
+var sheet=window.__gdFindSheet;if(sheet){document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).filter(function(s){return s!==sheet;});delete window.__gdFindSheet;}
+}catch(e){}return "ok";})()"#;
 
 /// What to copy from the page.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
