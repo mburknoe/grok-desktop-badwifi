@@ -29,11 +29,11 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # F-052: the dev version counts from the release tags.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       # One version for every job of this run, e.g. 1.0.0-alpha.8-dev.230 (alpha.7 < it < alpha.8).
@@ -51,9 +51,9 @@ jobs:
     env:
       CARGO_BUILD_JOBS: "8"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -107,7 +107,7 @@ jobs:
       - name: Show artifact names
         run: ls -1 src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: grok-desktop-linux
           if-no-files-found: error
@@ -122,8 +122,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -157,7 +157,7 @@ jobs:
         run: |
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
           ./scripts/check-exe-icon.ps1 $setup.FullName src-tauri/target/release/grok-desktop.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: grok-desktop-windows
           if-no-files-found: error
@@ -184,11 +184,11 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           sparse-checkout: scripts/test-feed.mjs
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Check the feed
@@ -200,7 +200,7 @@ jobs:
           mkdir -p cur
           gh release download updates-test --pattern latest.json --dir cur 2>/dev/null || true
           if node scripts/test-feed.mjs newer "$VERSION" cur/latest.json; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: steps.gate.outputs.go == 'true'
         with:
           path: artifacts
