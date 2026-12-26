@@ -177,8 +177,21 @@ fn post(address: &str, path: &str, token: &str, body: &str) -> std::io::Result<V
     if !head.first.contains(" 200 ") {
         return if head.first.contains(" 202 ") { Ok(Vec::new()) } else { Err(std::io::Error::other(head.first)) };
     }
-    let mut rest = String::new();
-    reader.read_to_string(&mut rest)?;
+    // Windows can report the peer's close as a reset instead of end of file,
+    // even after the whole reply arrived.
+    let mut bytes = Vec::new();
+    if let Err(err) = reader.read_to_end(&mut bytes) {
+        use std::io::ErrorKind::{ConnectionAborted, ConnectionReset};
+        let reset = matches!(err.kind(), ConnectionReset | ConnectionAborted);
+        let complete = match head.get("content-length").and_then(|v| v.parse::<usize>().ok()) {
+            Some(len) => bytes.len() >= len,
+            None => !bytes.is_empty(),
+        };
+        if !(reset && complete) {
+            return Err(err);
+        }
+    }
+    let rest = String::from_utf8(bytes).map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
     Ok(if head.get("content-type") == Some("text/event-stream") {
         rest.lines().filter_map(|line| line.strip_prefix("data: ")).map(str::to_string).collect()
     } else {

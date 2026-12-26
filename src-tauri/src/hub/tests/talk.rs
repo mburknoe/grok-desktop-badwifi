@@ -700,8 +700,14 @@ fn loopback_http_and_the_stdio_shim_identify_the_caller_by_token() {
     let input = format!("{}\n{note}\n", json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/list" }));
     let out = Shared::default();
     super::super::http::shim(url.strip_prefix("http://").unwrap(), token, input.as_bytes(), out.clone()).unwrap();
-    let line: Value = serde_json::from_slice(&out.0.lock().unwrap()).unwrap();
-    assert_eq!((line["id"].clone(), line["result"]["tools"].as_array().unwrap().len()), (json!(7), 3));
+    let raw = String::from_utf8_lossy(&out.0.lock().unwrap()).into_owned();
+    let line: Value = raw
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find(|v| v["id"] == json!(7))
+        .unwrap_or_else(|| panic!("no shim reply with id 7: {raw}"));
+    let tools = line["result"]["tools"].as_array().unwrap_or_else(|| panic!("id 7 reply has no tools: {raw}"));
+    assert_eq!((line["id"].clone(), tools.len()), (json!(7), 3), "{raw}");
     assert!(super::super::http::shim("10.0.0.1:80/mcp/x", token, input.as_bytes(), out).is_err());
 
     // The token reaches neither the log nor the live stream, even if echoed.
