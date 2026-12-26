@@ -69,8 +69,29 @@ fn data_dir(app: &AppHandle) -> tauri::Result<std::path::PathBuf> {
     // across our webviews; Windows requires the same dir for webviews in one window.
     // One directory is what makes a grok.com sign-in survive an app restart.
     let dir = app.path().app_local_data_dir()?.join("webview");
-    std::fs::create_dir_all(&dir)?;
-    Ok(dir)
+    Ok(ensure_webview_dir(dir))
+}
+
+/// Create the dedicated webview store. A read-only profile directory that has no
+/// webview/ yet must not abort startup (#190): fall back to a writable
+/// temporary store and log a warning. Existing profile files are left untouched.
+fn ensure_webview_dir(dir: std::path::PathBuf) -> std::path::PathBuf {
+    match std::fs::create_dir_all(&dir) {
+        Ok(()) => dir,
+        Err(err) => {
+            let fallback = std::env::temp_dir()
+                .join(format!("grok-desktop-webview-{}", std::process::id()));
+            eprintln!(
+                "[webview] cannot create {} ({err}); using temporary store {}",
+                dir.display(),
+                fallback.display()
+            );
+            if let Err(e) = std::fs::create_dir_all(&fallback) {
+                eprintln!("[webview] cannot create temporary store {} ({e})", fallback.display());
+            }
+            fallback
+        }
+    }
 }
 
 fn open_external(app: &AppHandle, url: &Url) {
@@ -402,5 +423,38 @@ mod tests {
             600.0,
         );
         assert_eq!(b, Bounds { x: 0.0, y: 0.0, w: 1.0, h: 1.0 });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_only_profile_without_webview_falls_back_to_temp() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("gd-190-ro-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join("organization.json"), "{}").unwrap();
+        std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let got = ensure_webview_dir(base.join("webview"));
+        std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_ne!(got, base.join("webview"));
+        assert!(got.starts_with(std::env::temp_dir()));
+        assert!(got.is_dir());
+        assert!(!base.join("webview").exists());
+        assert_eq!(std::fs::read_to_string(base.join("organization.json")).unwrap(), "{}");
+        let _ = std::fs::remove_dir_all(&got);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn writable_profile_uses_its_own_webview_dir() {
+        let base = std::env::temp_dir().join(format!("gd-190-rw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let want = base.join("webview");
+        assert_eq!(ensure_webview_dir(want.clone()), want);
+        assert!(want.is_dir());
+        // Already present: reused as is.
+        assert_eq!(ensure_webview_dir(want.clone()), want);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
