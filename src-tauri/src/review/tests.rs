@@ -77,6 +77,8 @@ fn refuses_paths_outside_the_folder() {
     fs::write(dir.join("work/.git/config"), "keep").unwrap();
 
     let outside = secret.to_string_lossy().into_owned();
+    // mut is only used by the unix symlink cases below.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut paths = vec!["../secret.txt", "src/../../secret.txt", outside.as_str(), ".git/config", ".GIT/config", ".git./config", "", "."];
     #[cfg(unix)]
     {
