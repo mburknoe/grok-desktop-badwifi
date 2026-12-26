@@ -591,5 +591,6 @@ function clampPlain(value: string, max: number): string {
     if (code < 32 || code === 127) continue;
     out += ch;
   }
-  return out.trim().slice(0, max);
+  // Count code points, not UTF-16 units, so the cut never splits an emoji (#186).
+  return Array.from(out.trim()).slice(0, max).join("");
 }

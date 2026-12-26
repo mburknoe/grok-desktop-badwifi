@@ -235,8 +235,9 @@ function scheduleSave(): void {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     const body = serializeStore(store);
-    void invoke("org_store_save", { body }).catch(() => {
+    void invoke("org_store_save", { body }).catch((error) => {
       // Kept in memory. The next edit tries again.
+      console.warn("organization save failed", error);
     });
   }, 400);
 }
