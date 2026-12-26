@@ -168,7 +168,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let window = WindowBuilder::new(app, WINDOW)
         .title("Grok Desktop")
         .inner_size(1200.0, 800.0)
-        .min_inner_size(640.0, 420.0)
+        .min_inner_size(640.0, 520.0)
         .build()?;
     let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
 
