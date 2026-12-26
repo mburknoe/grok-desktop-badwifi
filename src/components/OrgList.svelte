@@ -910,6 +910,7 @@ import { sameMap } from "../lib/sameMap";
   {#if item}
     <div
       class="row hitrow"
+      class:infolder={row.group === "folder"}
       class:colored={!!item.color}
       class:open={menu?.id === item.id}
       style:--c={item.color ? labelVar(item.color) : undefined}
@@ -953,7 +954,7 @@ import { sameMap } from "../lib/sameMap";
         {#if item.kind === "terminal" && agentOf[item.id]}
           <AgentBadge id={agentOf[item.id]} name={agents.agents.find((agent) => agent.id === agentOf[item.id])?.name} />
         {/if}
-        <span class="title">{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
+        <span class="title" title={item.customTitle?.trim() || row.label || displayTitle(item)}>{item.customTitle?.trim() || row.label || displayTitle(item)}</span>
         {#if row.group === "pinned" || row.starred}<span class="pin" aria-label="Pinned"><Icon name="pin" size={14} /></span>{/if}
         {#if item.kind === "terminal" && row.section !== "terminal" && marks[item.id] !== "waiting"}<span class="kind">Terminal</span>{/if}
         {#if inChain.has(item.id)}<span class="pin link" role="img" aria-label="Talking with another session"><Icon name="link" size={14} /></span>{/if}
@@ -1394,6 +1395,9 @@ import { sameMap } from "../lib/sameMap";
     font-weight: 425;
   }
   .kind { flex: none; font-size: 12px; line-height: 16px; color: var(--ink-tertiary); }
+  /* #188: a folder row is indented, so its trailing labels give way before the title does. */
+  .row.infolder .title { flex: 1 1 auto; }
+  .row.infolder .kind { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row.on, .row:hover, .row:hover .folder-name, .add:hover { color: var(--ink); }
   .tree > .empty { margin: 0 0 8px 12px; }
   .folder-name {
