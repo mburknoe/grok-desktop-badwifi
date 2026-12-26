@@ -14,6 +14,7 @@ import {
   resolve,
   setPluginActions,
   textFieldDispatch,
+  zoomInAlias,
   type Action,
 } from "./shortcuts";
 import { sidebarHasFocus } from "./sidebarBridge";
@@ -156,7 +157,8 @@ export async function initShortcuts(): Promise<void> {
 
 function actionFor(chord: string): Action | undefined {
   if (!chord) return undefined;
-  return allActions().find((action) => effective[action.id] === chord);
+  const match = zoomInAlias(chord, effective);
+  return allActions().find((action) => effective[action.id] === match);
 }
 
 function sidebarChordRuns(action: Action, chord: string): boolean {

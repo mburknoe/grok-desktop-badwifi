@@ -347,6 +347,19 @@ export function chordFromKeyboard(event: {
   );
 }
 
+/**
+ * #189: Ctrl++ is typed as Ctrl+Shift+= on a US keyboard, and the numpad + can
+ * arrive the same way. While Zoom in is still Ctrl+=, that shifted chord zooms
+ * in too, unless another action holds Ctrl+Shift+=. Bindings and conflict
+ * checks are unchanged; this only widens what a key press matches.
+ */
+export function zoomInAlias(chord: string, effective: Record<string, string>): string {
+  if (chord !== "Ctrl+Shift+=") return chord;
+  if (effective["view.zoomIn"] !== "Ctrl+=") return chord;
+  if (Object.values(effective).includes(chord)) return chord;
+  return "Ctrl+=";
+}
+
 /** Chords the chat-webview hook may consume. Plain Enter is never included. */
 export function nativeCapture(effective: Record<string, string>): string[] {
   const out: string[] = [];
@@ -361,6 +374,7 @@ export function nativeCapture(effective: Record<string, string>): string[] {
     if (mods.some((mod) => mod === "Ctrl" || mod === "Alt" || mod === "Meta")) out.push(chord);
     else if (key === "Escape" || /^F([1-9]|1[0-2])$/.test(key)) out.push(chord);
   }
+  if (zoomInAlias("Ctrl+Shift+=", effective) === "Ctrl+=") out.push("Ctrl+Shift+=");
   return out;
 }
 
