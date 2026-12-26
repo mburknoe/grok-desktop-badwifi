@@ -12,6 +12,7 @@ import {
   emptyStore,
   forgetItem,
   isMarkedTerminal,
+  mergeStores,
   moveToFolder,
   noteChatVisit,
   parseStoreJson,
@@ -38,6 +39,10 @@ interface VisitPayload {
 
 const listeners = new Set<() => void>();
 let store: OrgStore = emptyStore();
+/** #191: the store as this window last loaded or wrote it. */
+let base: OrgStore = emptyStore();
+let saving = false;
+let saveAgain = false;
 let loaded = false;
 /** False when the file could not be read. It is then never written over. */
 let readable = false;
@@ -189,6 +194,7 @@ async function doInit(): Promise<void> {
   try {
     const raw = await invoke<string>("org_store_load");
     store = parseStoreJson(raw);
+    base = store;
     readable = true;
   } catch {
     store = emptyStore();
@@ -233,12 +239,55 @@ function notify(): void {
 function scheduleSave(): void {
   if (!readable) return;
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    const body = serializeStore(store);
-    void invoke("org_store_save", { body }).catch(() => {
+  saveTimer = window.setTimeout(() => void saveNow(), 400);
+}
+
+async function saveNow(): Promise<void> {
+  if (saving) {
+    saveAgain = true;
+    return;
+  }
+  saving = true;
+  try {
+    const ours = store;
+    const from = base;
+    let next = ours;
+    try {
+      // #191: another window may have saved since this one last read the file.
+      const raw = await invoke<string>("org_store_load");
+      if (typeof raw === "string" && raw.trim().startsWith("{")) {
+        next = mergeStores(from, ours, parseStoreJson(raw));
+      }
+    } catch {
+      // Could not re-read. Keep this window's copy in memory and try on the next edit.
+      return;
+    }
+    const body = serializeStore(next);
+    try {
+      await invoke("org_store_save", { body });
+    } catch {
       // Kept in memory. The next edit tries again.
-    });
-  }, 400);
+      return;
+    }
+    base = next;
+    if (store === ours) {
+      if (serializeStore(store) !== body) {
+        store = next;
+        notify();
+      }
+    } else {
+      // Edits made while the save was in flight are carried on top of what was written.
+      store = mergeStores(ours, store, next);
+      notify();
+      saveAgain = true;
+    }
+  } finally {
+    saving = false;
+    if (saveAgain) {
+      saveAgain = false;
+      scheduleSave();
+    }
+  }
 }
 
 function now(): string {

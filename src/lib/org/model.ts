@@ -593,3 +593,58 @@ function clampPlain(value: string, max: number): string {
   }
   return out.trim().slice(0, max);
 }
+
+/**
+ * #191: two app instances share organization.json but not memory. Before a save, the file is
+ * re-read and only this window's own changes (ours vs base, the copy it last loaded or wrote)
+ * are applied on top of what is on disk, so a change made in the other window is kept.
+ * When both windows changed the same field, this window's change wins.
+ */
+export function mergeStores(base: OrgStore, ours: OrgStore, disk: OrgStore): OrgStore {
+  return {
+    version: STORE_VERSION,
+    items: mergeRows(base.items, ours.items, disk.items, ITEM_KEYS),
+    folders: mergeRows(base.folders, ours.folders, disk.folders, FOLDER_KEYS),
+    dismissed: mergeIds(base.dismissed, ours.dismissed, disk.dismissed),
+    hiddenChats: mergeIds(base.hiddenChats ?? [], ours.hiddenChats ?? [], disk.hiddenChats ?? []),
+  };
+}
+
+const ITEM_KEYS = ["kind", "title", "customTitle", "url", "pinned", "color", "folderId", "lastOpened"] as const;
+const FOLDER_KEYS = ["name", "color", "collapsed"] as const;
+
+function mergeRows<T extends { id: string }>(base: T[], ours: T[], disk: T[], keys: readonly (keyof T)[]): T[] {
+  const baseBy = new Map(base.map((row) => [row.id, row]));
+  const oursBy = new Map(ours.map((row) => [row.id, row]));
+  const diskIds = new Set(disk.map((row) => row.id));
+  const out: T[] = [];
+  for (const row of disk) {
+    const was = baseBy.get(row.id);
+    const mine = oursBy.get(row.id);
+    if (was && !mine) continue; // this window removed it
+    if (!mine) {
+      out.push(row);
+      continue;
+    }
+    const merged = { ...row } as Record<string, unknown>;
+    for (const key of keys) {
+      const before = was ? (was as Record<string, unknown>)[key as string] : undefined;
+      const now = (mine as Record<string, unknown>)[key as string];
+      if (was && now === before) continue; // unchanged here: keep the disk value
+      if (now === undefined) delete merged[key as string];
+      else merged[key as string] = now;
+    }
+    out.push(merged as T);
+  }
+  // Rows this window added (or kept while the disk lost them only if it changed them).
+  const added = ours.filter((row) => !diskIds.has(row.id) && !baseBy.has(row.id));
+  return [...added, ...out].slice(0, Math.max(MAX_ITEMS, MAX_FOLDERS));
+}
+
+function mergeIds(base: string[], ours: string[], disk: string[]): string[] {
+  const was = new Set(base);
+  const mine = new Set(ours);
+  const out = disk.filter((id) => !(was.has(id) && !mine.has(id)));
+  for (const id of ours) if (!was.has(id) && !out.includes(id)) out.push(id);
+  return out.slice(0, MAX_DISMISSED);
+}
