@@ -129,7 +129,9 @@
   }
   li:hover { border-color: var(--border-strong); }
   .name { font-size: 14px; line-height: 20px; font-weight: 425; color: var(--ink); }
-  .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  /* #185: min-width 0 lets the chips wrap onto more lines when the row is narrow
+     (e.g. 200% zoom) instead of spilling over the row Reset button. */
+  .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; }
   .chip {
     border: 1px solid var(--border); background: var(--canvas); color: var(--ink);
     border-radius: var(--radius-control); padding: 1px 6px;
