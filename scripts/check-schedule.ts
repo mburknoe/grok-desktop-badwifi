@@ -60,4 +60,24 @@ assert.deepEqual(decide(daily, slot + 3600 * 1000, slot, true, false, utc), {
 assert.deepEqual(decide(daily, slot + 3600 * 1000, null, true, true, utc), { action: "off" });
 assert.deepEqual(decide(daily, slot + 3600 * 1000, null, false, false, utc), { action: "off" });
 
+// Intervals that don't divide a day restart at the next local midnight.
+const midnight15 = Date.UTC(2026, 0, 15);
+const midnight16 = Date.UTC(2026, 0, 16);
+const hour = 3600 * 1000;
+const every420: When = { kind: "every", minutes: 420 };
+assert.equal(nextRun(every420, midnight15 + 21 * hour, utc), midnight16);
+assert.equal(nextRun(every420, midnight16 - 1, utc), midnight16);
+assert.equal(nextRun(every420, midnight16, utc), midnight16 + 7 * hour);
+assert.deepEqual(decide(every420, midnight16, midnight15 + 21 * hour, true, false, utc), { action: "fire", slot: midnight16 });
+const every1000: When = { kind: "every", minutes: 1000 };
+assert.equal(nextRun(every1000, midnight15 + 17 * hour, utc), midnight16);
+
+// Across DST the next midnight is the local one: a 23 hour and a 25 hour day.
+const every1440: When = { kind: "every", minutes: 1440 };
+const springDay = Date.UTC(2026, 2, 8, 5);
+assert.equal(nextRun(every1440, springDay, us), Date.UTC(2026, 2, 9, 4));
+const fallDay = Date.UTC(2026, 10, 1, 4);
+assert.equal(nextRun(every1440, fallDay, us), fallDay + 24 * hour);
+assert.equal(nextRun(every1440, fallDay + 24 * hour, us), Date.UTC(2026, 10, 2, 5));
+
 console.log("check-schedule ok");

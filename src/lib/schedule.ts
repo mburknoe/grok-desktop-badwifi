@@ -151,7 +151,11 @@ function nextEvery(minutes: number, now: number, zone: Zone): number {
   const prev = previousEvery(minutes, now, zone);
   let next = prev + step;
   if (next <= now) next += step;
-  return next;
+  // The count restarts at the next local midnight, so that slot can come first.
+  const civil = zone.local(now);
+  const day = addDays(civil.year, civil.month, civil.day, 1);
+  const restart = zone.utc(day.year, day.month, day.day, 0, 0);
+  return restart > now ? Math.min(next, restart) : next;
 }
 
 export function previousSlot(when: When, now: number, zone: Zone): number {

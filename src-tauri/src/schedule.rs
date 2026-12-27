@@ -556,7 +556,15 @@ fn next_run<Z: Zone>(when: &When, now: i64, zone: &Z) -> i64 {
             if next <= now {
                 next += step;
             }
-            next
+            // The count restarts at the next local midnight, so that slot can come first.
+            let civil = zone.local(now);
+            let (year, month, day) = add_days(civil.year, civil.month, civil.day, 1);
+            let restart = zone.utc(year, month, day, 0, 0);
+            if restart > now {
+                next.min(restart)
+            } else {
+                next
+            }
         }
         When::Daily { hour, minute } => at_wall(*hour, *minute, None, now, zone, true),
         When::Weekly { weekdays, hour, minute } => at_wall(*hour, *minute, Some(weekdays), now, zone, true),
@@ -1381,6 +1389,31 @@ mod tests {
         assert_eq!(previous_slot(&fold, 1_793_511_900_000, &dst), 1_793_511_000_000);
         assert_ne!(previous_slot(&fold, 1_793_511_900_000, &dst), 1_793_514_600_000);
         assert_eq!(next_run(&fold, 1_793_511_000_000, &dst), 1_793_601_000_000);
+    }
+
+    #[test]
+    fn every_restarts_at_the_next_local_midnight() {
+        let zone = utc();
+        let hour = 3_600_000;
+        let midnight15 = 1_768_435_200_000;
+        let midnight16 = midnight15 + 24 * hour;
+        let every420 = When::Every { minutes: 420 };
+        assert_eq!(next_run(&every420, midnight15 + 21 * hour, &zone), midnight16);
+        assert_eq!(next_run(&every420, midnight16 - 1, &zone), midnight16);
+        assert_eq!(next_run(&every420, midnight16, &zone), midnight16 + 7 * hour);
+        let last = Some(midnight15 + 21 * hour);
+        assert!(matches!(decide(&every420, midnight16, last, true, false, &zone), Decision::Fire { slot } if slot == midnight16));
+        let every1000 = When::Every { minutes: 1000 };
+        assert_eq!(next_run(&every1000, midnight15 + 17 * hour, &zone), midnight16);
+
+        // Across DST the next midnight is the local one: a 23 hour and a 25 hour day.
+        let dst = us();
+        let every1440 = When::Every { minutes: 1440 };
+        let spring_day = 1_772_946_000_000; // 2026-03-08 00:00 local
+        assert_eq!(next_run(&every1440, spring_day, &dst), spring_day + 23 * hour);
+        let fall_day = 1_793_505_600_000; // 2026-11-01 00:00 local
+        assert_eq!(next_run(&every1440, fall_day, &dst), fall_day + 24 * hour);
+        assert_eq!(next_run(&every1440, fall_day + 24 * hour, &dst), fall_day + 25 * hour);
     }
 
     #[test]
