@@ -150,9 +150,40 @@
     session?.note;
     permission?.rpcId;
     asks.length;
-    void tick().then(() => {
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    void tick().then(toBottom);
+  });
+
+  // #200: a resize keeps the transcript at its end, but only if it was there.
+  let pinned = true;
+  let size = "";
+  const sizeOf = (el: HTMLElement) => `${el.clientWidth}x${el.clientHeight}`;
+  const atEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
+
+  function toBottom() {
+    if (!scroller) return;
+    scroller.scrollTop = scroller.scrollHeight;
+    pinned = true;
+  }
+
+  function onScroll() {
+    // A scroll that comes with a resize is the browser's reflow, not the person.
+    if (scroller && sizeOf(scroller) === size) pinned = atEnd(scroller);
+  }
+
+  $effect(() => {
+    const el = scroller;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    size = sizeOf(el);
+    const observer = new ResizeObserver(() => {
+      const resized = sizeOf(el) !== size;
+      size = sizeOf(el);
+      if (resized && pinned) el.scrollTop = el.scrollHeight;
+      pinned = atEnd(el);
     });
+    observer.observe(el);
+    // The content too: opening a Thinking block can leave the end behind without a scroll.
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
   });
 
   // F-060: what the session changed, per turn and in all.
@@ -276,7 +307,7 @@
         <button type="button" class="ghost close" onclick={onclosepane} aria-label="Close pane" title="Close pane"><Icon name="close" size={14} /></button>
       {/if}
     </header>
-    <div class="scroll" bind:this={scroller} id={focused ? "gd-terminal-transcript" : undefined} tabindex="-1">
+    <div class="scroll" bind:this={scroller} onscroll={onScroll} id={focused ? "gd-terminal-transcript" : undefined} tabindex="-1">
       <div class="col" class:empty>
         {#if empty}
           <span class="brand"><AppMark size={72} /></span>

@@ -68,6 +68,74 @@ describe("terminal thinking", () => {
   });
 });
 
+// #200: jsdom has no layout, so the test sets the sizes and reports the resizes.
+describe("terminal transcript on resize", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function mount() {
+    let resize = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    const { container } = render(TerminalView, props("a", blocks));
+    const el = container.querySelector(".scroll") as HTMLDivElement;
+    const box = { width: 900, height: 600, content: 2000, top: 0 };
+    Object.defineProperties(el, {
+      clientWidth: { get: () => box.width },
+      clientHeight: { get: () => box.height },
+      scrollHeight: { get: () => box.content },
+      scrollTop: {
+        get: () => box.top,
+        set: (top: number) => { box.top = Math.max(0, Math.min(top, box.content - box.height)); },
+      },
+    });
+    await new Promise((done) => setTimeout(done));
+    resize();
+    return { el, box, resize: () => resize() };
+  }
+
+  it("stays at the end when the height or width shrinks", async () => {
+    const { el, box, resize } = await mount();
+    el.scrollTop = box.content;
+    await fireEvent.scroll(el);
+    box.height = 450;
+    resize();
+    expect(box.top).toBe(1550);
+    // Narrower wraps the text; the browser may move the view itself and say so first.
+    box.width = 600;
+    box.content = 2600;
+    box.top = 1700;
+    await fireEvent.scroll(el);
+    resize();
+    expect(box.top).toBe(2150);
+  });
+
+  it("leaves someone who scrolled up where they are", async () => {
+    const { el, box, resize } = await mount();
+    el.scrollTop = 300;
+    await fireEvent.scroll(el);
+    box.height = 450;
+    resize();
+    box.width = 600;
+    box.content = 2600;
+    resize();
+    expect(box.top).toBe(300);
+  });
+
+  it("does not jump after the content grew below the view", async () => {
+    const { el, box, resize } = await mount();
+    el.scrollTop = box.content;
+    await fireEvent.scroll(el);
+    box.content = 2400; // a Thinking block opened
+    resize();
+    box.height = 450;
+    resize();
+    expect(box.top).toBe(1400);
+  });
+});
+
 describe("changed files", () => {
   const keys = { n: 0 };
   const edited = reduceUpdate(
