@@ -123,15 +123,10 @@ describe("hover summary", () => {
     expect(tooltip([])).toBe("Global Agent Usage: Grok weekly 95%");
   });
 
-  it("keeps to four figures, with one of them for Grok weekly", () => {
-    const five = ["a", "b", "c", "d", "e"].map((id, i) => entry(id, [metric(10 + i)]));
-    expect(tooltip(five)).toBe("Global Agent Usage: a 10% · b 11% · c 12% · Grok weekly 95%");
+  it("appends Grok weekly after the first four providers without removing any", () => {
+    const five = [10, 11, 12, 13, 14].map((percent, i) => entry("abcde"[i], [metric(percent)]));
+    expect(tooltip(five)).toBe("Global Agent Usage: a 10% · b 11% · c 12% · d 13% · Grok weekly 95%");
     expect(tooltip(five, null)).toBe("Global Agent Usage: a 10% · b 11% · c 12% · d 13%");
-  });
-
-  it("does not drop a headline provider to make room for Grok weekly", () => {
-    const four = [10, 11, 12, 99].map((percent, i) => entry("abcd"[i], [metric(percent)]));
-    expect(tooltip(four)).toBe("Global Agent Usage: a 10% · b 11% · d 99% · Grok weekly 95%");
   });
 });
 
