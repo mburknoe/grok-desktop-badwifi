@@ -2,6 +2,7 @@ import { cleanup, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { hideAgentTags } from "../lib/markdown";
 import Markdown from "./Markdown.svelte";
+import source from "./Markdown.svelte?raw";
 
 afterEach(cleanup);
 
@@ -20,6 +21,13 @@ describe("markdown", () => {
     expect(box.querySelector("pre code")?.textContent).toBe("Get-ComputerInfo <x>");
     expect(box.querySelectorAll("td")).toHaveLength(2);
     expect(box.textContent).not.toContain("**");
+  });
+
+  // jsdom does no layout, so this checks the two rules that keep a wide table readable.
+  it("keeps words in table cells whole and scrolls a wide table in its own box", () => {
+    expect(html("| Column0 |\n|---|\n| value-0 |").querySelector(".wide > table")).not.toBeNull();
+    expect(source).toMatch(/th, td \{ overflow-wrap: normal; \}/);
+    expect(source).toMatch(/\.wide \{ overflow: auto; \}/);
   });
 
   it("shows raw HTML as text and creates no elements from it", () => {

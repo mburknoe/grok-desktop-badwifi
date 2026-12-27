@@ -96,6 +96,8 @@
   .wide { overflow: auto; }
   table { border-collapse: collapse; }
   th, td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+  /* #196: "anywhere" shrinks a column to one character. Keep words whole; .wide scrolls. */
+  th, td { overflow-wrap: normal; }
   th { font-weight: 650; }
   .link { color: var(--accent); text-decoration: underline; }
   .href { color: var(--ink-tertiary); }
