@@ -14,6 +14,8 @@ export interface Command {
   /** Stable across openings: it is what "recently used" remembers. */
   id: string;
   title: string;
+  /** The name of the thing it opens. Typing all of it puts the command first in its group. */
+  name?: string;
   subtitle?: string;
   group: string;
   /** Key chips of the current binding. */
@@ -202,12 +204,13 @@ export function rankCommands(commands: readonly Command[], query: string, recent
     if (!hit) return [];
     const at = age.get(command.id);
     const bonus = at === undefined ? 0 : Math.max(1, 15 - at);
-    return [{ command, marks: hit.marks, score: hit.score + bonus, order }];
+    const exact = Number(sameName(command.name, wanted));
+    return [{ command, marks: hit.marks, exact, score: hit.score + bonus, order }];
   });
   for (const group of groupOrder(commands)) {
     const hits = scored
       .filter((item) => item.command.group === group)
-      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .sort((a, b) => b.exact - a.exact || b.score - a.score || a.order - b.order)
       .slice(0, QUERY_PER_GROUP)
       .map(({ command, marks }) => ({ command, marks }));
     if (hits.length) sections.push({ group, hits });
@@ -215,7 +218,8 @@ export function rankCommands(commands: readonly Command[], query: string, recent
   return chatFirstWhenExact(sections, wanted);
 }
 
-const sameTitle = (hit: Hit | undefined, wanted: string) => !!hit && fold(hit.command.title.trim()) === fold(wanted);
+const sameName = (name: string | undefined, wanted: string) => name !== undefined && fold(name.trim()) === fold(wanted);
+const sameTitle = (hit: Hit | undefined, wanted: string) => sameName(hit?.command.title, wanted);
 
 /**
  * Bots rank above Chats, predictably, except in one case: the query is exactly a chat's title and

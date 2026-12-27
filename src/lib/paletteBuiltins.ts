@@ -44,6 +44,7 @@ function sessionCommands(host: PaletteHost): Command[] {
       group: "Sessions",
       icon: "term",
       title: `Switch to “${target.name}”`,
+      name: target.name,
       subtitle: [agentName(target.agentId), state, target.id === activeId ? "current" : ""].filter(Boolean).join(" · "),
       textMatch: (query) => inTranscript(target.id, query),
       run: () => host.activate({ type: "session", id: target.id }, true),
