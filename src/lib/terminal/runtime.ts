@@ -47,6 +47,8 @@ const READONLY_LOAD = "Saved transcript is read-only. The agent could not resume
 const READONLY_UNSUPPORTED = "Saved transcript is read-only. This agent does not support session load.";
 /** Longest a change waits before it is written. Not reset by further changes. */
 const SAVE_MS = 500;
+/** #195: streamed text is shown at most this often, however fast the chunks arrive. */
+export const STREAM_MS = 50;
 
 let sessions: Session[] = [];
 let activeId: string | null = null;
@@ -64,6 +66,7 @@ let listenPromise: Promise<void> | null = null;
 /** Events that arrive while the log is being read, to apply on top of it. */
 let arriving: HubEvent[] | null = null;
 let saveTimer = 0;
+let streamTimer = 0;
 /** True once the saved file has been read. Nothing is written before that. */
 let loaded = false;
 let loading: Promise<void> | null = null;
@@ -87,8 +90,20 @@ function now(): string {
 }
 
 function emit(): void {
+  // Anything waiting from the stream goes out with this.
+  window.clearTimeout(streamTimer);
+  streamTimer = 0;
   for (const listener of listeners) listener();
   scheduleSave();
+}
+
+/**
+ * #195: telling the views costs a render of the whole transcript, so doing it for
+ * every chunk of a long reply freezes the window. The state is already up to date;
+ * only the telling waits.
+ */
+function emitSoon(): void {
+  streamTimer ||= window.setTimeout(emit, STREAM_MS);
 }
 
 export function watch(listener: () => void): () => void {
@@ -110,9 +125,9 @@ function get(id: string): Session | undefined {
   return sessions.find((session) => session.id === id);
 }
 
-function patch(id: string, partial: Partial<Session>): void {
+function patch(id: string, partial: Partial<Session>, tell = emit): void {
   sessions = sessions.map((session) => (session.id === id ? { ...session, ...partial, updatedAt: now() } : session));
-  emit();
+  tell();
 }
 
 /** Opening a session clears its "done" mark. Not an edit, so `updatedAt` stays. */
@@ -290,12 +305,18 @@ function onEvent(event: HubEvent): void {
   }
   // A turn that ends out of sight is "done" until the session is opened.
   if (stateChange && session.phase === "busy" && next.phase === "ready" && !(inView && (activeId === next.id || besideId === next.id))) next.unseen = true;
-  patch(next.id, next);
+  patch(next.id, next, isTextChunk(event) ? emitSoon : emit);
   // F-063: each session keeps its own; the bar follows the one in focus.
   if (applied.usage && next.id === activeId) publishUsage(next, applied.usage);
   // A new agent session, a prompt and a finished turn are worth keeping at once.
   const turn = stateChange && next.phase !== session.phase && (next.phase === "ready" || next.phase === "busy" || next.phase === "readonly");
   if (turn) void flushStore();
+}
+
+/** A piece of a message or a thought. Everything else is shown at once. */
+function isTextChunk(event: HubEvent): boolean {
+  const kind = (event.data?.update as { sessionUpdate?: unknown } | undefined)?.sessionUpdate;
+  return event.kind === "session.update" && typeof kind === "string" && kind.endsWith("_chunk");
 }
 
 /** The hub reports a state and a reason; the words for it are chosen here. */

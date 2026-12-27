@@ -707,3 +707,35 @@ describe("split panes", () => {
     expect(unseen()).toBe(true);
   });
 });
+
+// #195: a long reply arrives as hundreds of chunks, and each telling is a render.
+describe("streamed text", () => {
+  it("tells the views once for a burst of chunks, and at once for anything else", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    state(id, "busy");
+    const listener = vi.fn();
+    const stop = rt.watch(listener);
+    const lines = Array.from({ length: 300 }, (_, i) => `line ${i + 1}.\n\n`);
+    for (const line of lines) update(id, text("agent_message_chunk", line));
+    expect(listener).not.toHaveBeenCalled();
+    // The state itself does not wait.
+    expect(texts(rt).at(-1)).toContain("line 300.");
+    await new Promise((resolve) => setTimeout(resolve, rt.STREAM_MS + 20));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    update(id, text("agent_message_chunk", "the end"));
+    state(id, "ready", { stopReason: "end_turn" });
+    expect(listener).toHaveBeenCalledTimes(2);
+    // Nothing is left waiting to tell them again.
+    await new Promise((resolve) => setTimeout(resolve, rt.STREAM_MS + 20));
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+
+    const reply = "**Windows 11 Pro**" + lines.join("") + "the end";
+    expect(texts(rt).at(-1)).toBe(reply);
+    await rt.flushStore();
+    const again = await relaunch();
+    expect(texts(again).at(-1)).toBe(reply);
+  });
+});
