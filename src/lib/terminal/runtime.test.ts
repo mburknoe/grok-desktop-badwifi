@@ -415,6 +415,32 @@ describe("terminal runtime", () => {
     expect(note("ready", { stopReason: "end_turn" })).toBe("");
   });
 
+  it("keeps the sign-in note of a failed prompt across a session switch (#198)", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    // What the hub does when a prompt is refused for auth: the process stays.
+    state(id, "error", { reason: "auth" });
+    await rt.newSession();
+    rt.openSession(id);
+    await settle();
+    expect(called("session_open")).toEqual([]);
+    expect(active(rt)).toMatchObject({ phase: "error", note: "run `grok login` in a terminal" });
+    expect(texts(rt)).not.toContain("run `grok login` in a terminal");
+    expect(await rt.sendPrompt(id, "again")).toBe(true);
+    expect(active(rt)).toMatchObject({ phase: "ready", note: "" });
+  });
+
+  it("still retries a start that failed when its session is opened again", async () => {
+    const rt = await onePrompt();
+    const id = active(rt).id;
+    row(id).procId = null;
+    state(id, "error", { reason: "auth" });
+    await rt.newSession();
+    rt.openSession(id);
+    await settle();
+    expect(called("session_open")).toEqual([{ session: id, fresh: false }]);
+  });
+
   it("continues a read-only transcript below the saved one", async () => {
     const first = await onePrompt();
     const id = active(first).id;

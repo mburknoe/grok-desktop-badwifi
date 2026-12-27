@@ -451,7 +451,9 @@ export function openSession(id: string): void {
   else setTerminalUsage(null);
   emit();
   if (!session) return;
-  if (session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy")) return;
+  // "error" with a process is a prompt that needs a sign-in (#198). Opening again would
+  // clear that note; the next prompt restarts the agent. A failed start has no process.
+  if (session.procId && (session.phase === "starting" || session.phase === "ready" || session.phase === "busy" || session.phase === "error")) return;
   // Without an agent session to load, wait for a prompt before starting one.
   if (session.phase === "draft" || !session.acpSessionId) return;
   void command("session_open", { session: id, fresh: false });
