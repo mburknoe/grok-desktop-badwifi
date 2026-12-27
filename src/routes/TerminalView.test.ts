@@ -5,6 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => true) }));
 
 import { reduceUpdate, type Block } from "../lib/terminal/protocol";
 import type { Session } from "../lib/terminal/runtime";
+import { addFromChat, draftOf, setDraft } from "../lib/terminal/drafts.svelte";
 import TerminalView from "./TerminalView.svelte";
 
 afterEach(cleanup);
@@ -91,5 +92,66 @@ describe("changed files", () => {
     expect(panel.querySelector('[role="tab"]')?.textContent).toContain("Changes");
     await fireEvent.keyDown(panel, { key: "Escape" });
     expect(container.querySelector("aside.panel")).toBeNull();
+  });
+});
+
+describe("a send that is still pending", () => {
+  afterEach(() => {
+    setDraft("s", "");
+    setDraft("other", "");
+  });
+
+  /** Sends what is in session "s"'s composer and holds the answer back. */
+  async function pendingSend(text: string, fromChat = false) {
+    setDraft("s", text, fromChat);
+    let finish!: (ok: boolean) => void;
+    const onsend = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    const { container } = render(TerminalView, { ...props("s", []), onsend });
+    const box = container.querySelector("textarea") as HTMLTextAreaElement;
+    await fireEvent.keyDown(box, { key: "Enter" });
+    expect(onsend).toHaveBeenCalledTimes(1);
+    expect(draftOf("s").text).toBe("");
+    const settle = async (ok: boolean) => {
+      finish(ok);
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    return { box, settle };
+  }
+
+  it("keeps text added from Chat after the unsent prompt, labeled", async () => {
+    setDraft("other", "elsewhere");
+    const { box, settle } = await pendingSend("original\n");
+    addFromChat("s", "from page");
+    await settle(false);
+    expect(draftOf("s")).toEqual({ text: "original\n\nfrom page", fromChat: true });
+    expect(box.value).toBe("original\n\nfrom page");
+    expect(draftOf("other")).toEqual({ text: "elsewhere", fromChat: false });
+  });
+
+  it("keeps newly typed text after the unsent prompt", async () => {
+    const { box, settle } = await pendingSend("original");
+    await fireEvent.input(box, { target: { value: "typed since" } });
+    await settle(false);
+    expect(draftOf("s")).toEqual({ text: "original\n\ntyped since", fromChat: false });
+  });
+
+  it("stays labeled when only the unsent prompt came from Chat", async () => {
+    const { box, settle } = await pendingSend("from page", true);
+    await fireEvent.input(box, { target: { value: "typed since" } });
+    await settle(false);
+    expect(draftOf("s")).toEqual({ text: "from page\n\ntyped since", fromChat: true });
+  });
+
+  it("restores the prompt exactly when nothing was added", async () => {
+    const { settle } = await pendingSend("  original\n\n", true);
+    await settle(false);
+    expect(draftOf("s")).toEqual({ text: "  original\n\n", fromChat: true });
+  });
+
+  it("leaves a newer draft alone when the send succeeds", async () => {
+    const { settle } = await pendingSend("original");
+    addFromChat("s", "from page");
+    await settle(true);
+    expect(draftOf("s")).toEqual({ text: "from page", fromChat: true });
   });
 });

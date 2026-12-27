@@ -27,7 +27,7 @@
   import { GROK, agentName, agentsSnapshot, refreshAgents, signInHint, watchAgents } from "../lib/agents";
   import { CHAT_LABEL } from "../lib/handoff";
   import { hideAgentTags } from "../lib/markdown";
-  import { draftOf, setDraft } from "../lib/terminal/drafts.svelte";
+  import { draftOf, restoreDraft, setDraft } from "../lib/terminal/drafts.svelte";
   import type { Ask } from "../lib/terminal/messaging";
   import type { PermissionAsk, Session } from "../lib/terminal/runtime";
 
@@ -166,7 +166,7 @@
     const sent = draft;
     setDraft(id, "");
     const ok = await (sent.fromChat ? onsend(text, true) : onsend(text));
-    if (!ok) setDraft(id, sent.text, sent.fromChat);
+    if (!ok) restoreDraft(id, sent);
   }
 
   /** F-062: "/" commands and "@" files. It takes the list keys while it is open. */

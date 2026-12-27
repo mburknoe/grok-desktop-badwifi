@@ -21,6 +21,16 @@ export function setDraft(id: string, text: string, fromChat = draftOf(id).fromCh
 
 /** After anything already there, with a blank line between. */
 export function addFromChat(id: string, text: string): void {
-  const before = draftOf(id).text;
-  setDraft(id, before.trim() ? `${before.replace(/\n+$/, "")}\n\n${text}` : text, true);
+  setDraft(id, joined(draftOf(id).text, text), true);
+}
+
+/** Puts back what was not sent, ahead of anything added while it was pending. */
+export function restoreDraft(id: string, unsent: Draft): void {
+  const newer = draftOf(id);
+  const text = newer.text.trim() ? joined(unsent.text, newer.text) : unsent.text;
+  setDraft(id, text, unsent.fromChat || newer.fromChat);
+}
+
+function joined(before: string, after: string): string {
+  return before.trim() ? `${before.replace(/\n+$/, "")}\n\n${after}` : after;
 }
