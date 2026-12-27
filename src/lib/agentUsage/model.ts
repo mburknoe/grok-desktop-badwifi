@@ -252,15 +252,20 @@ export function showText(h: Headline): string {
   return h.percent !== null ? `${Math.round(h.percent)}%` : (h.value ?? "");
 }
 
-/** The plain-text hover summary. */
-export function summary(entries: readonly Entry[], headline: Headline | null): string {
+/** The plain-text hover summary: at most four figures. */
+export function summary(entries: readonly Entry[], headline: Headline | null, grok: GrokWeekly | null = null): string {
   if (!headline) return "Global Agent Usage: no usage yet";
-  const parts = readyEntries(entries)
-    .slice(0, 4)
+  const ready = readyEntries(entries);
+  const weekly = grok && !ready.some((entry) => entry.id.toLowerCase() === "supergrok") ? grok : null;
+  const shown = ready.slice(0, 4);
+  // Grok weekly takes one of the four places, but never the headline provider's.
+  if (weekly && shown.length === 4) shown.splice(shown[3].display_name === headline.name ? 2 : 3, 1);
+  const parts = shown
     .map((entry) => {
       const metric = [...entry.metrics].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1))[0];
       return `${entry.display_name} ${metric.percent !== null ? `${Math.round(metric.percent)}%` : (metric.value ?? "")}`.trim();
     });
+  if (weekly) parts.push(`Grok weekly ${Math.round(weekly.percent)}%`);
   if (parts.length === 0) parts.push(`${headline.name} ${showText(headline)}`.trim());
   return `Global Agent Usage: ${parts.join(" · ")}`;
 }

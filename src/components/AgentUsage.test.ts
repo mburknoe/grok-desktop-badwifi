@@ -134,6 +134,21 @@ describe("Readout display modes", () => {
   });
 });
 
+describe("Readout tooltip", () => {
+  it("names the Grok weekly figure the compact readout shows", async () => {
+    invoke.mockImplementation(async (cmd: string) =>
+      cmd === "agent_usage"
+        ? { state: "ready", version: "1.59.0", fetched_at_ms: 0, error: null, entries: [{ id: "claude", display_name: "Claude", status: "ready", metrics: [{ label: "5h", percent: 20 }] }] }
+        : { state: "ok", used: 95, limit: 100, remaining: 5, resetAt: null },
+    );
+    const { container } = render(StatusLine, { agent: { align: "left" } });
+    await vi.waitFor(() => {
+      expect(container.querySelector("button.readout .fig")?.textContent).toBe("95%");
+      expect(container.querySelector("button.readout")?.getAttribute("title")).toBe("Global Agent Usage: Claude 20% · Grok weekly 95%");
+    });
+  });
+});
+
 describe("Bottom well", () => {
   it("stays empty when off, and always renders when on", async () => {
     const off = render(StatusLine, { agent: null });

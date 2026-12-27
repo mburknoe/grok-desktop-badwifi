@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildIndex, search } from "../settings/search";
 import { ACTIONS } from "../shortcuts";
-import { countdown, detectOs, figureText, headlineOf, installPrompt, levelOf, normalizeReport, providerFigures, type Entry } from "./model";
+import { countdown, detectOs, figureText, headlineOf, installPrompt, levelOf, normalizeReport, providerFigures, summary, type Entry } from "./model";
 import { commitAgentUsagePrefs, loadAgentUsagePrefs } from "./prefs";
 
 const entry = (id: string, metrics: Entry["metrics"], extra: Partial<Entry> = {}): Entry => ({
@@ -105,6 +105,33 @@ describe("all providers", () => {
 
   it("shows a balance when a provider has no percent", () => {
     expect(figureText(providerFigures([entry("openrouter", [metric(null, null, "$12.40")])])[0])).toBe("$12.40");
+  });
+});
+
+describe("hover summary", () => {
+  const grok = { percent: 95, resetAt: null };
+  const tooltip = (entries: Entry[], g: typeof grok | null = grok) => summary(entries, headlineOf(entries, [], g), g);
+
+  it("includes the Grok weekly figure beside other providers, headline or not", () => {
+    expect(tooltip([entry("Claude", [metric(20)])])).toBe("Global Agent Usage: Claude 20% · Grok weekly 95%");
+    expect(tooltip([entry("Claude", [metric(99)])])).toBe("Global Agent Usage: Claude 99% · Grok weekly 95%");
+  });
+
+  it("does not repeat Grok when SuperGrok is reported, and omits it with no figure", () => {
+    expect(tooltip([entry("supergrok", [metric(52)], { display_name: "SuperGrok" })])).toBe("Global Agent Usage: SuperGrok 52%");
+    expect(tooltip([entry("Claude", [metric(20)])], null)).toBe("Global Agent Usage: Claude 20%");
+    expect(tooltip([])).toBe("Global Agent Usage: Grok weekly 95%");
+  });
+
+  it("keeps to four figures, with one of them for Grok weekly", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id, i) => entry(id, [metric(10 + i)]));
+    expect(tooltip(five)).toBe("Global Agent Usage: a 10% · b 11% · c 12% · Grok weekly 95%");
+    expect(tooltip(five, null)).toBe("Global Agent Usage: a 10% · b 11% · c 12% · d 13%");
+  });
+
+  it("does not drop a headline provider to make room for Grok weekly", () => {
+    const four = [10, 11, 12, 99].map((percent, i) => entry("abcd"[i], [metric(percent)]));
+    expect(tooltip(four)).toBe("Global Agent Usage: a 10% · b 11% · d 99% · Grok weekly 95%");
   });
 });
 

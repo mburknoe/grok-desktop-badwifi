@@ -50,7 +50,7 @@
   const entries = $derived(usage.report?.entries ?? []);
   const headline = $derived(headlineOf(entries, sessions, grok));
   const left = $derived(headline && headline.level === "critical" ? countdown(headline.resetAt, now) : null);
-  const title = $derived(summary(entries, headline));
+  const title = $derived(summary(entries, headline, grok));
   // "All providers": one icon + percent per provider. Empty in the ACP-only fallback, which stays compact.
   const figures = $derived(display === "all" ? providerFigures(entries, grok) : []);
   const top = $derived(figures.find((figure) => figure.headline) ?? null);
