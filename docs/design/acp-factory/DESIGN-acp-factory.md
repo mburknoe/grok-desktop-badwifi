@@ -9,6 +9,8 @@ Direction: utilitarian. Factory's workstream UI, Postman's sidebar density, VS C
 
 Decided by Mike on Dec 18, 2026: stay on Tauri 2 + Svelte/TypeScript. The permanent grok.com WebView is removed by default. Any Grok Bot / grok.com surface is opt-in, off by default, and when enabled opens in an isolated WebView or the system browser, never resident in the main app window. Pure Rust UI or C++/Qt is deferred until measurement shows the remaining system WebView cost is still a problem. Details and constraints: [`ARCHITECTURE-acp-factory.md`](ARCHITECTURE-acp-factory.md).
 
+Decided by Mike on Dec 27, 2026: the ACP hub is the main way to run and orchestrate agents. A full internal multi-provider harness is out of scope for the core. Any API-based path (for example, a thin Grok API harness) remains optional and secondary.
+
 Design consequence: no mockup in this folder shows an embedded grok.com pane, and none needs one.
 
 ## Names
@@ -47,7 +49,7 @@ Main pane by context:
 | Component | Spec |
 |---|---|
 | Sidebar row | 32px, 13px text, twisty, optional icon or status dot, meta on the right (count, provider badge, status dot). Hover `rgba(230,229,227,.05)`, selected `rgba(230,229,227,.09)`. |
-| Status mark | 7px dot: accent ring = working, warn = waiting on you, hollow = idle, danger = error. Square outline accent = in review, hollow circle = to do, success check = done. |
+| Status mark | Default view, 7px dot: accent ring = working, warn = waiting on you, hollow = idle, danger = error. Square outline accent = in review, hollow circle = to do, success check = done. |
 | Badge | 16px high, 1px border, 11px, 2px radius. Agents, PR count, file or mockup count. Warn outline = question, plan or config required. Accent outline = human gate or Review. |
 | Provider badge | Same as badge, provider name in `ink-secondary`. |
 | Tabs | 12px text, `ink-secondary`; active `ink` with 1px ink underline. Used in sidebar, right pane header and panel tabs. |
@@ -66,6 +68,16 @@ Main pane by context:
 | Status bar | 24px, 12px, segments divided by 1px borders. |
 | Buttons | 24px, 1px border, 12px. Primary = ink fill with canvas text. Destructive text in danger. |
 
+## Armada visual mode
+
+Decided by Mike on Dec 27, 2026. The optional gamified mode is called **"Armada mode"** or **"Fleet mode"** (not "NSFW mode"). It is **opt-in and off by default**; the default view uses plain icons and spinners.
+
+- Tasks use low-poly ships as icons: small, medium or large according to model tier.
+- Ships use light animations only while a task is actively running. Idle ships stay static.
+- A keybind or setting toggles back to plain icons and spinners.
+- A hard limit caps the number of simultaneously animated ships. The numeric limit is not yet decided.
+- When the mode is off, no heavy 3D canvas may keep running.
+
 ## States
 
 - **Agent:** working, waiting on you, idle, error.
@@ -83,7 +95,7 @@ Main pane by context:
 - 1px borders only. Separate zones with borders, not shadows or background tints beyond `canvas` / `pane`.
 - Accent only for active states, links, selection marks and focus. Status colors only for status.
 - Counts and IDs in 11–12px mono or hint text.
-- No decorative icons; outline icons, 1.5px stroke, monochrome.
+- No decorative icons; outline icons, 1.5px stroke, monochrome. The opt-in [Armada visual mode](#armada-visual-mode) is the exception for task icons.
 
 ## Keyboard notes
 
