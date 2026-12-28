@@ -33,6 +33,14 @@ assert.deepEqual(BUILTINS.map((theme) => theme.id), IDS);
 // Every built-in with a palette has one block in tokens.css, with every color token and a matching scheme.
 const css = readFileSync(new URL("../src/lib/tokens.css", import.meta.url), "utf8");
 const colorNames = TOKENS.filter((token) => token.kind === "color").map((token) => token.name);
+const USAGE_BLUES = {
+  "--usage-build": "#1084fe",
+  "--usage-chat": "rgba(16, 132, 254, 0.7)",
+  "--usage-imagine": "rgba(16, 132, 254, 0.45)",
+  "--usage-app": "rgba(16, 132, 254, 0.25)",
+  "--usage-other": "rgba(16, 132, 254, 0.35)",
+  "--usage-total": "#1084fe",
+};
 for (const { id, scheme } of BUILTINS) {
   assert.equal(schemeOf(id), scheme ?? "dark", id);
   if (id === "system") continue;
@@ -42,6 +50,10 @@ for (const { id, scheme } of BUILTINS) {
   const set = [...block.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)];
   assert.deepEqual(set.map((m) => m[1]), colorNames, id);
   for (const [, name, value] of set) assert.ok(validColor(value), `${id} ${name}`);
+  // Usage bar: every theme shares grok.com's blue steps. Grok Bot is the exception.
+  const value = Object.fromEntries(set.map((m) => [m[1], m[2]]));
+  for (const [name, expected] of Object.entries(USAGE_BLUES)) assert.equal(value[name], expected, `${id} ${name}`);
+  assert.ok(!value["--usage-bot"].includes("16, 132, 254") && value["--usage-bot"] !== "#1084fe", `${id} --usage-bot`);
   const result = validateTheme({ id, name: "Nope", base: "dark", tokens: {} });
   assert.equal(result.ok ? "" : result.reason, "built-in id");
 }
