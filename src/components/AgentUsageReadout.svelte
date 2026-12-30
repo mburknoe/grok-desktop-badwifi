@@ -32,7 +32,10 @@
   let display = $state(loadAgentUsagePrefs().display);
 
   function readSessions() {
-    const all = snapshot().sessions;
+    // Saved usage stays with a session after it stops; only running sessions are live.
+    const all = snapshot().sessions.filter(
+      (session) => session.phase === "starting" || session.phase === "ready" || session.phase === "busy",
+    );
     return sessionsWithUsage(all, (id) => {
       const found = all.find((session) => session.id === id);
       return found ? sessionName(found) : "";
