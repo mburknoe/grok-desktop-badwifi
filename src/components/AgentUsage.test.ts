@@ -78,10 +78,29 @@ describe("Popover", () => {
     expect(screen.getByText("Max")).toBeTruthy();
     expect(screen.getByText("stale")).toBeTruthy();
     expect(screen.getByText("42%")).toBeTruthy();
-    expect(screen.getByText("Not configured")).toBeTruthy();
     expect(screen.getByText("Grok weekly")).toBeTruthy();
     expect(screen.getByText("Fix tests")).toBeTruthy();
     expect(screen.getByText(/Source: ai-usagebar 1.60.0/)).toBeTruthy();
+  });
+
+  it("hides providers that are not configured and keeps real errors", () => {
+    const failed = (id: string, display_name: string, error: string) =>
+      ({ id, display_name, plan: null, status: "error" as const, stale: false, error, metrics: [] });
+    const entries = [...ready.report!.entries, failed("supergrok", "SuperGrok", "Not configured"), failed("openai", "Codex", "Sign-in needed"), failed("copilot", "GitHub Copilot", "Unavailable")];
+    render(AgentUsagePopover, { usage: { ...ready, report: { ...ready.report!, entries } }, now: Date.now(), sessions: [] });
+    for (const name of ["Z.AI", "SuperGrok", "Not configured"]) expect(screen.queryByText(name)).toBeNull();
+    for (const text of ["Codex", "Sign-in needed", "GitHub Copilot", "Unavailable", "Grok weekly"]) expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it.each([
+    ["server", /grok\.com's usage service returned an error/],
+    ["bad-response", /without a usage figure/],
+    ["no-login", /Run grok login in a terminal/],
+  ] as const)("says what a missing Grok weekly figure means (%s)", (reason, words) => {
+    const account = { state: "unavailable" as const, used: null, limit: null, remaining: null, resetAt: null, reason };
+    render(AgentUsagePopover, { usage: { ...ready, account }, now: Date.now(), sessions: [] });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText("Usage unavailable")).toBeNull();
   });
 
   it("does not repeat Grok when ai-usagebar reports supergrok", () => {

@@ -33,12 +33,19 @@ export function usageMissText(usage: Pick<AccountUsage, "state" | "reason">): { 
     case "offline":
       return { short: "Usage offline", long: "Couldn't reach grok.com for usage. It retries on its own, or refresh." };
     case "server":
+      return {
+        short: "grok.com usage error",
+        long: "grok.com's usage service returned an error. Nothing to set up on this computer; it retries on its own, or refresh.",
+      };
     case "bad-response":
-      return { short: "Usage unavailable", long: "grok.com didn't return usage right now. It retries on its own, or refresh." };
+      return {
+        short: "Unreadable usage reply",
+        long: "grok.com answered without a usage figure this version can read. Refresh, or update Grok Desktop if it stays.",
+      };
   }
   return usage.state === "not signed in"
     ? { short: "Run grok login for usage", long: "Usage comes from the grok CLI. Run grok login in a terminal, then refresh." }
-    : { short: "Usage unavailable", long: "Usage unavailable right now. It retries on its own, or refresh." };
+    : { short: "Couldn't read Grok usage", long: "Couldn't read Grok usage on this computer. Refresh, or run grok login again." };
 }
 
 export interface ProductShare {

@@ -12,6 +12,8 @@
 
   const report = $derived(usage.report);
   const entries = $derived(report?.entries ?? []);
+  // Providers the user never set up are left out. Real errors stay.
+  const shown = $derived(entries.filter((entry) => !(entry.status === "error" && entry.error === "Not configured")));
   const installed = $derived(report !== null && report.state !== "missing");
   // The Grok weekly figure stays, unless ai-usagebar already reported SuperGrok.
   const hasSuperGrok = $derived(entries.some((entry) => entry.status === "ready" && entry.id.toLowerCase() === "supergrok"));
@@ -31,7 +33,7 @@
   </header>
 
   {#if installed}
-    {#each entries as entry (entry.id)}
+    {#each shown as entry (entry.id)}
       <section>
         <div class="head">
           <AgentUsageMark mark={markId(entry.id)} />
@@ -72,7 +74,7 @@
           </div>
         {:else}<p class="quiet">{formatAccount(account)}</p>{/if}
       {:else}
-        <p class="quiet">{account ? usageMissText(account).short : "Checking…"}</p>
+        <p class="quiet">{account ? usageMissText(account).long : "Checking…"}</p>
       {/if}
     </section>
   {/if}

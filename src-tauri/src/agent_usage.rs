@@ -128,12 +128,22 @@ fn clean_reset(value: Option<&Value>) -> Option<String> {
 }
 
 /// Replace the CLI's error text with a fixed short status, so a local file
-/// path or a raw message never reaches the UI.
+/// path or a raw message never reaches the UI. The UI hides "Not configured",
+/// so it means only "never set up": no key, or no login file at all.
 pub fn short_status(raw: &str) -> &'static str {
     let lower = raw.to_lowercase();
-    let hints = ["credential", "api key", "api_key", "apikey", "not found", "no such file", "not configured", "missing", "token", "login"];
-    if hints.iter().any(|hint| lower.contains(hint)) {
+    let has = |hints: &[&str]| hints.iter().any(|hint| lower.contains(hint));
+    // A server, network or format failure is a real error whatever its body says.
+    if lower.starts_with("http ") {
+        return if has(&["http 401", "http 403"]) { "Sign-in needed" } else { "Unavailable" };
+    }
+    if lower.starts_with("network ") || lower.starts_with("schema ") {
+        return "Unavailable";
+    }
+    if has(&["no api key", "not configured", "no such file", "file not found", "(os error 2)", "(os error 3)"]) {
         "Not configured"
+    } else if has(&["credential", "token", "login", "log in", "sign in", "signed in", "authentication", "api key", "api_key", "apikey"]) {
+        "Sign-in needed"
     } else {
         "Unavailable"
     }
@@ -604,6 +614,30 @@ mod tests {
         assert_eq!(entries[0].metrics[0].percent, Some(100.0));
         assert_eq!(entries[0].metrics[1].value.as_deref(), Some("Unlimited"));
         assert_eq!(entries[1].status, "error");
+    }
+
+    /// #375: the UI hides "Not configured", so only a never-set-up provider may get it.
+    #[test]
+    fn only_a_never_set_up_provider_is_not_configured() {
+        for raw in [
+            "credentials error: Zai: no API key. Either set an API key or set `api_key` under [zai]",
+            "io error at C:\\Users\\me\\.codex\\auth.json: The system cannot find the path specified. (os error 3)",
+            "io error at /home/me/.codex/auth.json: No such file or directory (os error 2)",
+        ] {
+            assert_eq!(short_status(raw), "Not configured", "{raw}");
+        }
+        for raw in [
+            "credentials error: token refresh failed; run `claude` to re-auth",
+            "credentials error: GitHub Copilot: GitHub CLI is not logged in. Run `gh auth login --web`",
+            "credentials error: GitHub Copilot: GitHub CLI (`gh`) is not installed. Install it, then run `gh auth login --web`",
+            "credentials error: Grok Build login expired; run `grok login`",
+            "HTTP 401: authentication rejected",
+        ] {
+            assert_eq!(short_status(raw), "Sign-in needed", "{raw}");
+        }
+        for raw in ["HTTP 404: not found", "HTTP 503: service unavailable", "schema mismatch: missing field"] {
+            assert_eq!(short_status(raw), "Unavailable", "{raw}");
+        }
     }
 
     #[test]

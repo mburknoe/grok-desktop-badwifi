@@ -492,7 +492,18 @@ pub fn parse_billing_body(body: &str) -> AccountUsage {
         return unavailable();
     };
     let reset = reset_from(config);
-    if let Some(pct) = config.get("creditUsagePercent").and_then(loose_f64) {
+    // Proto JSON omits a zero percentage, as right after the weekly rollover. A
+    // typed period makes that unambiguous (the grok CLI shows 0% too).
+    let typed_period = config
+        .get("currentPeriod")
+        .and_then(|p| p.get("type"))
+        .and_then(Value::as_str)
+        .is_some_and(|kind| kind.ends_with("_WEEKLY") || kind.ends_with("_MONTHLY"));
+    let percent = match config.get("creditUsagePercent") {
+        None if typed_period => Some(0.0),
+        raw => raw.and_then(loose_f64),
+    };
+    if let Some(pct) = percent {
         if !(0.0..=100.0).contains(&pct) {
             return unavailable();
         }
@@ -943,6 +954,21 @@ mod tests {
         assert_eq!(parse_billing_body("not json").state, "unavailable");
         assert_eq!(parse_billing_body(&format!(r#"{{"error":"{SECRET}"}}"#)).state, "unavailable");
         assert_omits(&render(&parse_billing_body(&format!(r#"{{"error":"{SECRET}"}}"#))));
+    }
+
+    /// #375: proto JSON omits a zero percentage right after the weekly rollover.
+    #[test]
+    fn an_omitted_percent_in_a_typed_period_is_zero() {
+        let body = r#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","end":"2027-01-08T01:04:02Z"},"onDemandUsed":{"val":2},"onDemandCap":{"val":10}}}"#;
+        let usage = parse_billing_body(body);
+        assert_eq!((usage.state.as_str(), usage.used, usage.limit), ("ok", Some(0.0), Some(100.0)));
+        assert_eq!(usage.reset_at.as_deref(), Some("2027-01-08T01:04:02Z"));
+        for doubtful in [
+            r#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_UNSPECIFIED"}}}"#,
+            r#"{"config":{"creditUsagePercent":"x","currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY"}}}"#,
+        ] {
+            assert_eq!(parse_billing_body(doubtful).used, None, "{doubtful}");
+        }
     }
 
     fn shares(body: &str) -> Vec<(&'static str, f64)> {
