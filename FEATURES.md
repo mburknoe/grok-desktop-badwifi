@@ -166,7 +166,7 @@ Schema: id, name, desc, status, owner, human comments, architect comments, date.
 - **Desc**: Like grok.com's Settings > Usage: the weekly limit segmented by category, with only the overall percentage as text and tooltips for each segment and the reset time. Styles: sidebar bar (default; becomes a ring when the sidebar is collapsed), title-bar pill, ring, or off.
 - **Human**: Mike: no extra text beyond the overall percentage.
 - **Architect**: Task: `tasks/F-016.md`. Mike chose all three mockup styles (`mockups/f016/`). Merged after review. Default updated: the sidebar bar, which becomes a ring when the sidebar is collapsed; the title-bar pill stays as an option. Settings > Appearance picks the style or Off. 82 cargo tests and 18 npm tests passed; Windows xwin check was clean; the pill, bar, and collapsed ring were spot-checked on gpu1.
-- **Human** (Dec 27): Mike asked for grok.com blues on the primary usage bar, keeping Grok Bot green. Done on local branch `usage-bar-blues`.
+- **Human** (Dec 27): Mike asked for grok.com blues on the primary usage bar, keeping Grok Bot green. Done.
 - **Updated**: 2026-12-05
 
 ## F-017 Themed grok.com chat
